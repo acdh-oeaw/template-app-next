@@ -59,7 +59,7 @@
 		"oxlint-tailwindcss": "^1.17.2",
 		"schema-dts": "^2.1.0",
 		"stylelint": "^18.1.0",
-		"stylelint-order": "^8.1.3",
+		"stylelint-order": "^9.0.0",
 		"tailwindcss": "^4.3.5",
 		"tailwindcss-react-aria-components": "^2.2.0",
 		"typescript": "^7.1.0-beta"
@@ -91,6 +91,29 @@
 			"name": "bun",
 			"version": "canary",
 			"onFail": "download"
+		}
+	},
+	"packageExtensions": {
+		"@eslint-community/eslint-utils": {
+			"peerDependenciesMeta": {
+				"eslint": {
+					"optional": true
+				}
+			}
+		},
+		"eslint-plugin-playwright": {
+			"peerDependenciesMeta": {
+				"eslint": {
+					"optional": true
+				}
+			}
+		},
+		"eslint-plugin-regexp": {
+			"peerDependenciesMeta": {
+				"eslint": {
+					"optional": true
+				}
+			}
 		}
 	},
 	"patchedDependencies": {
