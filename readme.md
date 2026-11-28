@@ -251,7 +251,9 @@ the routes as they are, and the navigation functions wrap Next.js instead of nex
 ## End-to-end tests
 
 End-to-end tests live in `e2e/` and run with Playwright in Chromium, Firefox and WebKit, against a production build
-started by Playwright, or an already running server on port 3000. Set `PORT` to use a different port.
+started by Playwright, or an already running server on port 3000. Set `PORT` to use a different port. Playwright
+builds the standalone output and serves it with `server.js`, like the `Dockerfile`, because `next start` runs from the
+project folder, not from `.next/standalone`.
 
 The `instant()` helper from `@next/playwright` asserts what is visible immediately on a page load or client navigation,
 before request-time content streams in. It needs the testing API, which `next dev` includes, and `next build` only with

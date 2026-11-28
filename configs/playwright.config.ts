@@ -24,9 +24,20 @@ export default defineConfig({
 	reporter: isCI ? [["github"], ["html", { open: "never", outputFolder: "../playwright-report" }]] : "list",
 
 	webServer: {
-		command: "bun run --sequential build start",
+		/** The standalone output that the `Dockerfile` serves, not `next start`, which runs from the project folder. */
+		command: "bun run --sequential build start:standalone",
 		cwd: "..",
-		env: { BUILD_TARGET: "e2e", PORT: String(port) },
+		env: {
+			BUILD_MODE: "standalone",
+			BUILD_TARGET: "e2e",
+			/**
+			 * Not a loopback ip like 127.0.0.1, which breaks the rewrites of the i18n proxy.
+			 *
+			 * @see {@link https://github.com/vercel/next.js/issues/94745}
+			 */
+			HOSTNAME: "0.0.0.0",
+			PORT: String(port),
+		},
 		url: baseURL,
 		timeout: 3 * 60 * 1000,
 		reuseExistingServer: !isCI,

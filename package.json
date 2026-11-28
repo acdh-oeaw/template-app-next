@@ -22,6 +22,7 @@
 		"prepare": "BUN_OPTIONS=--bun bun run --sequential env:sync types:generate",
 		"search:index": "bun scripts/search-index.ts",
 		"start": "next start",
+		"start:standalone": "cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/ && bun .next/standalone/server.js",
 		"styles:check": "stylelint \"styles/**/*.css\"",
 		"styles:fix": "stylelint --fix \"styles/**/*.css\"",
 		"test:e2e": "playwright test --config ./configs/playwright.config.ts",
