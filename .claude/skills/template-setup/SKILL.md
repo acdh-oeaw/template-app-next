@@ -5,23 +5,27 @@ description: Set up a new app created from this template, by choosing which opti
 
 # Set up an app from the template
 
-Run this once, in a new repository created from the template. It removes the features the app doesn't need, so ask before anything else, and change nothing until the user has answered.
+Run this once, in a new repository created from the template. It adds and removes features, so ask before anything else, and change nothing until the user has answered.
 
 1. Check that this is a fresh copy: the `name` in `package.json` is `@acdh-oeaw/template-app-next`. Otherwise ask whether to continue.
 2. Ask in one round:
-   - Which features to keep, as a multiple choice of the features in `configs/features.ts`, with their descriptions
+   - Which opt-out features to keep, as a multiple choice of the features with `kind: "opt-out"` in `configs/features.ts`, with their descriptions
+   - Which opt-in features to add, as a multiple choice of the features with `kind: "opt-in"`, with their descriptions
    - If the user may not keep `i18n-routing`, which locale the app is in, from `lib/i18n/locales.ts`
    - The package name, like `@acdh-oeaw/<repository>`
    - The title and description of the app in each locale in `content/*/metadata.json`, and whether to keep the ACDH social links
    - The base urls of production and development, and their Kubernetes namespaces, if they know them yet
    - The Redmine service id of the app, for the imprint, if it has one yet
-3. Remove each feature that the user did not keep, with the `remove-feature` skill, and commit each removal on its own.
-4. Name the app:
+3. Add each opt-in feature that the user chose, with the `add-feature` skill, and commit each on its own. Add them before removing features, because the patches are made against the full template, and only apply cleanly to it.
+4. Delete the other opt-in features, which would otherwise break the app's CI when they no longer apply: their patches in `features/`, their entries in `configs/features.ts`, and their names in the `feature` matrix of the `check` and `e2e` jobs in `.github/workflows/validate.yaml`. Delete `features/` when it is empty. Commit this as one commit.
+5. Remove each opt-out feature that the user did not keep, with the `remove-feature` skill, and commit each removal on its own.
+6. Name the app:
    - `name` in `package.json`, and the project `name` in `docker/compose.yaml` (the repository name), if the file still exists
    - The namespaces, base urls and other names in `configs/deployments.ts`
    - The heading and first line of `readme.md`, the namespace in its deployment section, and the collection names in its search section
    - `title`, `description` and `manifest` in each `content/*/metadata.json`, and `social` if the user did not keep the ACDH links
-5. Set the Redmine service id as the `dev` value of `SERVICE_ID` in `lib/env/schema.ts`, as `SERVICE_ID` in `.env.local`, and in the `env` of the `e2e` job in `.github/workflows/validate.yaml`. Without an id yet, keep the template's, and tell the user to replace it before the first deployment.
-6. Delete the template's own files: `TODO.md`, which is the template's backlog, and this skill, `.claude/skills/template-setup/`.
-7. Run `bun install`, `bun run i18n:extract`, `bun lint`, `bun check`, `bun test`, `bun run build`, and `bun run test:e2e` with an unused `PORT`, because Playwright reuses a server that is already listening there.
-8. Commit the rest as one commit, like `set up the app`, and tell the user what is left for deployment: the steps in "Set up a new app" in `readme.md`, and the variables and secrets in the sections of the features they kept. Offer to run the `gh` commands, but ask before each that changes GitHub, and never ask for a secret in the chat: the user runs `gh secret set`, which prompts for it.
+   - The remaining mentions of `template-app-next`, like the name of the app in the variables of features
+7. Set the Redmine service id as the `dev` value of `SERVICE_ID` in `lib/env/schema.ts`, as `SERVICE_ID` in `.env.local`, and in the `env` of the `e2e` job in `.github/workflows/validate.yaml`. Without an id yet, keep the template's, and tell the user to replace it before the first deployment.
+8. Delete the template's own files: `TODO.md`, which is the template's backlog, and this skill, `.claude/skills/template-setup/`.
+9. Run `bun install`, `bun run i18n:extract`, `bun lint`, `bun check`, `bun test`, `bun run build`, and `bun run test:e2e` with an unused `PORT`, because Playwright reuses a server that is already listening there.
+10. Commit the rest as one commit, like `set up the app`, and tell the user what is left for deployment: the steps in "Set up a new app" in `readme.md`, and the variables and secrets in the sections of the features they kept. Offer to run the `gh` commands, but ask before each that changes GitHub, and never ask for a secret in the chat: the user runs `gh secret set`, which prompts for it.

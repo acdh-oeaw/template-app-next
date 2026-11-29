@@ -148,7 +148,13 @@ Return expected outcomes, which the caller decides how to handle, as a discrimin
 
 ## Optional features
 
-`configs/features.ts` lists the features that apps can remove. To remove one, follow `.claude/skills/remove-feature/SKILL.md`. To set up a new app from the template, which also removes the features it doesn't keep, follow `.claude/skills/template-setup/SKILL.md`. When adding a feature, list it there, and keep its references findable by `bun check`: import its code and env schema, and link to its pages with `href()`, so that deleting its paths leaves type errors. List only what `bun check` cannot find in `steps`. Then remove the feature once on a throwaway branch, to check that the steps are complete.
+`configs/features.ts` lists the optional features. Opt-out features are in the template, and apps remove those they don't need: follow `.claude/skills/remove-feature/SKILL.md`. Opt-in features are patches in `features/`, and apps add those they need: follow `.claude/skills/add-feature/SKILL.md`. To set up a new app from the template, which adds and removes features, follow `.claude/skills/template-setup/SKILL.md`.
+
+Make a feature opt-out when most apps keep it, and opt-in otherwise, like one that needs infrastructure that few apps use.
+
+- When adding an opt-out feature, list it there, and keep its references findable by `bun check`: import its code and env schema, and link to its pages with `href()`, so that deleting its paths leaves type errors. List only what `bun check` cannot find in `steps`. Then remove the feature once on a throwaway branch, to check that the steps are complete
+- To create or change an opt-in feature, run `bun run feature edit <name>`, which applies its patch, change the feature like other code, then run `bun run feature save <name>`, which writes the patch and reverts the changes. Only change the feature in between, because `save` puts every change into the patch. A new feature needs its entry in `configs/features.ts` first, and the patch replaces it with an opt-out entry, so that apps can remove the feature again. Include the variables of its end-to-end tests in the `env` of the `e2e` job in `.github/workflows/validate.yaml`
+- CI runs the checks and end-to-end tests once for each opt-in feature, with its patch applied, and `bun test` checks that the matrix lists them. When a change breaks a patch, update it in the same commit: run `bun run feature edit <name>`, resolve the conflicts, then run `bun run feature edit <name> --continue` and `bun run feature save <name>`
 
 ## Code comments
 

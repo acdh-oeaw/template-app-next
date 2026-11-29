@@ -27,15 +27,25 @@ env:
 
 jobs:
   check:
-    name: Lint, format and type check
+    name: Lint, format and type check (${{ matrix.feature }})
     runs-on: *runner-image
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # `none`, and each opt-in feature in `configs/features.ts`, which `bun test` checks.
+        feature: [none]
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - uses: ./.github/actions/setup
+
+      - if: ${{ matrix.feature != 'none' }}
+        run: bun run feature apply "$FEATURE" --exact
+        env:
+          FEATURE: ${{ matrix.feature }}
 
       # renders the chart of the deploy action in the tests, with the version that deploys.
       - uses: azure/setup-helm@v4
@@ -52,9 +62,14 @@ jobs:
           - run: bun run test:unit
 
   e2e:
-    name: End-to-end tests
+    name: End-to-end tests (${{ matrix.feature }})
     runs-on: *runner-image
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # `none`, and each opt-in feature in `configs/features.ts`, which `bun test` checks.
+        feature: [none]
     env:
       # `bun run env:sync` does not create `.env.local` in CI.
       NEXT_PUBLIC_APP_BASE_URL: http://localhost:3000
@@ -71,6 +86,14 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup
+
+      # the variables of the patched workflow, because the job reads those of the workflow it started with.
+      - if: ${{ matrix.feature != 'none' }}
+        run: |
+          bun run feature apply "$FEATURE" --exact
+          bun run --silent feature ci-env >> "$GITHUB_ENV"
+        env:
+          FEATURE: ${{ matrix.feature }}
 
       - uses: actions/cache@v6
         with:
@@ -89,7 +112,7 @@ jobs:
       - run: bun run test:e2e ${{ inputs.update-snapshots && '--update-snapshots=changed' || '' }}
 
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && inputs.update-snapshots }}
+        if: ${{ !cancelled() && inputs.update-snapshots && matrix.feature == 'none' }}
         with:
           name: snapshots
           path: e2e/snapshots/
@@ -98,7 +121,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ failure() }}
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.feature }}
           path: playwright-report/
           retention-days: 7
 

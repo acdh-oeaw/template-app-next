@@ -1,8 +1,15 @@
 /**
- * Features that apps created from the template can remove, with the `remove-feature` skill or by hand. Deleting `paths`
- * leaves type errors at the remaining references, so only list what `bun check` cannot find.
+ * Optional features of the template. Apps remove opt-out features they don't need, with the `remove-feature` skill or
+ * by hand, and add opt-in features with the `add-feature` skill.
  */
-export interface Feature {
+export type Feature = OptOutFeature | OptInFeature;
+
+/**
+ * A feature in the template, which apps can remove. Deleting `paths` leaves type errors at the remaining references, so
+ * only list what `bun check` cannot find.
+ */
+export interface OptOutFeature {
+	kind: "opt-out";
 	description: string;
 	/** Files and folders that only this feature uses. */
 	paths: ReadonlyArray<string>;
@@ -14,8 +21,24 @@ export interface Feature {
 	steps: ReadonlyArray<string>;
 }
 
+/**
+ * A feature that apps can add, as a patch in `features/<name>.patch`, which `bun run feature apply <name>` applies. The
+ * patch replaces this entry with an opt-out entry, so that apps can remove the feature again.
+ */
+export interface OptInFeature {
+	kind: "opt-in";
+	description: string;
+	/** Installed with `bun add`, because the patch leaves out `package.json` and `bun.lock`, which change too often. */
+	dependencies: ReadonlyArray<string>;
+	/** Installed with `bun add --dev`. */
+	devDependencies: ReadonlyArray<string>;
+	/** Changes that the patch cannot make, like setting a GitHub secret. */
+	steps: ReadonlyArray<string>;
+}
+
 export const features = {
 	contact: {
+		kind: "opt-out",
 		description: "Contact form that sends mail over smtp, with Mailpit in local development.",
 		paths: ["app/[locale]/contact/", "e2e/contact.test.ts", "lib/mail/", "services/contact/"],
 		dependencies: ["nodemailer"],
@@ -27,6 +50,7 @@ export const features = {
 		],
 	},
 	"i18n-routing": {
+		kind: "opt-out",
 		description:
 			"A url per language, like `/en/about`, with a locale switcher. Remove it for an app in one language, which keeps next-intl for its messages.",
 		paths: [
@@ -44,6 +68,7 @@ export const features = {
 		],
 	},
 	search: {
+		kind: "opt-out",
 		description:
 			"Full-text search page with Typesense, with a Typesense server in local development. A skeleton to build on.",
 		paths: ["app/[locale]/search/", "lib/typesense/", "scripts/search-index.ts", "services/search/"],

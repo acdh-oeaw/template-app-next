@@ -13,6 +13,7 @@
 		"dev": "BUN_OPTIONS=--no-env-file next dev",
 		"env:deploy": "bun scripts/env-deploy.ts",
 		"env:sync": "bun scripts/env-sync.ts",
+		"feature": "bun scripts/features.ts",
 		"format:check": "bun fmt --check",
 		"format:fix": "bun fmt",
 		"i18n:check": "eloqnt lint",
