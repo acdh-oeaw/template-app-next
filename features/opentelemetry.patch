@@ -1,0 +1,282 @@
+diff --git a/.github/workflows/validate.yaml b/.github/workflows/validate.yaml
+index b0f989a..348ca86 100644
+--- a/.github/workflows/validate.yaml
++++ b/.github/workflows/validate.yaml
+@@ -78,6 +78,8 @@ jobs:
+       EMAIL_FROM: noreply@example.com
+       EMAIL_SMTP_HOST: localhost
+       EMAIL_SMTP_PORT: "1025"
++      OTEL_EXPORTER_OTLP_ENDPOINT: http://localhost:4318
++      OTEL_SERVICE_NAME: template-app-next
+       TYPESENSE_SEARCH_API_KEY: e2e
+       TYPESENSE_URL: http://localhost:8108
+     steps:
+diff --git a/configs/deployments.ts b/configs/deployments.ts
+index 44be7f3..0cd8373 100644
+--- a/configs/deployments.ts
++++ b/configs/deployments.ts
+@@ -58,6 +58,7 @@ export const deployments = {
+ 		},
+ 		env: {
+ 			NEXT_PUBLIC_APP_BASE_URL: "https://template-app-next.acdh-dev.oeaw.ac.at",
++			OTEL_SERVICE_NAME: "template-app-next",
+ 			TRUSTED_PROXY_COUNT: "1",
+ 		},
+ 	},
+@@ -72,6 +73,7 @@ export const deployments = {
+ 		},
+ 		env: {
+ 			NEXT_PUBLIC_APP_BASE_URL: "https://template-app-next-development.acdh-dev.oeaw.ac.at",
++			OTEL_SERVICE_NAME: "template-app-next-development",
+ 			TRUSTED_PROXY_COUNT: "1",
+ 			TYPESENSE_COLLECTION: "template-app-next-development",
+ 		},
+diff --git a/configs/features.ts b/configs/features.ts
+index d90ffb8..65a9992 100644
+--- a/configs/features.ts
++++ b/configs/features.ts
+@@ -68,9 +68,10 @@ export const features = {
+ 		],
+ 	},
+ 	opentelemetry: {
+-		kind: "opt-in",
++		kind: "opt-out",
+ 		description:
+ 			"Traces of requests with OpenTelemetry, sent to the collector of the ACDH cluster, with Jaeger in local development.",
++		paths: ["lib/telemetry/"],
+ 		dependencies: [
+ 			"@opentelemetry/api",
+ 			"@opentelemetry/context-async-hooks",
+@@ -79,9 +80,11 @@ export const features = {
+ 			"@opentelemetry/resources",
+ 			"@opentelemetry/sdk-trace",
+ 		],
+-		devDependencies: [],
++		composeServices: ["jaeger"],
+ 		steps: [
+-			"Replace `template-app-next` in `OTEL_SERVICE_NAME` with the name of the app: in each deployment in `configs/deployments.ts`, its `dev` value in `lib/telemetry/env-schema.ts`, and the `env` of the `e2e` job in `.github/workflows/validate.yaml`.",
++			"Remove the `NEXT_RUNTIME` check from `register()` in `instrumentation.ts`, and `NEXT_RUNTIME` from the allowed variables of `node/no-process-env` in `configs/oxlint/base.ts`.",
++			"Remove the OpenTelemetry variables from the `env` of the `e2e` job in `.github/workflows/validate.yaml`.",
++			"Remove the OpenTelemetry section from `readme.md`.",
+ 		],
+ 	},
+ 	search: {
+diff --git a/configs/oxlint/base.ts b/configs/oxlint/base.ts
+index 8198805..e5148f7 100644
+--- a/configs/oxlint/base.ts
++++ b/configs/oxlint/base.ts
+@@ -580,7 +580,7 @@ export const base = {
+ 		"node/no-mixed-requires": "off",
+ 		"node/no-new-require": "off",
+ 		"node/no-path-concat": "error",
+-		"node/no-process-env": ["error", { allowedVariables: ["CI", "NODE_ENV"] }],
++		"node/no-process-env": ["error", { allowedVariables: ["CI", "NEXT_RUNTIME", "NODE_ENV"] }],
+ 		"node/no-process-exit": "off",
+ 		"node/no-sync": "off",
+ 		"node/no-top-level-await": "warn",
+diff --git a/docker/compose.yaml b/docker/compose.yaml
+index 9e0b786..9a213b1 100644
+--- a/docker/compose.yaml
++++ b/docker/compose.yaml
+@@ -7,6 +7,12 @@ services:
+       - ${EMAIL_SMTP_PORT:?}:1025
+       - 8025:8025
+ 
++  jaeger:
++    image: jaegertracing/jaeger:2.23.0
++    ports:
++      - 4318:4318
++      - 16686:16686
++
+   typesense:
+     image: typesense/typesense:30.2
+     command: --data-dir /data --api-key ${TYPESENSE_INDEX_API_KEY:?}
+diff --git a/instrumentation.ts b/instrumentation.ts
+index 14116a4..ca8b6be 100644
+--- a/instrumentation.ts
++++ b/instrumentation.ts
+@@ -1,5 +1,11 @@
+ import { assertServerEnv } from "#/lib/env/parse.ts";
+ 
+-export function register(): void {
++export async function register(): Promise<void> {
+ 	assertServerEnv();
++
++	/** The Node.js packages of OpenTelemetry don't run in the edge runtime. */
++	if (process.env.NEXT_RUNTIME === "nodejs") {
++		const { registerTracing } = await import("#/lib/telemetry/register-tracing.ts");
++		registerTracing();
++	}
+ }
+diff --git a/lib/env/schema.ts b/lib/env/schema.ts
+index b346899..2e32ae7 100644
+--- a/lib/env/schema.ts
++++ b/lib/env/schema.ts
+@@ -3,6 +3,7 @@ import * as v from "valibot";
+ import { base64ByteLength } from "#/lib/env/actions.ts";
+ import { generate } from "#/lib/env/generate.ts";
+ import { mailEnvEntries } from "#/lib/mail/env-schema.ts";
++import { telemetryEnvEntries } from "#/lib/telemetry/env-schema.ts";
+ import { typesenseEnvEntries } from "#/lib/typesense/env-schema.ts";
+ import { contactEnvEntries } from "#/services/contact/env-schema.ts";
+ 
+@@ -66,6 +67,7 @@ export const serverEnvSchema = v.object({
+ 	...mailEnvEntries,
+ 	...contactEnvEntries,
+ 	...typesenseEnvEntries,
++	...telemetryEnvEntries,
+ });
+ 
+ export type PublicEnv = v.InferOutput<typeof publicEnvSchema>;
+diff --git a/lib/telemetry/env-schema.ts b/lib/telemetry/env-schema.ts
+new file mode 100644
+index 0000000..0854da1
+--- /dev/null
++++ b/lib/telemetry/env-schema.ts
+@@ -0,0 +1,22 @@
++import * as v from "valibot";
++
++/** The default is the collector of the ACDH cluster. */
++export const telemetryEnvEntries = {
++	OTEL_EXPORTER_OTLP_ENDPOINT: v.optional(
++		v.pipe(
++			v.string(),
++			v.url(),
++			v.description(
++				"Base url of the OpenTelemetry collector that receives the traces of the app, over OTLP with http, which sends them to `/v1/traces`.",
++			),
++			v.metadata({ dev: "http://localhost:4318" }),
++		),
++		"http://k8s-infra-otel-agent.signoz-k8s-infra:4318",
++	),
++	OTEL_SERVICE_NAME: v.pipe(
++		v.string(),
++		v.nonEmpty(),
++		v.description("Name of the app in its traces."),
++		v.metadata({ dev: "template-app-next" }),
++	),
++} satisfies v.ObjectEntries;
+diff --git a/lib/telemetry/register-tracing.ts b/lib/telemetry/register-tracing.ts
+new file mode 100644
+index 0000000..26a7cb4
+--- /dev/null
++++ b/lib/telemetry/register-tracing.ts
+@@ -0,0 +1,33 @@
++import { context, propagation, trace } from "@opentelemetry/api";
++import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
++import { CompositePropagator, W3CBaggagePropagator, W3CTraceContextPropagator } from "@opentelemetry/core";
++import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
++import { resourceFromAttributes } from "@opentelemetry/resources";
++import { BatchSpanProcessor, TracerProvider } from "@opentelemetry/sdk-trace";
++
++import { env } from "#/lib/env/server.ts";
++import { sampler } from "#/lib/telemetry/sampler.ts";
++
++/** The exporter only appends the path when it reads the variable itself. */
++function getTracesUrl(endpoint: string): string {
++	return `${endpoint.replace(/\/$/, "")}/v1/traces`;
++}
++
++/** Next.js traces requests, rendering and `fetch` once a tracer provider is registered. */
++export function registerTracing(): void {
++	context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
++	propagation.setGlobalPropagator(
++		new CompositePropagator({ propagators: [new W3CTraceContextPropagator(), new W3CBaggagePropagator()] }),
++	);
++	trace.setGlobalTracerProvider(
++		new TracerProvider({
++			resource: resourceFromAttributes({ "service.name": env.OTEL_SERVICE_NAME }),
++			sampler,
++			spanProcessors: [
++				new BatchSpanProcessor({
++					exporter: new OTLPTraceExporter({ url: getTracesUrl(env.OTEL_EXPORTER_OTLP_ENDPOINT) }),
++				}),
++			],
++		}),
++	);
++}
+diff --git a/lib/telemetry/sampler.test.ts b/lib/telemetry/sampler.test.ts
+new file mode 100644
+index 0000000..3c60f82
+--- /dev/null
++++ b/lib/telemetry/sampler.test.ts
+@@ -0,0 +1,24 @@
++import { describe, expect, test } from "bun:test";
++
++import { ROOT_CONTEXT, SpanKind } from "@opentelemetry/api";
++import { SamplingDecision } from "@opentelemetry/sdk-trace";
++
++import { sampler } from "#/lib/telemetry/sampler.ts";
++
++const traceId = "0af7651916cd43dd8448eb211c80319c";
++
++function sample(target: string): SamplingDecision {
++	return sampler.shouldSample(ROOT_CONTEXT, traceId, "GET", SpanKind.SERVER, { "http.target": target }, []).decision;
++}
++
++describe("sampler", () => {
++	test("drops requests of health checks", () => {
++		expect(sample("/api/health/live")).toBe(SamplingDecision.NOT_RECORD);
++		expect(sample("/api/health/ready?probe=1")).toBe(SamplingDecision.NOT_RECORD);
++	});
++
++	test("samples other requests", () => {
++		expect(sample("/en")).toBe(SamplingDecision.RECORD_AND_SAMPLED);
++		expect(sample("/api/health/liveness")).toBe(SamplingDecision.RECORD_AND_SAMPLED);
++	});
++});
+diff --git a/lib/telemetry/sampler.ts b/lib/telemetry/sampler.ts
+new file mode 100644
+index 0000000..003c326
+--- /dev/null
++++ b/lib/telemetry/sampler.ts
+@@ -0,0 +1,20 @@
++import { ParentBasedSampler, type Sampler, SamplingDecision } from "@opentelemetry/sdk-trace";
++
++/** Probes hit the health checks every few seconds. */
++const healthCheck = /^\/api\/health\/(?:live|ready)(?:\?|$)/;
++
++/** Next.js sets the path of a request as `http.target` when it starts the span of the request. */
++const rootSampler: Sampler = {
++	shouldSample(_context, _traceId, _spanName, _spanKind, attributes) {
++		const target = attributes["http.target"];
++		const isHealthCheck = typeof target === "string" && healthCheck.test(target);
++
++		return { decision: isHealthCheck ? SamplingDecision.NOT_RECORD : SamplingDecision.RECORD_AND_SAMPLED };
++	},
++	toString() {
++		return "HealthCheckSampler";
++	},
++};
++
++/** Spans inside a request follow the decision for the request. */
++export const sampler = new ParentBasedSampler({ root: rootSampler });
+diff --git a/readme.md b/readme.md
+index 5b2ddc8..e8c1a05 100644
+--- a/readme.md
++++ b/readme.md
+@@ -145,6 +145,24 @@ gh secret set TYPESENSE_SEARCH_API_KEY --env production
+ gh secret set TYPESENSE_SEARCH_API_KEY --env development
+ ```
+ 
++## OpenTelemetry
++
++[`instrumentation.ts`](instrumentation.ts) registers an [OpenTelemetry](https://opentelemetry.io) tracer provider from
++[`lib/telemetry/`](lib/telemetry/) at server startup. Next.js then traces each request, with spans for rendering, route
++handlers, `generateMetadata` and `fetch`. Set `NEXT_OTEL_VERBOSE=1` for more spans. The app only sends traces, because
++Next.js creates no metrics or logs. Requests of the health checks are not traced, because probes hit them every few
++seconds.
++
++Traces are sent over OTLP with http to `OTEL_EXPORTER_OTLP_ENDPOINT`. In local development, that is
++[Jaeger](https://www.jaegertracing.io), which shows them at http://localhost:16686, see [Local services](#local-services).
++Without a collector, the app sends nothing, and logs no errors.
++
++Deployments send traces to the collector of the ACDH cluster, which is the default of `OTEL_EXPORTER_OTLP_ENDPOINT`.
++Set `OTEL_SERVICE_NAME` of each deployment in [`configs/deployments.ts`](configs/deployments.ts), which names the app in
++the traces.
++
++Spans are sent in batches every few seconds. Next.js exits without waiting for the last batch when the container stops.
++
+ ## App shell
+ 
+ The header and footer are rendered in [`app/[locale]/layout.tsx`](app/[locale]/layout.tsx), and each page renders its own

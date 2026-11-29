@@ -67,6 +67,23 @@ export const features = {
 			'Remove the "Localized urls" section from `readme.md`, whose options no longer apply.',
 		],
 	},
+	opentelemetry: {
+		kind: "opt-in",
+		description:
+			"Traces of requests with OpenTelemetry, sent to the collector of the ACDH cluster, with Jaeger in local development.",
+		dependencies: [
+			"@opentelemetry/api",
+			"@opentelemetry/context-async-hooks",
+			"@opentelemetry/core",
+			"@opentelemetry/exporter-trace-otlp-proto",
+			"@opentelemetry/resources",
+			"@opentelemetry/sdk-trace",
+		],
+		devDependencies: [],
+		steps: [
+			"Replace `template-app-next` in `OTEL_SERVICE_NAME` with the name of the app: in each deployment in `configs/deployments.ts`, its `dev` value in `lib/telemetry/env-schema.ts`, and the `env` of the `e2e` job in `.github/workflows/validate.yaml`.",
+		],
+	},
 	search: {
 		kind: "opt-out",
 		description:

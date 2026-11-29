@@ -34,7 +34,7 @@ jobs:
       fail-fast: false
       matrix:
         # `none`, and each opt-in feature in `configs/features.ts`, which `bun test` checks.
-        feature: [none]
+        feature: [none, opentelemetry]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -69,7 +69,7 @@ jobs:
       fail-fast: false
       matrix:
         # `none`, and each opt-in feature in `configs/features.ts`, which `bun test` checks.
-        feature: [none]
+        feature: [none, opentelemetry]
     env:
       # `bun run env:sync` does not create `.env.local` in CI.
       NEXT_PUBLIC_APP_BASE_URL: http://localhost:3000
