@@ -42,6 +42,9 @@ async function createImage(locale: Locale): Promise<ArrayBuffer> {
 	const logo = await readFile(join(process.cwd(), "app/icon.svg"));
 	const logoSrc = `data:image/svg+xml;base64,${logo.toString("base64")}`;
 
+	/** Satori does not support woff2 or variable fonts. */
+	const font = await readFile(join(process.cwd(), "assets/fonts/noto-sans-regular.ttf"));
+
 	const image = new ImageResponse(
 		<div
 			style={{
@@ -52,6 +55,7 @@ async function createImage(locale: Locale): Promise<ArrayBuffer> {
 				width: "100%",
 				height: "100%",
 				padding: 96,
+				fontFamily: "Noto Sans",
 				color: "#0a0a0a",
 				backgroundColor: "#ffffff",
 			}}
@@ -63,7 +67,11 @@ async function createImage(locale: Locale): Promise<ArrayBuffer> {
 				<div style={{ fontSize: 40, lineHeight: 1.4, color: "#525252" }}>{meta.description}</div>
 			</div>
 		</div>,
-		{ width: openGraphImage.width, height: openGraphImage.height },
+		{
+			width: openGraphImage.width,
+			height: openGraphImage.height,
+			fonts: [{ name: "Noto Sans", data: font, style: "normal", weight: 400 }],
+		},
 	);
 
 	return image.arrayBuffer();
