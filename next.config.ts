@@ -18,7 +18,11 @@ const localeOptimization = optimizeLocales.turbopack([
 const plugins: Array<(config: NextConfig) => NextConfig> = [
 	createNextIntlPlugin({
 		requestConfig: "./lib/i18n/request.ts",
-		experimental: { ...extractorConfig, extract: true },
+		experimental: {
+			...extractorConfig,
+			messages: { ...extractorConfig.messages, precompile: true },
+			extract: true,
+		},
 	}),
 ];
 
