@@ -3,7 +3,7 @@
 !app/
 !assets/
 !components/
-!configs/
+!configs/typescript.config.json
 !content/
 !lib/
 !messages/
@@ -27,4 +27,6 @@
 **/.env.*
 **/*.log
 **/*.pem
+**/*.test.ts
+**/*.test.tsx
 **/*.tsbuildinfo
