@@ -1,12 +1,10 @@
 import "server-only";
 
-import { hasLocale } from "next-intl";
-import { getExtracted } from "next-intl/server";
-import { headers } from "next/headers";
+import { getExtracted, getLocale } from "next-intl/server";
 import { unstable_rethrow as rethrow } from "next/navigation";
 import * as v from "valibot";
 
-import { defaultLocale, type Locale, locales } from "#/lib/i18n/locales.ts";
+import type { Locale } from "#/lib/i18n/locales.ts";
 import { isServiceUnavailableError } from "#/lib/request/errors.ts";
 import { ActionError } from "#/lib/server-actions/action-error.ts";
 import type { ActionState, ActionStateError, FieldErrors, FormValues } from "#/lib/server-actions/action-state.ts";
@@ -75,7 +73,7 @@ export function createServerAction<
 	const { guard, handler, omitValues = [], schema = createEmptySchema } = options;
 
 	return async function serverAction(_state, formData) {
-		const locale = await getActionLocale();
+		const locale = await getLocale();
 		const t = await getExtracted({ locale });
 		const context: ServerActionContext = { locale };
 
@@ -127,16 +125,6 @@ export function createServerAction<
 
 function createEmptySchema() {
 	return v.object({});
-}
-
-/**
- * `next/root-params` throws in server actions, so read the locale from the header that the proxy sets for every request
- * it handles, including the requests of server actions. Without i18n routing, there is no proxy, and no header.
- */
-async function getActionLocale(): Promise<Locale> {
-	const locale = (await headers()).get("x-next-intl-locale");
-
-	return hasLocale(locales, locale) ? locale : defaultLocale;
 }
 
 function createErrorState(params: { fieldErrors: FieldErrors; message: string; values: FormValues }): ActionStateError {
