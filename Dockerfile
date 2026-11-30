@@ -44,14 +44,10 @@ FROM oven/bun:${BUN_VERSION}-alpine AS serve
 
 WORKDIR /app
 
-COPY --from=build --chown=bun:bun /app/public ./public
-COPY --from=build --chown=bun:bun /app/.next/standalone ./
-COPY --from=build --chown=bun:bun /app/.next/static ./.next/static
+# a named volume mounted here takes the ownership of this folder, and would otherwise be created as root.
+RUN mkdir -p /app/.next/cache && chown -R bun:bun /app/.next
 
 USER bun
-
-# a named volume mounted here takes the ownership of this folder, and would otherwise be created as root.
-RUN mkdir -p /app/.next/cache
 
 # not a loopback ip like 127.0.0.1, which breaks the rewrites of the i18n proxy.
 # @see https://github.com/vercel/next.js/issues/94745
@@ -61,5 +57,9 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 
 EXPOSE 3000
+
+COPY --from=build --chown=bun:bun /app/public ./public
+COPY --from=build --chown=bun:bun /app/.next/standalone ./
+COPY --from=build --chown=bun:bun /app/.next/static ./.next/static
 
 CMD ["bun", "server.js"]
