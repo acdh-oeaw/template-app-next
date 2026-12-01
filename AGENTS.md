@@ -43,6 +43,8 @@ Use `bun test` to run tests.
 
 Use `bun run test:e2e` to run the Playwright tests in `e2e/`. Set `PORT` if port 3000 is taken, because Playwright reuses whatever server is listening there.
 
+- Read environment variables with `env` from `e2e/env.ts`, which validates them with the schema of the app, not with `process.env`
+
 Add an end-to-end test for behavior that depends on the browser or the framework, like routing, i18n, focus management, metadata or accessibility. Use `bun test` for logic that runs without them, like utilities and reducers. Don't mock Next.js or React Aria to unit test a component. Test what the app configures and composes, not what its dependencies already guarantee, like keyboard handling in React Aria or date formatting in next-intl. An exception is a workaround for a bug in a dependency: test the behavior it fixes, so the test fails if an upgrade breaks it.
 
 Locate elements by aria role with `getByRole`, not by element name with `locator("h1")`. `bun lint` enforces this with `playwright/no-raw-locators`.

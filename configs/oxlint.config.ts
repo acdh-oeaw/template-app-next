@@ -178,6 +178,7 @@ const config = {
 			files: [
 				fromRoot("next.config.ts"),
 				fromRoot("instrumentation.ts"),
+				fromRoot("e2e/env.ts"),
 				fromRoot("lib/env/**"),
 				fromRoot("scripts/env-deploy.ts"),
 				fromRoot("scripts/env-sync.ts"),
