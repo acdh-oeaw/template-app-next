@@ -1,6 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { env } from "#/e2e/env.ts";
 import { waitForHydration } from "#/e2e/hydration.ts";
+import { assertMailpitIsRunning, getMessage } from "#/e2e/mailpit.ts";
 
 const pathname = "/en/contact";
 
@@ -33,6 +35,29 @@ test.describe("contact form", () => {
 		await expect(name).toHaveAttribute("aria-invalid", "true");
 		await expect(name).toHaveAccessibleDescription("Enter your name.");
 		await expect(page.getByRole("main").getByRole("textbox", { name: "Message" })).toHaveValue("Hello!");
+	});
+
+	test.describe("with Mailpit as smtp server", () => {
+		test.beforeAll(async ({ request }) => {
+			await assertMailpitIsRunning(request);
+		});
+
+		test("sends the message to the recipient, with the sender as reply-to address", async ({ page, request }) => {
+			const token = crypto.randomUUID();
+			const values = { name: `Ada ${token}`, email: "ada@example.com", message: `Hello!\n\nFrom ${token}` };
+
+			await gotoHydrated(page);
+			await fillForm(page, values);
+			await page.getByRole("main").getByRole("button", { name: "Send" }).click();
+
+			await expect(page.getByRole("main").getByRole("status")).toHaveText("Thank you, your message has been sent.");
+
+			const mail = await getMessage(request, token);
+			expect(mail.To.map((to) => to.Address)).toStrictEqual([env.CONTACT_FORM_RECIPIENT]);
+			expect(mail.ReplyTo).toStrictEqual([{ Name: values.name, Address: values.email }]);
+			/** Mail has CRLF line breaks. */
+			expect(mail.Text.replaceAll("\r\n", "\n")).toContain(values.message);
+		});
 	});
 
 	/** Without sending mail, so this needs no smtp server. */

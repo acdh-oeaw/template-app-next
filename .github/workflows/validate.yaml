@@ -70,6 +70,13 @@ jobs:
       matrix:
         # `none`, and each opt-in feature in `configs/features.ts`, which `bun test` checks.
         feature: [none, opentelemetry]
+    # the services of `docker/compose.yaml` that the tests need.
+    services:
+      mailpit:
+        image: axllent/mailpit:v1.29.7
+        ports:
+          - 1025:1025
+          - 8025:8025
     env:
       # `bun run env:sync` does not create `.env.local` in CI.
       NEXT_PUBLIC_APP_BASE_URL: http://localhost:3000

@@ -92,6 +92,9 @@ gh variable set CONTACT_FORM_RECIPIENT --env production --body <email>
 gh variable set CONTACT_FORM_RECIPIENT --env development --body <email>
 ```
 
+The end-to-end test of the contact form checks the mail it sends with the api of Mailpit, so start it before
+`bun run test:e2e`, see [Local services](#local-services). In CI, the `e2e` job runs it as a service container.
+
 ## Search
 
 [`app/[locale]/search/`](app/[locale]/search/) searches a [Typesense](https://typesense.org) collection through

@@ -33,7 +33,7 @@
         requests; unit tests for mapping errors to ui. Not `experimental.testProxy`: undocumented, no new features
         since 2024, only mocks request-time fetches (not prerendered or `"use cache"` data), and makes the server send
         requests to whatever port a test header names
-- [ ] End-to-end test for sending a contact message: run Mailpit as a service container in the `e2e` job, and check
+- [x] End-to-end test for sending a contact message: run Mailpit as a service container in the `e2e` job, and check
       the message with its api. Locally, this needs `docker compose up` before `bun run test:e2e`
 - [ ] A server bound to a loopback ip, like `next start -H 127.0.0.1` or `HOSTNAME=127.0.0.1`, redirects every page in a
       loop, like `/en/about` to `/en/en-GB/about`. `request.nextUrl` turns loopback ips into `localhost`, so the router

@@ -40,11 +40,11 @@ export const features = {
 	contact: {
 		kind: "opt-out",
 		description: "Contact form that sends mail over smtp, with Mailpit in local development.",
-		paths: ["app/[locale]/contact/", "e2e/contact.test.ts", "lib/mail/", "services/contact/"],
+		paths: ["app/[locale]/contact/", "e2e/contact.test.ts", "e2e/mailpit.ts", "lib/mail/", "services/contact/"],
 		dependencies: ["nodemailer"],
 		composeServices: ["mailpit"],
 		steps: [
-			"Remove the variables of the contact form and mail from the `env` of the `e2e` job in `.github/workflows/validate.yaml`.",
+			"Remove the variables of the contact form and mail, and the `mailpit` service, from the `e2e` job in `.github/workflows/validate.yaml`.",
 			"Remove the contact link from the expected links in `e2e/navigation.test.ts`.",
 			"Remove the contact form section from `readme.md`.",
 		],

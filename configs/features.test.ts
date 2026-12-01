@@ -16,14 +16,22 @@ import packageJson from "#/package.json";
 
 const composeFile = fromRoot("docker/compose.yaml");
 
-async function getComposeServices(): Promise<Array<string>> {
+interface Service {
+	image: string;
+}
+
+async function getComposeServiceImages(): Promise<Record<string, string>> {
 	if (!existsSync(composeFile)) {
-		return [];
+		return {};
 	}
 
-	const compose = Bun.YAML.parse(await Bun.file(composeFile).text()) as { services?: Record<string, unknown> };
+	const compose = Bun.YAML.parse(await Bun.file(composeFile).text()) as { services?: Record<string, Service> };
 
-	return Object.keys(compose.services ?? {});
+	return Object.fromEntries(Object.entries(compose.services ?? {}).map(([name, service]) => [name, service.image]));
+}
+
+async function getComposeServices(): Promise<Array<string>> {
+	return Object.keys(await getComposeServiceImages());
 }
 
 const installed = new Set([...Object.keys(packageJson.dependencies), ...Object.keys(packageJson.devDependencies)]);
@@ -69,4 +77,22 @@ test.each(matrixJobs)("the `%s` job runs once without and once with each opt-in 
 	expect(first).toBe(noFeature);
 	expect(rest.filter((name) => !Object.hasOwn(features, name))).toStrictEqual([]);
 	expect(optIn.map(([name]) => name).filter((name) => !rest.includes(name))).toStrictEqual([]);
+});
+
+async function getE2eServiceImages(): Promise<Record<string, string>> {
+	const workflow = Bun.YAML.parse(await Bun.file(workflowPath).text()) as {
+		jobs: { e2e: { services?: Record<string, Service> } };
+	};
+
+	return Object.fromEntries(
+		Object.entries(workflow.jobs.e2e.services ?? {}).map(([name, service]) => [name, service.image]),
+	);
+}
+
+/** So that removing a service from `docker/compose.yaml` with its feature also finds it in ci. */
+test("the `e2e` job runs services of `docker/compose.yaml`, with the same image", async () => {
+	const images = await getComposeServiceImages();
+	const services = Object.entries(await getE2eServiceImages());
+
+	expect(services.filter(([name, image]) => images[name] !== image)).toStrictEqual([]);
 });
