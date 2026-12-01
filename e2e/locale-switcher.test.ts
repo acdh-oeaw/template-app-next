@@ -53,6 +53,20 @@ test.describe("locale switcher", () => {
 		await expect(page.getByRole("heading", { level: 1, name: "Impressum" })).toBeVisible();
 	});
 
+	/** The strings are in the browser bundle, because the inline script of `LocalizedStringProvider` cannot change. */
+	test("switches the locale of React Aria strings", async ({ page }) => {
+		await gotoHydrated(page, "/en/e2e/react-aria-strings");
+
+		const main = page.getByRole("main");
+
+		await expect(main.getByRole("button", { name: "Clear search" })).toBeVisible();
+
+		await getLink(page, "Deutsch (German)").click();
+
+		await expect(page).toHaveURL(/\/de\/e2e\/react-aria-strings\?hydrated=?$/);
+		await expect(main.getByRole("button", { name: "Suche zurücksetzen" })).toBeVisible();
+	});
+
 	test("keeps focus on the switcher", async ({ page }) => {
 		await gotoHydrated(page, "/en/imprint");
 

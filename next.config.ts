@@ -9,11 +9,16 @@ import { getLanguage, locales } from "#/lib/i18n/locales.ts";
 
 const languages = Array.from(new Set(locales.map((locale) => getLanguage(locale))));
 
-/** React Aria only ships some regional variants (e.g. "en-US" but not "en-GB"), and the plugin matches regions exactly. */
-const localeOptimization = optimizeLocales.turbopack([
-	{ condition: "browser", locales: [] },
-	{ condition: { not: "browser" }, locales: languages },
-]);
+/**
+ * Keeps the strings of the app's languages in the browser bundle too. `LocalizedStringProvider` would inject them with
+ * an inline script instead, but it does not run when Next.js renders a page on the client only, like after
+ * `notFound()`, and its strings cannot change on client navigations to another locale. React Aria only ships some
+ * regional variants (e.g. "en-US" but not "en-GB"), and the plugin matches regions exactly, so it is configured with
+ * languages.
+ *
+ * @see {@link https://github.com/vercel/next.js/issues/62228}
+ */
+const localeOptimization = optimizeLocales.turbopack({ locales: languages });
 
 const plugins: Array<(config: NextConfig) => NextConfig> = [
 	createNextIntlPlugin({
