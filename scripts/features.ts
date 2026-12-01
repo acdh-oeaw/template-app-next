@@ -75,7 +75,7 @@ async function removeFromMatrix(name: string): Promise<void> {
 }
 
 async function apply(name: string, options: { isContinue: boolean; isExact: boolean }): Promise<void> {
-	const feature = getOptInFeature(name);
+	const feature = getOptInFeature(name, await getCommittedFeatures());
 
 	if (!options.isContinue) {
 		await assertCleanWorkingTree();
@@ -94,7 +94,7 @@ async function apply(name: string, options: { isContinue: boolean; isExact: bool
 }
 
 async function edit(name: string, options: { isContinue: boolean }): Promise<void> {
-	const feature = getOptInFeature(name);
+	const feature = getOptInFeature(name, await getCommittedFeatures());
 
 	if (!options.isContinue) {
 		await assertCleanWorkingTree();
@@ -109,7 +109,7 @@ async function edit(name: string, options: { isContinue: boolean }): Promise<voi
 	console.log(`Change ${name}, then run \`bun run feature save ${name}\`.`);
 }
 
-/** The patch replaces the entry of the feature, so it is read from `HEAD`. */
+/** The patch replaces the entry of the feature, so it is read from `HEAD`, also after `--continue`. */
 async function getCommittedFeatures(): Promise<Record<string, Feature>> {
 	const path = join(tmpdir(), `features-${String(process.pid)}.ts`);
 	await writeFile(path, await $`git show HEAD:configs/features.ts`.text());
