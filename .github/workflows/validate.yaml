@@ -77,6 +77,14 @@ jobs:
         ports:
           - 1025:1025
           - 8025:8025
+      typesense:
+        image: typesense/typesense:30.2
+        # service containers cannot set the command, and the image has no `/data`.
+        env:
+          TYPESENSE_API_KEY: e2e
+          TYPESENSE_DATA_DIR: /tmp
+        ports:
+          - 8108:8108
     env:
       # `bun run env:sync` does not create `.env.local` in CI.
       NEXT_PUBLIC_APP_BASE_URL: http://localhost:3000
@@ -85,6 +93,7 @@ jobs:
       EMAIL_FROM: noreply@example.com
       EMAIL_SMTP_HOST: localhost
       EMAIL_SMTP_PORT: "1025"
+      TYPESENSE_INDEX_API_KEY: e2e
       TYPESENSE_SEARCH_API_KEY: e2e
       TYPESENSE_URL: http://localhost:8108
     steps:

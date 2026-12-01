@@ -116,6 +116,10 @@ fields and index before deploying code that uses them, and remove fields after d
 
 Until the collection exists, the page says that the search index is not available yet.
 
+The end-to-end tests index their own documents into a separate alias, with the suffix `-e2e`, in
+[`e2e/search.setup.ts`](e2e/search.setup.ts), so start Typesense before `bun run test:e2e`. In CI, the `e2e` job runs
+it as a service container.
+
 Deployments use the Typesense server of ACDH, which apps share. The app never needs its admin key. Ask its administrators
 for two keys for each environment, limited to the collections of that environment: one to search, for the app, and one to
 index, for `bun run search:index`, which the app does not get:

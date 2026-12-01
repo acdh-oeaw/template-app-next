@@ -46,7 +46,7 @@
         `TYPESENSE_INDEX_API_KEY` only for the cronjob. Until then, run `bun run search:index` by hand
   - [ ] Index the app's data instead of sample documents
   - [ ] Highlighting, facets and filters, as search params in `app/[locale]/search/search-params.ts`
-  - [ ] End-to-end test with Typesense as a service container in the `e2e` job, like for Mailpit
+  - [x] End-to-end test with Typesense as a service container in the `e2e` job, like for Mailpit
 - [ ] Browser e2e test for the not-found and error pages in `e2e/errors.test.ts` (curl only sees status codes, because
       of the client-rendered shell)
   - [x] `/en/does-not-exist`: 404 with `global-not-found.tsx`, server-rendered

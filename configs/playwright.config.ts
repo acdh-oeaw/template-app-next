@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 import * as v from "valibot";
 
+import { searchCollection } from "#/e2e/search.ts";
+
 const port = v.parse(
 	v.optional(v.pipe(v.string(), v.toNumber(), v.integer(), v.minValue(1), v.maxValue(65_535)), "3000"),
 	process.env.PORT,
@@ -37,6 +39,7 @@ export default defineConfig({
 			 */
 			HOSTNAME: "0.0.0.0",
 			PORT: String(port),
+			TYPESENSE_COLLECTION: searchCollection,
 		},
 		url: baseURL,
 		timeout: 3 * 60 * 1000,
@@ -48,7 +51,9 @@ export default defineConfig({
 		trace: "on-first-retry",
 	},
 	projects: [
-		{ name: "chromium", use: { ...devices["Desktop Chrome"] } },
+		/** Prepares what tests share, like the documents of a search index. */
+		{ name: "setup", testMatch: /\.setup\.ts$/ },
+		{ name: "chromium", use: { ...devices["Desktop Chrome"] }, dependencies: ["setup"] },
 		{
 			name: "firefox",
 			use: {
@@ -66,7 +71,8 @@ export default defineConfig({
 					},
 				},
 			},
+			dependencies: ["setup"],
 		},
-		{ name: "webkit", use: { ...devices["Desktop Safari"] } },
+		{ name: "webkit", use: { ...devices["Desktop Safari"] }, dependencies: ["setup"] },
 	],
 });

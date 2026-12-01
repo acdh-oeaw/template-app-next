@@ -1,16 +1,16 @@
 diff --git a/.github/workflows/validate.yaml b/.github/workflows/validate.yaml
-index b0f989a..348ca86 100644
+index e95bb36..56c205d 100644
 --- a/.github/workflows/validate.yaml
 +++ b/.github/workflows/validate.yaml
-@@ -78,6 +78,8 @@ jobs:
+@@ -93,6 +93,8 @@ jobs:
        EMAIL_FROM: noreply@example.com
        EMAIL_SMTP_HOST: localhost
        EMAIL_SMTP_PORT: "1025"
 +      OTEL_EXPORTER_OTLP_ENDPOINT: http://localhost:4318
 +      OTEL_SERVICE_NAME: template-app-next
+       TYPESENSE_INDEX_API_KEY: e2e
        TYPESENSE_SEARCH_API_KEY: e2e
        TYPESENSE_URL: http://localhost:8108
-     steps:
 diff --git a/configs/deployments.ts b/configs/deployments.ts
 index 44be7f3..0cd8373 100644
 --- a/configs/deployments.ts
@@ -32,7 +32,7 @@ index 44be7f3..0cd8373 100644
  			TYPESENSE_COLLECTION: "template-app-next-development",
  		},
 diff --git a/configs/features.ts b/configs/features.ts
-index d90ffb8..65a9992 100644
+index a7e8746..fd9132f 100644
 --- a/configs/features.ts
 +++ b/configs/features.ts
 @@ -68,9 +68,10 @@ export const features = {
@@ -252,10 +252,10 @@ index 0000000..003c326
 +/** Spans inside a request follow the decision for the request. */
 +export const sampler = new ParentBasedSampler({ root: rootSampler });
 diff --git a/readme.md b/readme.md
-index 5b2ddc8..e8c1a05 100644
+index 2b041b9..5357991 100644
 --- a/readme.md
 +++ b/readme.md
-@@ -145,6 +145,24 @@ gh secret set TYPESENSE_SEARCH_API_KEY --env production
+@@ -152,6 +152,24 @@ gh secret set TYPESENSE_SEARCH_API_KEY --env production
  gh secret set TYPESENSE_SEARCH_API_KEY --env development
  ```
  
