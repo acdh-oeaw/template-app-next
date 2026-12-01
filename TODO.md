@@ -78,15 +78,16 @@
 - [ ] CI workflows
   - [x] Validate
   - [x] Build and deploy
-  - [ ] Deploy to the ACDH cluster once, which the workflow has not done yet. Create the namespace for development, and
-        uninstall the Helm release of the previous workflow first: the selector of its deployment cannot be changed, and
+  - [ ] Deploy to the ACDH cluster once, which the workflow has not done yet. The namespace for development exists.
+        Uninstall the Helm release of the previous workflow first: the selector of its deployment cannot be changed, and
         its ingress claims the same host
   - [ ] Extract `.github/actions/build-image` and `.github/actions/deploy` into a shared repository, once they are stable.
         Move the tests of the chart from `configs/deployments.test.ts` with it, and generate the `Deployment` type from
         `values.schema.json`
-  - [ ] Ask the cluster admins whether `KUBE_CONFIG` is limited to the namespaces of the app. Otherwise a compromised
-        workflow of any repository can reach every app until the next rotation. A service account for each app, or GitHub
-        OIDC tokens, would limit it
+  - [ ] `KUBE_CONFIG` belongs to a shared GitHub Actions user, which is added to the Rancher project of each app that
+        deploys from GitHub. Rancher manages permissions per project, not per namespace. The token is rotated daily and
+        valid for 48 hours, so a compromised workflow of any repository can reach the projects of every such app for up
+        to two days. Ask the cluster admins about a service account for each project, or GitHub OIDC tokens
   - [ ] Preview deployments of pull requests, in the namespace of development, with a name like `frontend-pr-1`. Delete
         their resources by label when the pull request is closed, also volumes and Typesense collections, and their images
 - [ ] `test` script and test setup
