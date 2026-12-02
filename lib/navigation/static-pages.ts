@@ -13,7 +13,7 @@ export const staticPages = {
 	"/e2e/search-params": "exclude",
 	"/e2e/server-action": "exclude",
 	"/imprint": "include",
-	/** Results depend on the query, so crawlers should find the documents themselves instead. */
+	/** Not indexed, because results depend on the query: crawlers find the documents through their own pages. */
 	"/search": "exclude",
 } satisfies Record<StaticRoute, "exclude" | "include">;
 

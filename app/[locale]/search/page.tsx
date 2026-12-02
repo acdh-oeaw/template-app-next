@@ -20,7 +20,9 @@ interface SearchPageProps extends PageProps<"/[locale]/search"> {}
 export async function generateMetadata(): Promise<Metadata> {
 	const t = await getTranslations();
 
-	return createPageMetadata({ href: href({ pathname: "/search" }), title: t("Search") });
+	const metadata = await createPageMetadata({ href: href({ pathname: "/search" }), title: t("Search") });
+
+	return { ...metadata, robots: { index: false } };
 }
 
 export default function SearchPage(props: Readonly<SearchPageProps>): ReactNode {
