@@ -60,6 +60,13 @@ export default function createConfig(phase: string): NextConfig {
 		compiler: {
 			define,
 		},
+		headers() {
+			return Promise.resolve(
+				env.SEARCH_INDEXING === "disallowed"
+					? [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] }]
+					: [],
+			);
+		},
 		output: env.BUILD_MODE,
 		partialPrefetching: true,
 		reactCompiler: true,

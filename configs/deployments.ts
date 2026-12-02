@@ -72,6 +72,7 @@ export const deployments = {
 		},
 		env: {
 			NEXT_PUBLIC_APP_BASE_URL: "https://template-app-next-development.acdh-dev.oeaw.ac.at",
+			SEARCH_INDEXING: "disallowed",
 			TRUSTED_PROXY_COUNT: "1",
 			TYPESENSE_COLLECTION: "template-app-next-development",
 		},
