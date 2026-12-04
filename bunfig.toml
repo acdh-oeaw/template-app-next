@@ -6,6 +6,9 @@ config = "./configs/oxfmt.config.ts"
 # files inside `configs/`.
 ignorePatterns = [".github/actions/deploy/chart/templates/", "e2e/snapshots/", "public/"]
 
+[install]
+minimumReleaseAge = "1d"
+
 [lint]
 config = "./configs/oxlint.config.ts"
 
