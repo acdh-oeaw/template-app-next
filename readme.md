@@ -346,6 +346,13 @@ Server variables that are only read at runtime are passed to the container, not 
 Rate limiting finds the client address in the `x-forwarded-for` header, so set `TRUSTED_PROXY_COUNT` to the number of
 reverse proxies in front of the app, like `1` behind a Kubernetes ingress. Otherwise clients can choose their address.
 Deployments set it in `configs/deployments.ts`.
+
+Search engines may not index the app unless `SEARCH_ENGINE_INDEXING` is `allowed`: every response sets
+`x-robots-tag: noindex, nofollow`, and `robots.txt` leaves out the sitemap. `robots.txt` still allows crawling, because
+a crawler that may not fetch a page never sees its `noindex`, and can list the url when other sites link to it. Set it
+in `configs/deployments.ts` only for the production deployment on its public domain. The build reads it, so changing it
+needs a new image.
+
 The default store of rate limiters is in memory, so each replica counts on its own. With several replicas, use a
 shared store, like Valkey, see `RateLimitStore` in [`lib/rate-limit/rate-limiter.ts`](lib/rate-limit/rate-limiter.ts).
 

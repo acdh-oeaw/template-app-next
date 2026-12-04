@@ -57,16 +57,15 @@ export const serverEnvSchema = v.object({
 		),
 		"0",
 	),
-	SEARCH_INDEXING: v.optional(
+	SEARCH_ENGINE_INDEXING: v.optional(
 		v.pipe(
 			v.picklist(["allowed", "disallowed"]),
 			v.description(
-				"Whether search engines may index the app. `disallowed` sends `X-Robots-Tag: noindex` with every response, like for development deployments, but still allows crawling, so that search engines see it.",
+				"Whether search engines may index the app. Set `allowed` only for the production deployment on its public domain.",
 			),
-			/** `next build` stores the headers of `next.config.ts` in the build output. */
-			v.metadata({ phases: ["build"] }),
+			v.metadata({ phases: ["build", "runtime"] }),
 		),
-		"allowed",
+		"disallowed",
 	),
 	SERVICE_ID: v.pipe(
 		v.string(),

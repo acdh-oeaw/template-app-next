@@ -65,12 +65,19 @@ export default function createConfig(phase: string): NextConfig {
 		compiler: {
 			define,
 		},
+		/**
+		 * Disallowing crawling in `robots.txt` does not prevent indexing: crawlers can still list linked urls, because they
+		 * never see a `noindex`. The header also covers static files and error responses.
+		 *
+		 * @see {@link https://developers.google.com/search/docs/crawling-indexing/block-indexing}
+		 */
 		headers() {
-			return Promise.resolve(
-				env.SEARCH_INDEXING === "disallowed"
-					? [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] }]
-					: [],
-			);
+			const headers =
+				env.SEARCH_ENGINE_INDEXING === "allowed"
+					? []
+					: [{ source: "/:path*", headers: [{ key: "x-robots-tag", value: "noindex, nofollow" }] }];
+
+			return Promise.resolve(headers);
 		},
 		output: env.BUILD_MODE,
 		partialPrefetching: true,

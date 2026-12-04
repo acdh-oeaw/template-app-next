@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { env } from "#/e2e/env.ts";
 import { sitemapPages } from "#/e2e/pages.ts";
 
 interface SitemapEntry {
@@ -55,12 +56,40 @@ test.describe("robots.txt", () => {
 		expect(robots).not.toMatch(/^Disallow:/m);
 	});
 
-	test("links to the sitemap with an absolute url", async ({ request }) => {
-		const response = await request.get("/robots.txt", { maxRedirects: 0 });
-		const sitemap = /^Sitemap: (.+)$/m.exec(await response.text())?.[1];
+	if (env.SEARCH_ENGINE_INDEXING === "allowed") {
+		test("links to the sitemap with an absolute url", async ({ request }) => {
+			const response = await request.get("/robots.txt", { maxRedirects: 0 });
+			const sitemap = /^Sitemap: (.+)$/m.exec(await response.text())?.[1];
 
-		expect(sitemap).toMatch(/^https?:\/\//);
-		expect(new URL(sitemap ?? "").pathname).toBe("/sitemap.xml");
+			expect(sitemap).toMatch(/^https?:\/\//);
+			expect(new URL(sitemap ?? "").pathname).toBe("/sitemap.xml");
+		});
+	} else {
+		test("does not link to the sitemap", async ({ request }) => {
+			const response = await request.get("/robots.txt", { maxRedirects: 0 });
+
+			expect(await response.text()).not.toMatch(/^Sitemap:/m);
+		});
+	}
+});
+
+test.describe("x-robots-tag", () => {
+	test("is set on all responses unless indexing is allowed", async ({ page }) => {
+		const asset = page.waitForResponse((response) => new URL(response.url()).pathname.startsWith("/_next/static/"));
+		const responses: Array<{ url: () => string; headers: () => Record<string, string> } | null> = [
+			await page.goto(sitemapPages[0] ?? "/"),
+			await asset,
+		];
+
+		for (const pathname of ["/favicon.ico", "/robots.txt", "/sitemap.xml", "/does-not-exist"]) {
+			responses.push(await page.request.get(pathname, { maxRedirects: 0 }));
+		}
+
+		for (const response of responses) {
+			expect(response?.headers()["x-robots-tag"], response?.url()).toBe(
+				env.SEARCH_ENGINE_INDEXING === "allowed" ? undefined : "noindex, nofollow",
+			);
+		}
 	});
 });
 
