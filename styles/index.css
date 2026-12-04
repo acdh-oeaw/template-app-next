@@ -2,6 +2,19 @@
 
 @plugin "tailwindcss-react-aria-components";
 
+/** Follows `data-color-scheme` on `<html>`, and the system preference without it. */
+@custom-variant dark {
+	&:where([data-color-scheme="dark"], [data-color-scheme="dark"] *) {
+		@slot;
+	}
+
+	@media (prefers-color-scheme: dark) {
+		&:where(:root:not([data-color-scheme]), :root:not([data-color-scheme]) *) {
+			@slot;
+		}
+	}
+}
+
 @theme {
 	--font-body: var(--font-noto-sans), var(--font-sans);
 	--font-heading: var(--font-noto-sans), var(--font-sans);

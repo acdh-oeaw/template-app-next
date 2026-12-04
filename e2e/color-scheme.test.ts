@@ -144,3 +144,28 @@ test.describe("color scheme", () => {
 		expect(errors).toStrictEqual([]);
 	});
 });
+
+test.describe("dark variant", () => {
+	const cases = [
+		{ system: "dark", stored: "system", filter: "invert(1)" },
+		{ system: "dark", stored: "light", filter: "none" },
+		{ system: "light", stored: "system", filter: "none" },
+		{ system: "light", stored: "dark", filter: "invert(1)" },
+	] as const;
+
+	for (const { system, stored, filter } of cases) {
+		test(`applies with the ${system} system preference and the ${stored} color scheme`, async ({ page }) => {
+			await page.emulateMedia({ colorScheme: system });
+			await page.addInitScript(
+				([key, value]) => {
+					localStorage.setItem(key, value);
+				},
+				[storageKey, stored] as const,
+			);
+
+			await page.goto("/en/e2e/dark-variant");
+
+			await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("filter", filter);
+		});
+	}
+});

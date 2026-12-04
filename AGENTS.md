@@ -83,7 +83,7 @@ Use `bun check` to type check the project. It reads `tsconfig.json` and reports 
 
 - Put all CSS in a cascade layer, like `@layer base`, so utilities can override it
 - Separate primitive tokens (raw values, like `--color-neutral-950`) from semantic tokens (their purpose, like `--color-canvas-text`). Components use semantic tokens only
-- Define color tokens that differ between color schemes with `light-dark()`, not with `dark:` variants. The `data-color-scheme` attribute on `<html>` overrides the system preference
+- Define color tokens that differ between color schemes with `light-dark()`, not with `dark:` variants. Use `dark:` only for what is not a color, like `dark:invert` on a logo. Both follow the `data-color-scheme` attribute on `<html>`, which overrides the system preference
 
 ## Pages
 

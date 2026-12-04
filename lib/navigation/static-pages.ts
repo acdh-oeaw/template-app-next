@@ -7,6 +7,7 @@ export const staticPages = {
 	"/accessibility": "include",
 	"/about": "include",
 	"/contact": "include",
+	"/e2e/dark-variant": "exclude",
 	"/e2e/error": "exclude",
 	"/e2e/error-boundary": "exclude",
 	"/e2e/not-found": "exclude",
