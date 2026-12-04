@@ -95,6 +95,27 @@ test.describe("color scheme", () => {
 		await expect(page.locator("html")).toHaveAttribute("data-color-scheme", "light");
 	});
 
+	test("keeps the choice between locales when localStorage is not available", async ({ page }) => {
+		await page.addInitScript(() => {
+			Object.defineProperty(window, "localStorage", {
+				get() {
+					throw new DOMException("The operation is insecure.", "SecurityError");
+				},
+			});
+		});
+
+		await page.goto("/en");
+		await select(page, "Light");
+
+		await page.evaluate(() => {
+			(window as unknown as { next: { router: { push: (href: string) => void } } }).next.router.push("/de");
+		});
+
+		await expect(page.locator("html")).toHaveAttribute("lang", /^de/);
+		await expect(page.locator("html")).toHaveAttribute("data-color-scheme", "light");
+		await expect(getRadio(page, "Hell")).toBeChecked();
+	});
+
 	test("is applied on not-found pages", async ({ page }) => {
 		await page.addInitScript((key) => {
 			localStorage.setItem(key, "light");

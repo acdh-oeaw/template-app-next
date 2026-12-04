@@ -2,21 +2,59 @@ export const colorSchemes = ["system", "light", "dark"] as const;
 
 export type ColorScheme = (typeof colorSchemes)[number];
 
-const defaultColorScheme: ColorScheme = "system";
+interface ColorSchemeConfig {
+	attribute: string;
+	colorSchemes: ReadonlyArray<ColorScheme>;
+	defaultColorScheme: ColorScheme;
+	storageKey: string;
+}
 
-const attribute = "data-color-scheme";
-
-const storageKey = "color-scheme";
+const config: ColorSchemeConfig = {
+	attribute: "data-color-scheme",
+	colorSchemes,
+	defaultColorScheme: "system",
+	storageKey: "color-scheme",
+};
 
 function isColorScheme(value: string | null): value is ColorScheme {
 	return colorSchemes.includes(value as ColorScheme);
 }
 
 /**
- * Runs before first paint, so the page never renders with the wrong color scheme. Must match `applyStoredColorScheme`,
- * which does the same after client-side rendering, where this script does not run.
+ * Applies `unstoredColorScheme` if given, otherwise the stored color scheme. Keeps the current one when `localStorage`
+ * is not available.
+ *
+ * Inlined into `colorSchemeScript` with `String()`, so it must only use its parameters and browser globals.
  */
-export const colorSchemeScript = `try{var c=localStorage.getItem(${JSON.stringify(storageKey)});if(c!==${JSON.stringify(defaultColorScheme)}&&${JSON.stringify(colorSchemes)}.includes(c))document.documentElement.setAttribute(${JSON.stringify(attribute)},c)}catch(e){}`;
+function applyColorSchemeToDocument(config: ColorSchemeConfig, unstoredColorScheme?: ColorScheme): void {
+	let colorScheme = unstoredColorScheme;
+
+	if (colorScheme === undefined) {
+		try {
+			const value = localStorage.getItem(config.storageKey);
+			colorScheme = config.colorSchemes.includes(value as ColorScheme)
+				? (value as ColorScheme)
+				: config.defaultColorScheme;
+		} catch {
+			return;
+		}
+	}
+
+	if (colorScheme === config.defaultColorScheme) {
+		document.documentElement.removeAttribute(config.attribute);
+	} else {
+		document.documentElement.setAttribute(config.attribute, colorScheme);
+	}
+}
+
+/** Runs before first paint, so the page never renders with the wrong color scheme. */
+export const colorSchemeScript = `(${String(applyColorSchemeToDocument)})(${JSON.stringify(config)})`;
+
+/**
+ * A choice that could not be stored, because `localStorage` is not available. Keeps it when React replaces the
+ * attributes of `<html>`, e.g. when the `[locale]` layout remounts.
+ */
+let unstoredColorScheme: ColorScheme | undefined;
 
 const listeners = new Set<() => void>();
 
@@ -28,52 +66,58 @@ export function subscribeToColorScheme(listener: () => void): () => void {
 	};
 }
 
-/** The attribute on `<html>` is the single source of truth, also when `localStorage` is not available. */
+/** Reads the attribute on `<html>`, which the inline script sets before hydration. */
 export function getColorScheme(): ColorScheme {
-	const value = document.documentElement.getAttribute(attribute);
+	const value = document.documentElement.getAttribute(config.attribute);
 
-	return isColorScheme(value) ? value : defaultColorScheme;
+	return isColorScheme(value) ? value : config.defaultColorScheme;
 }
 
-function applyColorScheme(colorScheme: ColorScheme): void {
-	if (colorScheme === defaultColorScheme) {
-		document.documentElement.removeAttribute(attribute);
-	} else {
-		document.documentElement.setAttribute(attribute, colorScheme);
-	}
+export function applyStoredColorScheme(): void {
+	applyColorSchemeToDocument(config, unstoredColorScheme);
 
 	for (const listener of listeners) {
 		listener();
 	}
 }
 
-export function setColorScheme(colorScheme: ColorScheme): void {
-	try {
-		if (colorScheme === defaultColorScheme) {
-			localStorage.removeItem(storageKey);
-		} else {
-			localStorage.setItem(storageKey, colorScheme);
-		}
-	} catch {
-		/** The choice still applies to the current page. */
-	}
+/** Keeps elements with color transitions from animating while the color scheme changes. */
+function disableTransitions(): () => void {
+	const style = document.createElement("style");
+	style.textContent = "*,*::before,*::after{transition:none!important}";
+	document.head.append(style);
 
-	applyColorScheme(colorScheme);
+	return () => {
+		/** Applies the new color scheme while transitions are still disabled. */
+		void getComputedStyle(document.documentElement).colorScheme;
+
+		requestAnimationFrame(() => {
+			style.remove();
+		});
+	};
 }
 
-export function applyStoredColorScheme(): void {
+export function setColorScheme(colorScheme: ColorScheme): void {
 	try {
-		const value = localStorage.getItem(storageKey);
+		if (colorScheme === config.defaultColorScheme) {
+			localStorage.removeItem(config.storageKey);
+		} else {
+			localStorage.setItem(config.storageKey, colorScheme);
+		}
 
-		applyColorScheme(isColorScheme(value) ? value : defaultColorScheme);
+		unstoredColorScheme = undefined;
 	} catch {
-		/** Keep the current color scheme. */
+		unstoredColorScheme = colorScheme;
 	}
+
+	const enableTransitions = disableTransitions();
+	applyStoredColorScheme();
+	enableTransitions();
 }
 
 function onStorage(event: StorageEvent): void {
 	/** The key is `null` when the whole storage was cleared. */
-	if (event.key === storageKey || event.key === null) {
+	if (event.key === config.storageKey || event.key === null) {
 		applyStoredColorScheme();
 	}
 }
