@@ -12,12 +12,6 @@ export const notoSans = Noto_Sans({
 export const firaCode = Fira_Code({
 	/** The automatic fallback is always proportional (Arial), even for monospace fonts. */
 	adjustFontFallback: false,
-	/**
-	 * Turbopack ignores `adjustFontFallback: false` unless `fallback` is set.
-	 *
-	 * @see {@link https://github.com/vercel/next.js/issues/74134}
-	 */
-	fallback: [],
 	preload: false,
 	variable: "--font-fira-code",
 });

@@ -167,11 +167,6 @@
 - [ ] After updating `@react-aria/optimize-locales-plugin` past 2.1.0, re-create our patch, and decide whether it should
       keep `locales: readonly string[]` in the Turbopack rule type, which upstream relaxed to `string[]` to satisfy
       Next.js's `JSONValue` (adobe/react-spectrum#10889, unreleased). `bun check` passes with the readonly type today
-- [ ] Remove `fallback: []` from `firaCode` in `styles/fonts.ts` once https://github.com/vercel/next.js/pull/101397
-      is in a stable release (it is in `16.5.0-canary.53`). Check that a Turbopack build emits no `Fira Code Fallback`
-      face
-- [ ] Drop the backport of https://github.com/facebook/react/pull/37814 from our Next.js patch once the bundled React
-      includes it (it is in `16.5.0-canary.59`), see `readme.md`
 - [ ] Inline svg icons, once the first ui icon is needed, like for `IconButton`: icons in interactive ui should not pop
       in after load like the css masks of the social media icons, and multi-colored icons cannot be masks. Start with
       hand-written `.tsx` components (like paths copied from Lucide). Only if projects regularly add icons as svg files,
