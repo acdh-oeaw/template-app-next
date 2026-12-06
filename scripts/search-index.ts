@@ -1,5 +1,5 @@
 import { createServerEnv } from "#/lib/env/parse.ts";
-import { createTypesenseIndexClient } from "#/lib/typesense/client.ts";
+import { createTypesenseIndexClient } from "#/lib/typesense/index-client.ts";
 import type { SearchDocument } from "#/services/search/collection.ts";
 import { indexDocuments } from "#/services/search/index-documents.ts";
 

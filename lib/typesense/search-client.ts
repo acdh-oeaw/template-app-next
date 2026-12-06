@@ -1,0 +1,925 @@
+import * as v from "valibot";
+
+import { request } from "#/lib/request/request.ts";
+import type {
+	Collection,
+	DocumentInputOf,
+	DocumentOf,
+	FacetField,
+	Field,
+	Fields,
+	GeopointField,
+	InfixField,
+	NumberField,
+	QueryField,
+	SortField,
+	StringField,
+} from "#/lib/typesense/collection.ts";
+import { CollectionNotFoundError, isCollectionNotFound, mapErrors } from "#/lib/typesense/errors.ts";
+import {
+	type AnyFacet,
+	type AnyFacetBy,
+	type AnyFields,
+	type CheckedFacets,
+	type FacetBy,
+	type FacetByOf,
+	type FacetCount,
+	type FacetKey,
+	type FacetQuery,
+	type FacetRanges,
+	type Facets,
+	type FacetsOf,
+	type FacetStats,
+	formatFacetBy,
+	getFacetBy,
+	getFacetCondition,
+	isDisjunctive,
+} from "#/lib/typesense/facets.ts";
+import {
+	assertPlainWords,
+	buildFilter,
+	type Condition,
+	type Filter,
+	type FilterBuilder,
+	getFilterBuilder,
+} from "#/lib/typesense/filter.ts";
+import {
+	highlightEndTag,
+	type HighlightSegment,
+	highlightStartTag,
+	parseHighlight,
+} from "#/lib/typesense/highlight.ts";
+import { type ClientOptions, createEndpoint, createHeaders, segment } from "#/lib/typesense/http.ts";
+
+type FieldsOf<TCollection extends Collection> = TCollection["fields"];
+
+export type SortBy<TFields extends Fields> =
+	| { field: SortField<TFields> | "_text_match"; order: "asc" | "desc" }
+	/** By the distance from a point of latitude and longitude. */
+	| { field: GeopointField<TFields>; from: readonly [number, number]; order: "asc" | "desc" };
+
+export type InfixMode = "off" | "always" | "fallback";
+
+interface QueryOptions<TInfix> {
+	/**
+	 * A non-negative integer, on all fields or none. Without weights, Typesense weighs fields by their order in
+	 * `queryBy`.
+	 */
+	weight?: number;
+	/** `false` only matches whole words, so "vien" no longer finds "Vienna". The default is `true`. */
+	prefix?: boolean;
+	/** The default is 2. */
+	typos?: 0 | 1 | 2;
+	/** `fallback` matches the middle of words when nothing else matches. Only for fields with `infix: true`. */
+	infix?: TInfix;
+}
+
+/** A field, or a field with options, which the client sends as lists in the order of `queryBy`. */
+export type QueryBy<TFields extends Fields> =
+	| QueryField<TFields>
+	| {
+			[K in QueryField<TFields>]: { field: K } & QueryOptions<K extends InfixField<TFields> ? InfixMode : never>;
+	  }[QueryField<TFields>];
+
+export type QueryKey<TQuery> = TQuery extends string ? TQuery : TQuery extends { field: infer TKey } ? TKey : never;
+
+/** Top-level fields of the document schema, also those that are not indexed. */
+export type ExcludeField<TCollection extends Collection> = Exclude<keyof DocumentInputOf<TCollection> & string, "id">;
+
+export type HitDocument<TCollection extends Collection, TExclude extends string> = [TExclude] extends [never]
+	? DocumentOf<TCollection>
+	: Omit<DocumentOf<TCollection>, TExclude>;
+
+export interface SearchParams<
+	TCollection extends Collection,
+	TFacet extends FacetBy<FieldsOf<TCollection>> = never,
+	THighlight extends QueryField<FieldsOf<TCollection>> = never,
+	TQuery extends QueryBy<FieldsOf<TCollection>> = QueryBy<FieldsOf<TCollection>>,
+	TSort extends SortBy<FieldsOf<TCollection>> = SortBy<FieldsOf<TCollection>>,
+	TExclude extends ExcludeField<TCollection> = never,
+> {
+	/** `*` matches all documents, like to list them by a filter. */
+	q: string;
+	queryBy: ReadonlyArray<TQuery>;
+	filterBy?: (f: FilterBuilder<FieldsOf<TCollection>>) => Condition;
+	/** Fields, or objects with options, like ranges to count. */
+	facetBy?: ReadonlyArray<TFacet>;
+	/** Of a string facet in `facetBy`, at most one for each search. */
+	facetQuery?: FacetQuery<NoInfer<FacetKey<TFacet>> & StringField<FieldsOf<TCollection>>>;
+	/** Values of each facet, except ranges, which are all counted. The default is 10. */
+	maxFacetValues?: number;
+	/** At most three, after which Typesense sorts by relevance. */
+	sortBy?: ReadonlyArray<TSort>;
+	/** Results only contain highlights for these fields, which must be in `queryBy`, because Typesense ignores others. */
+	highlightFields?: ReadonlyArray<THighlight>;
+	/** Documents at fixed positions, starting at 1, also those that don't match, like a featured document. */
+	pinnedHits?: ReadonlyArray<{ id: string; position: number }>;
+	/** Documents to leave out, also when they are pinned. */
+	hiddenHits?: ReadonlyArray<string>;
+	/** Top-level fields that hits leave out, like a long text, which the type of their documents omits. */
+	excludeFields?: ReadonlyArray<TExclude>;
+	/** Starts at 1. */
+	page?: number;
+	/** The default is 10, and the maximum 250. */
+	perPage?: number;
+	/**
+	 * Parameters that the client does not support yet, which must not change the shape of the response.
+	 *
+	 * @see {@link https://typesense.org/docs/latest/api/search.html#search-parameters}
+	 */
+	additionalParams?: Record<string, string | number | boolean>;
+}
+
+type FirstKey<TPath extends string> = TPath extends `${infer TKey}.${string}` ? TKey : TPath;
+
+type RestPaths<TPath extends string, TKey extends string> = TPath extends TKey
+	? ""
+	: TPath extends `${TKey}.${infer TRest}`
+		? TRest
+		: never;
+
+/**
+ * The highlights of the fields at the paths, in the shape of the document, with an entry for each item of an array,
+ * also for those that don't match, so that the highlight of a person's name stays with their hobbies.
+ */
+export type Highlights<T, TPath extends string> =
+	T extends ReadonlyArray<infer TItem>
+		? Array<Highlights<NonNullable<TItem>, TPath>>
+		: "" extends TPath
+			? Array<HighlightSegment>
+			: {
+					[K in keyof T & string as K extends FirstKey<TPath> ? K : never]?: Highlights<
+						NonNullable<T[K]>,
+						RestPaths<TPath, K>
+					>;
+				};
+
+/** The geopoint fields that results are sorted by the distance of. */
+export type DistanceField<TSort> = TSort extends { field: infer TField extends string; from: unknown } ? TField : never;
+
+export interface SearchHit<
+	TCollection extends Collection,
+	THighlight extends string,
+	TDistance extends string = never,
+	TExclude extends string = never,
+> {
+	document: HitDocument<TCollection, TExclude>;
+	/** Typesense highlights the values that it stores, which are those of the input of the document schema. */
+	highlights: Highlights<DocumentInputOf<TCollection>, THighlight>;
+	/** In metres, for the fields that results are sorted by the distance of. */
+	distances: Record<TDistance, number>;
+	/** Pinned, rather than ranked, like for a "featured" label. */
+	isCurated: boolean;
+}
+
+export interface SearchResult<
+	TCollection extends Collection,
+	TFacet,
+	THighlight extends string,
+	TDistance extends string = never,
+	TExclude extends string = never,
+> {
+	found: number;
+	/** Number of documents in the collection. */
+	outOf: number;
+	page: number;
+	hits: Array<SearchHit<TCollection, THighlight, TDistance, TExclude>>;
+	/** A facet without values is an empty list, not missing. */
+	facets: Facets<TFacet>;
+	/** Of the number facets, when documents have values. */
+	facetStats: Partial<Record<FacetKey<TFacet> & NumberField<FieldsOf<TCollection>>, FacetStats>>;
+	/** Whether a facet has more values than `maxFacetValues`, like for a "show more" link. */
+	facetHasMore: Record<FacetKey<TFacet> & string, boolean>;
+}
+
+/** A search of a collection, created with `defineSearch()`, which keeps the types of each search in `multiSearch()`. */
+export interface SearchRequest<
+	TCollection extends Collection,
+	TFacet extends FacetBy<FieldsOf<TCollection>>,
+	THighlight extends QueryField<FieldsOf<TCollection>>,
+	TQuery extends QueryBy<FieldsOf<TCollection>>,
+	TSort extends SortBy<FieldsOf<TCollection>>,
+	TExclude extends ExcludeField<TCollection>,
+> {
+	collection: TCollection;
+	/** Name or alias of the collection. */
+	name: string;
+	params: SearchParams<TCollection, TFacet, THighlight, TQuery, TSort, TExclude>;
+}
+
+/** The params of any collection, which the implementation handles without the types of its fields. */
+interface AnySearchParams extends Omit<
+	SearchParams<Collection>,
+	"excludeFields" | "facetBy" | "facetQuery" | "filterBy" | "highlightFields" | "queryBy" | "sortBy"
+> {
+	excludeFields?: ReadonlyArray<string>;
+	queryBy: ReadonlyArray<string | ({ field: string } & QueryOptions<InfixMode>)>;
+	/** `never`, so that the function of any collection is assignable, which receives the builder for its fields. */
+	filterBy?: (f: never) => Condition;
+	facetBy?: ReadonlyArray<AnyFacetBy>;
+	facetQuery?: FacetQuery<string>;
+	sortBy?: ReadonlyArray<{ field: string; from?: readonly [number, number]; order: "asc" | "desc" }>;
+	highlightFields?: ReadonlyArray<string>;
+}
+
+interface AnySearchRequest {
+	collection: Collection;
+	name: string;
+	params: AnySearchParams;
+}
+
+interface AnySearchResult extends Omit<SearchResult<Collection, string, string>, "facetStats"> {
+	facetStats: Record<string, FacetStats>;
+}
+
+interface AnyGroupedSearchResult extends Omit<AnySearchResult, "hits"> {
+	foundDocuments: number;
+	groups: Array<{ key: Array<unknown>; found: number; hits: AnySearchResult["hits"] }>;
+}
+
+export function defineSearch<
+	TCollection extends Collection,
+	const TQuery extends QueryBy<FieldsOf<TCollection>>,
+	const TFacet extends FacetBy<FieldsOf<TCollection>> = never,
+	const THighlight extends NoInfer<QueryKey<TQuery>> & QueryField<FieldsOf<TCollection>> = never,
+	const TSort extends SortBy<FieldsOf<TCollection>> = never,
+	const TExclude extends ExcludeField<TCollection> = never,
+>(
+	collection: TCollection,
+	name: string,
+	params: SearchParams<TCollection, TFacet, THighlight, TQuery, TSort, TExclude>,
+	/** Inferred from the params only, not from the array of `multiSearch()`, which would widen them to all fields. */
+): SearchRequest<
+	TCollection,
+	NoInfer<TFacet>,
+	NoInfer<THighlight>,
+	NoInfer<TQuery>,
+	NoInfer<TSort>,
+	NoInfer<TExclude>
+> {
+	return { collection, name, params };
+}
+
+type ResultOf<TRequest> =
+	TRequest extends SearchRequest<
+		infer TCollection,
+		infer TFacet,
+		infer THighlight,
+		infer _TQuery,
+		infer TSort,
+		infer TExclude
+	>
+		? SearchResult<TCollection, TFacet, THighlight, DistanceField<TSort>, TExclude>
+		: never;
+
+/** A search with facets, by their field, and the values that are selected in each. */
+export interface FacetedSearchParams<
+	TCollection extends Collection,
+	TFacets,
+	THighlight extends QueryField<FieldsOf<TCollection>>,
+	TQuery extends QueryBy<FieldsOf<TCollection>>,
+	TSort extends SortBy<FieldsOf<TCollection>>,
+	TExclude extends ExcludeField<TCollection>,
+> extends Omit<SearchParams<TCollection, never, THighlight, TQuery, TSort, TExclude>, "facetBy" | "facetQuery"> {
+	/** Filters the documents by the selected values, in addition to `filterBy`, and counts the values of each facet. */
+	facets: TFacets;
+}
+
+type FieldValue<TField> =
+	TField extends Field<"string">
+		? string
+		: TField extends Field<"string[]">
+			? Array<string>
+			: TField extends Field<"float" | "int32" | "int64">
+				? number
+				: TField extends Field<"float[]" | "int32[]" | "int64[]">
+					? Array<number>
+					: TField extends Field<"bool">
+						? boolean
+						: TField extends Field<"bool[]">
+							? Array<boolean>
+							: never;
+
+/** The values of the fields of `groupBy`, in their order, with a list for an array field. */
+export type GroupKey<TFields extends Fields, TGroup extends ReadonlyArray<string>> = {
+	-readonly [I in keyof TGroup]: FieldValue<TFields[TGroup[I]]>;
+};
+
+export interface GroupedSearchParams<
+	TCollection extends Collection,
+	TFacet extends FacetBy<FieldsOf<TCollection>>,
+	THighlight extends QueryField<FieldsOf<TCollection>>,
+	TQuery extends QueryBy<FieldsOf<TCollection>>,
+	TSort extends SortBy<FieldsOf<TCollection>>,
+	TExclude extends ExcludeField<TCollection>,
+	TGroup extends ReadonlyArray<FacetField<FieldsOf<TCollection>>>,
+> extends SearchParams<TCollection, TFacet, THighlight, TQuery, TSort, TExclude> {
+	/** Facet fields, whose values group the hits. Pages count groups, rather than hits. */
+	groupBy: TGroup;
+	/** Hits in each group, from 1 to 99. The default is 3. */
+	groupLimit?: number;
+}
+
+export interface SearchGroup<
+	TCollection extends Collection,
+	THighlight extends string,
+	TDistance extends string,
+	TExclude extends string,
+	TKey,
+> {
+	/** Empty for documents without values for the fields. */
+	key: TKey | [];
+	/** Number of documents in the group. */
+	found: number;
+	hits: Array<SearchHit<TCollection, THighlight, TDistance, TExclude>>;
+}
+
+export interface GroupedSearchResult<
+	TCollection extends Collection,
+	TFacet,
+	THighlight extends string,
+	TDistance extends string,
+	TExclude extends string,
+	TKey,
+> extends Omit<SearchResult<TCollection, TFacet, THighlight, TDistance, TExclude>, "hits"> {
+	/** Number of groups. */
+	found: number;
+	foundDocuments: number;
+	groups: Array<SearchGroup<TCollection, THighlight, TDistance, TExclude, TKey>>;
+}
+
+/**
+ * Needs an api key with the `documents:search` action. Services depend on this interface, so that tests can pass a
+ * fake.
+ */
+export interface TypesenseSearchClient {
+	/** Throws a `CollectionNotFoundError` when neither an alias nor a collection with the name exists. */
+	search: <
+		TCollection extends Collection,
+		const TQuery extends QueryBy<FieldsOf<TCollection>>,
+		const TFacet extends FacetBy<FieldsOf<TCollection>> = never,
+		const THighlight extends NoInfer<QueryKey<TQuery>> & QueryField<FieldsOf<TCollection>> = never,
+		const TSort extends SortBy<FieldsOf<TCollection>> = never,
+		const TExclude extends ExcludeField<TCollection> = never,
+	>(
+		collection: TCollection,
+		name: string,
+		params: SearchParams<TCollection, TFacet, THighlight, TQuery, TSort, TExclude>,
+	) => Promise<SearchResult<TCollection, TFacet, THighlight, DistanceField<TSort>, TExclude>>;
+	/** Groups the hits by the values of facet fields, like letters by their sender. */
+	groupedSearch: <
+		TCollection extends Collection,
+		const TQuery extends QueryBy<FieldsOf<TCollection>>,
+		const TGroup extends ReadonlyArray<FacetField<FieldsOf<TCollection>>>,
+		const TFacet extends FacetBy<FieldsOf<TCollection>> = never,
+		const THighlight extends NoInfer<QueryKey<TQuery>> & QueryField<FieldsOf<TCollection>> = never,
+		const TSort extends SortBy<FieldsOf<TCollection>> = never,
+		const TExclude extends ExcludeField<TCollection> = never,
+	>(
+		collection: TCollection,
+		name: string,
+		params: GroupedSearchParams<TCollection, TFacet, THighlight, TQuery, TSort, TExclude, TGroup>,
+	) => Promise<
+		GroupedSearchResult<
+			TCollection,
+			TFacet,
+			THighlight,
+			DistanceField<TSort>,
+			TExclude,
+			GroupKey<FieldsOf<TCollection>, TGroup>
+		>
+	>;
+	/**
+	 * Filters by the selected values of each facet, and counts the values of each facet as its mode needs, in one
+	 * request: facets in `or` mode with a selection are counted by their own search, without their own selection.
+	 */
+	facetedSearch: <
+		TCollection extends Collection,
+		const TQuery extends QueryBy<FieldsOf<TCollection>>,
+		const TFacets extends FacetsOf<FieldsOf<TCollection>>,
+		const THighlight extends NoInfer<QueryKey<TQuery>> & QueryField<FieldsOf<TCollection>> = never,
+		const TSort extends SortBy<FieldsOf<TCollection>> = never,
+		const TExclude extends ExcludeField<TCollection> = never,
+	>(
+		collection: TCollection,
+		name: string,
+		params: FacetedSearchParams<TCollection, TFacets & CheckedFacets<TFacets>, THighlight, TQuery, TSort, TExclude>,
+	) => Promise<SearchResult<TCollection, FacetByOf<TFacets>, THighlight, DistanceField<TSort>, TExclude>>;
+	/** Several searches in one request, like the results and the facet counts without a filter. */
+	multiSearch: <const TRequests extends ReadonlyArray<AnySearchRequest>>(
+		requests: TRequests,
+	) => Promise<{ -readonly [K in keyof TRequests]: ResultOf<TRequests[K]> }>;
+}
+
+function formatSortBy(sortBy: NonNullable<AnySearchParams["sortBy"]>[number]): string {
+	if (sortBy.from != null) {
+		return `${sortBy.field}(${String(sortBy.from[0])}, ${String(sortBy.from[1])}):${sortBy.order}`;
+	}
+
+	return `${sortBy.field}:${sortBy.order}`;
+}
+
+/** The options of the fields as lists in the order of `queryBy`, only for options that a field sets. */
+function getQueryParameters(queryBy: AnySearchParams["queryBy"]): Record<string, string> {
+	const fields = queryBy.map((entry) => (typeof entry === "string" ? { field: entry } : entry));
+	const weights = fields.map(({ weight }) => weight);
+	const parameters: Record<string, string> = { query_by: fields.map(({ field }) => field).join(",") };
+
+	if (weights.some((weight) => weight != null)) {
+		/** Typesense ignores weights that are not integers, without an error. */
+		if (!weights.every((weight) => weight != null && Number.isInteger(weight) && weight >= 0)) {
+			throw new TypeError("Query weights must be non-negative integers, on all fields or none.");
+		}
+
+		parameters.query_by_weights = weights.join(",");
+	}
+
+	if (fields.some(({ prefix }) => prefix != null)) {
+		parameters.prefix = fields.map(({ prefix }) => String(prefix ?? true)).join(",");
+	}
+
+	if (fields.some(({ typos }) => typos != null)) {
+		parameters.num_typos = fields.map(({ typos }) => String(typos ?? 2)).join(",");
+	}
+
+	if (fields.some(({ infix }) => infix != null)) {
+		parameters.infix = fields.map(({ infix }) => infix ?? "off").join(",");
+	}
+
+	return parameters;
+}
+
+/** Typesense reads the ids of pinned and hidden hits without escaping, separated by `,` and `:`. */
+function formatHitId(id: string): string {
+	if (id.includes(",") || id.includes(":")) {
+		throw new TypeError(`Cannot pin or hide the document "${id}", whose id contains "," or ":".`);
+	}
+
+	return id;
+}
+
+function formatPinnedHit({ id, position }: { id: string; position: number }): string {
+	if (!Number.isInteger(position) || position < 1) {
+		throw new TypeError(`Cannot pin the document "${id}" at position ${String(position)}.`);
+	}
+
+	return `${formatHitId(id)}:${String(position)}`;
+}
+
+const defaultMaxFacetValues = 10;
+
+/**
+ * One value more than `maxFacetValues`, to know whether a facet has more, and at least the number of ranges of each
+ * facet, which Typesense would leave out otherwise. The limit applies to all facets of a search.
+ */
+function getFacetLimit(facetBy: ReadonlyArray<AnyFacetBy>, maxFacetValues = defaultMaxFacetValues): number {
+	const rangeCounts = facetBy.map((entry) =>
+		typeof entry === "string" || entry.ranges == null ? 0 : Object.keys(entry.ranges).length,
+	);
+
+	return Math.max(maxFacetValues + 1, ...rangeCounts);
+}
+
+export function getSearchParameters(params: AnySearchParams): Record<string, string | number | boolean> {
+	const filter = buildFilter(params.filterBy as ((f: FilterBuilder<Fields>) => Condition) | undefined);
+	const highlightFields = params.highlightFields ?? [];
+
+	return {
+		...params.additionalParams,
+		q: params.q,
+		...getQueryParameters(params.queryBy),
+		...(filter != null ? { filter_by: filter } : undefined),
+		...(params.facetBy != null && params.facetBy.length > 0
+			? { facet_by: params.facetBy.map(formatFacetBy).join(",") }
+			: undefined),
+		...(params.facetQuery != null
+			? { facet_query: `${params.facetQuery.field}:${assertPlainWords(params.facetQuery.prefix)}` }
+			: undefined),
+		...(params.facetBy != null && params.facetBy.length > 0
+			? { max_facet_values: getFacetLimit(params.facetBy, params.maxFacetValues) }
+			: undefined),
+		...(params.sortBy != null && params.sortBy.length > 0
+			? { sort_by: params.sortBy.map(formatSortBy).join(",") }
+			: undefined),
+		/** Highlights all queried fields by default. */
+		highlight_fields: highlightFields.length > 0 ? highlightFields.join(",") : "none",
+		highlight_start_tag: highlightStartTag,
+		highlight_end_tag: highlightEndTag,
+		/** Leaves out the deprecated `highlights`, which repeat `highlight`. */
+		enable_highlight_v1: false,
+		...(params.pinnedHits != null && params.pinnedHits.length > 0
+			? { pinned_hits: params.pinnedHits.map(formatPinnedHit).join(",") }
+			: undefined),
+		...(params.hiddenHits != null && params.hiddenHits.length > 0
+			? { hidden_hits: params.hiddenHits.map(formatHitId).join(",") }
+			: undefined),
+		...(params.excludeFields != null && params.excludeFields.length > 0
+			? { exclude_fields: params.excludeFields.join(",") }
+			: undefined),
+		...(params.page != null ? { page: params.page } : undefined),
+		...(params.perPage != null ? { per_page: params.perPage } : undefined),
+	};
+}
+
+const snippetSchema = v.object({ snippet: v.string() });
+
+const hitSchema = v.object({
+	document: v.unknown(),
+	highlight: v.optional(v.record(v.string(), v.unknown()), {}),
+	/** Only when sorting by distance. */
+	geo_distance_meters: v.optional(v.record(v.string(), v.number()), {}),
+	curated: v.optional(v.boolean(), false),
+});
+
+const responseSchema = v.object({
+	found: v.number(),
+	out_of: v.number(),
+	page: v.number(),
+	/** Grouped searches respond with `grouped_hits` instead. */
+	hits: v.optional(v.array(hitSchema), []),
+	found_docs: v.optional(v.number()),
+	grouped_hits: v.optional(
+		v.array(v.object({ group_key: v.array(v.unknown()), found: v.number(), hits: v.array(hitSchema) })),
+		[],
+	),
+	facet_counts: v.optional(
+		v.array(
+			v.object({
+				field_name: v.string(),
+				counts: v.array(v.object({ value: v.string(), count: v.number(), highlighted: v.optional(v.string()) })),
+				stats: v.optional(
+					v.object({
+						min: v.optional(v.number()),
+						max: v.optional(v.number()),
+						avg: v.optional(v.number()),
+						sum: v.optional(v.number()),
+					}),
+				),
+			}),
+		),
+		[],
+	),
+});
+
+/** The paths of the highlighted fields as a tree, like `persons` with `name` and `hobbies`. `null` for a field. */
+type PathTree = Map<string, PathTree | null>;
+
+function getPathTree(paths: ReadonlyArray<string>): PathTree {
+	const root: PathTree = new Map();
+
+	for (const path of paths) {
+		const keys = path.split(".");
+		const last = keys.pop()!;
+		let tree = root;
+
+		for (const key of keys) {
+			const child = tree.get(key) ?? new Map<string, PathTree | null>();
+			tree.set(key, child);
+			tree = child;
+		}
+
+		tree.set(last, null);
+	}
+
+	return root;
+}
+
+/** Follows the paths, rather than looking for snippets, which a document may also have as a field. */
+function parseHighlights(value: unknown, tree: PathTree | null): unknown {
+	if (Array.isArray(value)) {
+		return value.map((item: unknown) => parseHighlights(item, tree));
+	}
+
+	if (tree == null) {
+		return parseHighlight(v.parse(snippetSchema, value).snippet);
+	}
+
+	const highlights: Record<string, unknown> = {};
+
+	if (typeof value === "object" && value != null) {
+		for (const [key, child] of tree) {
+			const fieldValue = (value as Record<string, unknown>)[key];
+
+			if (fieldValue != null) {
+				highlights[key] = parseHighlights(fieldValue, child);
+			}
+		}
+	}
+
+	return highlights;
+}
+
+const objectTypes = new Set(["loose_object", "object", "object_with_rest", "strict_object"]);
+
+/** Validates documents without the excluded fields, which hits leave out. */
+function getDocumentSchema(collection: Collection, excludeFields: ReadonlyArray<string>): v.GenericSchema {
+	const schema = collection.documentSchema;
+
+	const [first, ...rest] = excludeFields;
+
+	if (first == null) {
+		return schema;
+	}
+
+	if (!objectTypes.has(schema.type)) {
+		throw new TypeError("Excluding fields needs an object schema of the documents.");
+	}
+
+	return v.omit(schema as unknown as v.ObjectSchema<v.ObjectEntries, undefined>, [first, ...rest]);
+}
+
+function parseResponse(
+	collection: Collection,
+	params: AnySearchParams,
+	data: unknown,
+): {
+	response: v.InferOutput<typeof responseSchema>;
+	parseHit: (hit: v.InferOutput<typeof hitSchema>) => AnySearchResult["hits"][number];
+	result: AnySearchResult;
+} {
+	const response = v.parse(responseSchema, data);
+	const highlightTree = getPathTree(params.highlightFields ?? []);
+	const documentSchema = getDocumentSchema(collection, params.excludeFields ?? []);
+
+	function parseHit(hit: v.InferOutput<typeof hitSchema>): AnySearchResult["hits"][number] {
+		return {
+			document: v.parse(documentSchema, hit.document) as DocumentOf<Collection>,
+			/** `Highlights` types them for callers, from the paths. */
+			highlights: parseHighlights(hit.highlight, highlightTree) as AnySearchResult["hits"][number]["highlights"],
+			distances: hit.geo_distance_meters,
+			isCurated: hit.curated,
+		};
+	}
+
+	const maxFacetValues = params.maxFacetValues ?? defaultMaxFacetValues;
+	const ranges = new Map<string, FacetRanges>();
+	const facets: Record<string, Array<FacetCount>> = {};
+	const facetStats: Record<string, FacetStats> = {};
+	const facetHasMore: Record<string, boolean> = {};
+	for (const facetBy of params.facetBy ?? []) {
+		const field = typeof facetBy === "string" ? facetBy : facetBy.field;
+		facets[field] = [];
+		facetHasMore[field] = false;
+
+		if (typeof facetBy !== "string" && facetBy.ranges != null) {
+			ranges.set(field, facetBy.ranges);
+			/** Also when Typesense leaves out the facet, like without documents. */
+			facets[field] = Object.keys(facetBy.ranges).map((label) => {
+				return { value: label, count: 0 };
+			});
+		}
+	}
+	for (const facet of response.facet_counts) {
+		const isQueried = params.facetQuery?.field === facet.field_name;
+		const counts = facet.counts.map(({ value, count, highlighted }): FacetCount =>
+			isQueried ? { value, count, highlight: parseHighlight(highlighted ?? value) } : { value, count },
+		);
+		const facetRanges = ranges.get(facet.field_name);
+
+		if (facetRanges == null) {
+			facets[facet.field_name] = counts.slice(0, maxFacetValues);
+			facetHasMore[facet.field_name] = counts.length > maxFacetValues;
+		} else {
+			/** In the order of their definition, also ranges without documents, which Typesense leaves out. */
+			facets[facet.field_name] = Object.keys(facetRanges).map((label) => {
+				return { value: label, count: counts.find(({ value }) => value === label)?.count ?? 0 };
+			});
+		}
+
+		const { min, max, avg, sum } = facet.stats ?? {};
+		if (min != null && max != null && avg != null && sum != null) {
+			facetStats[facet.field_name] = { min, max, avg, sum };
+		}
+	}
+
+	const result = {
+		found: response.found,
+		outOf: response.out_of,
+		page: response.page,
+		hits: response.hits.map(parseHit),
+		facets,
+		facetStats,
+		facetHasMore,
+	};
+
+	return { response, parseHit, result };
+}
+
+export function parseSearchResponse(collection: Collection, params: AnySearchParams, data: unknown): AnySearchResult {
+	return parseResponse(collection, params, data).result;
+}
+
+export function parseGroupedSearchResponse(
+	collection: Collection,
+	params: AnySearchParams,
+	data: unknown,
+): AnyGroupedSearchResult {
+	const { response, parseHit, result } = parseResponse(collection, params, data);
+	const { hits: _hits, ...rest } = result;
+
+	return {
+		...rest,
+		foundDocuments: response.found_docs ?? 0,
+		groups: response.grouped_hits.map((group) => {
+			return { key: group.group_key, found: group.found, hits: group.hits.map(parseHit) };
+		}),
+	};
+}
+
+const multiSearchErrorSchema = v.object({ code: v.number(), error: v.string() });
+
+const multiSearchResponseSchema = v.object({ results: v.array(v.unknown()) });
+
+/** @see {@link https://typesense.org/docs/latest/api/search.html} */
+export function createTypesenseSearchClient(options: ClientOptions): TypesenseSearchClient {
+	const { apiKey, fetch } = options;
+
+	const endpoint = createEndpoint(options.url);
+	const headers = createHeaders(apiKey);
+
+	async function search(collection: Collection, name: string, params: AnySearchParams): Promise<AnySearchResult> {
+		const { data } = await mapErrors(
+			request(endpoint(`/collections/${segment(name)}/documents/search`, getSearchParameters(params)), {
+				fetch,
+				headers,
+				responseType: "json",
+				retries: 2,
+			}),
+			name,
+		);
+
+		return parseSearchResponse(collection, params, data);
+	}
+
+	async function groupedSearch(
+		collection: Collection,
+		name: string,
+		params: AnySearchParams & { groupBy: ReadonlyArray<string>; groupLimit?: number },
+	): Promise<AnyGroupedSearchResult> {
+		const { groupBy, groupLimit, ...searchParams } = params;
+
+		/** Typesense rejects other values. */
+		if (groupLimit != null && !(Number.isInteger(groupLimit) && groupLimit >= 1 && groupLimit <= 99)) {
+			throw new TypeError("The group limit must be an integer from 1 to 99.");
+		}
+
+		const parameters = {
+			...getSearchParameters(searchParams),
+			group_by: groupBy.join(","),
+			...(groupLimit != null ? { group_limit: groupLimit } : undefined),
+		};
+
+		const { data } = await mapErrors(
+			request(endpoint(`/collections/${segment(name)}/documents/search`, parameters), {
+				fetch,
+				headers,
+				responseType: "json",
+				retries: 2,
+			}),
+			name,
+		);
+
+		return parseGroupedSearchResponse(collection, searchParams, data);
+	}
+
+	async function multiSearch(requests: ReadonlyArray<AnySearchRequest>): Promise<Array<AnySearchResult>> {
+		const { data } = await request(endpoint("/multi_search"), {
+			method: "post",
+			fetch,
+			headers,
+			json: {
+				searches: requests.map(({ name, params }) => {
+					return { collection: name, ...getSearchParameters(params) };
+				}),
+			},
+			responseType: "json",
+			schema: multiSearchResponseSchema,
+		});
+
+		/** Responds with 200, and an error for each search that failed. */
+		return data.results.map((result, index) => {
+			const { collection, name, params } = requests[index]!;
+
+			if (v.is(multiSearchErrorSchema, result)) {
+				if (isCollectionNotFound(result.code, result.error)) {
+					throw new CollectionNotFoundError(name, { cause: result });
+				}
+
+				throw new Error(`Search ${String(index)} of "${name}" failed with ${String(result.code)}: ${result.error}`);
+			}
+
+			return parseSearchResponse(collection, params, result);
+		});
+	}
+
+	async function facetedSearch(
+		collection: Collection,
+		name: string,
+		params: Omit<AnySearchParams, "facetBy" | "facetQuery"> & { facets: Readonly<Record<string, AnyFacet>> },
+	): Promise<AnySearchResult> {
+		const { facets, filterBy, ...searchParams } = params;
+
+		const f = getFilterBuilder<AnyFields>();
+		const filter = buildFilter(filterBy as ((f: FilterBuilder<Fields>) => Condition) | undefined);
+		const entries = Object.entries(facets);
+		const conditions = new Map(entries.map(([field, facet]) => [field, getFacetCondition(f, field, facet)]));
+
+		/** The filter without the selection of one facet, for its counts. */
+		function getFilter(except?: string): Filter | null {
+			return f.and(filter, ...entries.filter(([field]) => field !== except).map(([field]) => conditions.get(field)));
+		}
+
+		const disjunctive = entries.filter(([, facet]) => isDisjunctive(facet));
+
+		const [result, ...facetResults] = await multiSearch([
+			{
+				collection,
+				name,
+				params: {
+					...searchParams,
+					filterBy: () => getFilter(),
+					facetBy: entries.map(([field, facet]) => getFacetBy(field, facet)),
+				},
+			},
+			...disjunctive.map(([field, facet]): AnySearchRequest => {
+				return {
+					collection,
+					name,
+					params: {
+						q: searchParams.q,
+						queryBy: searchParams.queryBy,
+						filterBy: () => getFilter(field),
+						facetBy: [getFacetBy(field, facet)],
+						maxFacetValues: searchParams.maxFacetValues,
+						additionalParams: searchParams.additionalParams,
+						perPage: 0,
+					},
+				};
+			}),
+		]);
+
+		/** The counts and stats of each facet in `or` mode with a selection come from its own search. */
+		const facetFields = new Set(disjunctive.map(([field]) => field));
+		const merged = {
+			...result!,
+			facets: { ...result!.facets },
+			facetStats: Object.fromEntries(Object.entries(result!.facetStats).filter(([field]) => !facetFields.has(field))),
+			facetHasMore: { ...result!.facetHasMore },
+		};
+		for (const [index, [field]] of disjunctive.entries()) {
+			const facetResult = facetResults[index]!;
+			merged.facets[field] = facetResult.facets[field] ?? [];
+			merged.facetHasMore[field] = facetResult.facetHasMore[field] ?? false;
+
+			const stats = facetResult.facetStats[field];
+			if (stats != null) {
+				merged.facetStats[field] = stats;
+			}
+		}
+
+		/**
+		 * Selected values outside the most frequent values, which Typesense leaves out, are counted by their own searches,
+		 * only when there are any.
+		 */
+		const missing = disjunctive.flatMap(([field, facet]) => {
+			const values = new Set(merged.facets[field]?.map(({ value }) => value));
+
+			return facet.ranges != null
+				? []
+				: (facet.selected ?? []).filter((value) => !values.has(String(value))).map((value) => [field, value] as const);
+		});
+
+		if (missing.length > 0) {
+			const counts = await multiSearch(
+				missing.map(([field, value]): AnySearchRequest => {
+					return {
+						collection,
+						name,
+						params: {
+							q: searchParams.q,
+							queryBy: searchParams.queryBy,
+							/** Typesense compares the value with those of the field, which the types of the facet check. */
+							filterBy: () => f.and(getFilter(field), f.eq(field, value as string)),
+							additionalParams: searchParams.additionalParams,
+							perPage: 0,
+						},
+					};
+				}),
+			);
+
+			for (const [index, [field, value]] of missing.entries()) {
+				merged.facets[field] = [...(merged.facets[field] ?? []), { value: String(value), count: counts[index]!.found }];
+			}
+		}
+
+		return merged;
+	}
+
+	/** The results cannot be implemented without casts, because TypeScript cannot relate them to the params. */
+	return {
+		search: search as unknown as TypesenseSearchClient["search"],
+		groupedSearch: groupedSearch as unknown as TypesenseSearchClient["groupedSearch"],
+		multiSearch: multiSearch as unknown as TypesenseSearchClient["multiSearch"],
+		facetedSearch: facetedSearch as unknown as TypesenseSearchClient["facetedSearch"],
+	};
+}

@@ -39,6 +39,8 @@ export const playwright = {
 							'head link[rel="alternate"][hreflang]',
 							'head link[rel="canonical"]',
 							'head meta[name="robots"]',
+							/** Has the role `mark` since ARIA 1.3, which the types of `getByRole()` don't include yet. */
+							"mark",
 							'script[type="application/ld+json"]',
 						],
 					},

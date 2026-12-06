@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 
-import type { TypesenseIndexClient } from "#/lib/typesense/client.ts";
 import { indexDocuments } from "#/services/search/index-documents.ts";
 
 interface FakeServer {
@@ -8,26 +7,51 @@ interface FakeServer {
 	aliases: Map<string, string>;
 }
 
-function createFakeClient(server: FakeServer, overrides: Partial<TypesenseIndexClient> = {}): TypesenseIndexClient {
+type FakeClient = Parameters<typeof indexDocuments>[1]["client"];
+
+interface FakeOverrides {
+	import?: () => Promise<{ count: number }>;
+	delete?: () => Promise<void>;
+	upsertAlias?: (alias: string, collection: string) => Promise<void>;
+}
+
+function createFakeClient(server: FakeServer, overrides: FakeOverrides = {}): FakeClient {
 	return {
-		createCollection: ({ name }) => {
-			server.collections.set(name, []);
-			return Promise.resolve();
+		collections: {
+			create: (name) => {
+				server.collections.set(name, []);
+				return Promise.resolve();
+			},
+			delete:
+				overrides.delete ??
+				((name) => {
+					server.collections.delete(name);
+					return Promise.resolve();
+				}),
+			list: () =>
+				Promise.resolve(
+					Array.from(server.collections.keys(), (name) => {
+						return { name, numDocuments: 0, createdAt: new Date(0) };
+					}),
+				),
 		},
-		deleteCollection: (name) => {
-			server.collections.delete(name);
-			return Promise.resolve();
+		aliases: {
+			upsert:
+				overrides.upsertAlias ??
+				((alias, collection) => {
+					server.aliases.set(alias, collection);
+					return Promise.resolve();
+				}),
 		},
-		listCollections: () => Promise.resolve(Array.from(server.collections.keys())),
-		importDocuments: (name, documents) => {
-			server.collections.set(name, documents);
-			return Promise.resolve();
+		documents: {
+			import:
+				overrides.import ??
+				(async (_collection, name, documents) => {
+					const imported = await Array.fromAsync(documents);
+					server.collections.set(name, imported);
+					return { count: imported.length };
+				}),
 		},
-		setAlias: (alias, collection) => {
-			server.aliases.set(alias, collection);
-			return Promise.resolve();
-		},
-		...overrides,
 	};
 }
 
@@ -59,7 +83,7 @@ describe("indexDocuments", () => {
 	test("keeps the previous collection when the import fails", async () => {
 		const server = createFakeServer(["app_1"], [["app", "app_1"]]);
 		const error = new Error("Import failed");
-		const client = createFakeClient(server, { importDocuments: () => Promise.reject(error) });
+		const client = createFakeClient(server, { import: () => Promise.reject(error) });
 
 		const reason: unknown = await indexDocuments(documents, { client, collection: "app", now: 2 }).catch(
 			(error: unknown) => error,
@@ -73,8 +97,8 @@ describe("indexDocuments", () => {
 	test("reports the import error when deleting the new collection fails as well", async () => {
 		const error = new Error("Import failed");
 		const client = createFakeClient(createFakeServer(), {
-			importDocuments: () => Promise.reject(error),
-			deleteCollection: () => Promise.reject(new Error("Delete failed")),
+			import: () => Promise.reject(error),
+			delete: () => Promise.reject(new Error("Delete failed")),
 		});
 
 		const reason: unknown = await indexDocuments(documents, { client, collection: "app", now: 2 }).catch(
@@ -88,7 +112,7 @@ describe("indexDocuments", () => {
 		const server = createFakeServer(["app_1"], [["app", "app_1"]]);
 		const error = new Error("Request timed out");
 		const client = createFakeClient(server, {
-			setAlias: (alias, collection) => {
+			upsertAlias: (alias, collection) => {
 				server.aliases.set(alias, collection);
 				return Promise.reject(error);
 			},

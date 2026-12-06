@@ -21,7 +21,7 @@ interface ResponseTypes {
 export type ResponseType = keyof ResponseTypes;
 
 /** @see {@link https://github.com/oven-sh/bun/issues/23741#issuecomment-3410060027} */
-type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+export type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
 type RequestBody =
 	| { body?: BodyInit; json?: never }

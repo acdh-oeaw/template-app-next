@@ -16,6 +16,8 @@ test.describe("search", () => {
 		await expect(page).toHaveURL(/\/en\/search\?q=Vienna$/);
 		await expect(main.getByText("1 result", { exact: true })).toBeVisible();
 		await expect(main.getByRole("heading", { level: 2 })).toHaveText(["Vienna"]);
+		/** Marks the words that match the query, as text rather than html from Typesense. */
+		await expect(main.getByRole("heading", { level: 2 }).locator("mark")).toHaveText(["Vienna"]);
 	});
 
 	test("says when no document matches", async ({ page }) => {

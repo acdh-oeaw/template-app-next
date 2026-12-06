@@ -1,7 +1,7 @@
 import "server-only";
 
 import { env } from "#/lib/env/server.ts";
-import { createTypesenseSearchClient, type TypesenseSearchClient } from "#/lib/typesense/client.ts";
+import { createTypesenseSearchClient, type TypesenseSearchClient } from "#/lib/typesense/search-client.ts";
 
 let client: TypesenseSearchClient | undefined;
 

@@ -4,6 +4,7 @@ import { getExtracted as getTranslations } from "next-intl/server";
 import Form from "next/form";
 import { Fragment, type ReactNode, Suspense } from "react";
 
+import { HighlightedText } from "#/app/[locale]/search/highlighted-text.tsx";
 import { searchParamsCodec } from "#/app/[locale]/search/search-params.ts";
 import { Link } from "#/components/link.tsx";
 import { MainContent } from "#/components/main-content.tsx";
@@ -93,10 +94,14 @@ async function SearchResults(props: Readonly<SearchResultsProps>): Promise<React
 					<SearchForm query={q} />
 					<p>{t("{count, plural, =0 {No results} =1 {1 result} other {# results}}", { count: result.total })}</p>
 					<ul>
-						{result.documents.map((document) => (
+						{result.hits.map(({ document, highlights }) => (
 							<li key={document.id}>
-								<h2>{document.title}</h2>
-								<p>{document.body}</p>
+								<h2>
+									<HighlightedText highlight={highlights.title} text={document.title} />
+								</h2>
+								<p>
+									<HighlightedText highlight={highlights.body} text={document.body} />
+								</p>
 							</li>
 						))}
 					</ul>

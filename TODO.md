@@ -45,7 +45,22 @@
   - [ ] Index in deployments with a cronjob, in `extraResources` of `configs/deployments.ts`, with the script bundled in the `Dockerfile`, and
         `TYPESENSE_INDEX_API_KEY` only for the cronjob. Until then, run `bun run search:index` by hand
   - [ ] Index the app's data instead of sample documents
-  - [ ] Highlighting, facets and filters, as search params in `app/[locale]/search/search-params.ts`
+  - [x] Typesense client: collections defined with `defineCollection()` from a document schema and the paths of
+        indexed fields, a search, index and admin client, a filter builder, and highlights as segments
+  - [ ] Curation sets in the admin client, like synonym sets, with typed rules: a query, documents to include at
+        positions, and documents to exclude. First check how they interact with `pinnedHits` and `enable_overrides`,
+        which neither overrode nor turned off a matching rule in Typesense 30.2
+  - [ ] Vector search, once an app needs semantic or "similar documents" search: embedding fields in
+        `defineCollection()`, `vector_query` and `vector_distance` in the search client. Automatic embeddings with a
+        model add fields to hits that are not in the input documents, and need memory and model downloads in deployment
+  - [ ] Decide on joins with Typesense references. Postponed: a reference points to the collection behind an alias when
+        documents are indexed, so switching aliases needs the referencing collections indexed again, in order, and the
+        shape of joined documents depends on the query. Revisit when an app has large shared records that change often
+  - [ ] Facets and filters on the search page with `client.facetedSearch()`, as search params in
+        `app/[locale]/search/search-params.ts`, validated with the field lists of the collection, like
+        `v.picklist(collection.sortFields)`
+  - [ ] `bun run search:keys`, which creates the api keys of an environment with the admin client, instead of the
+        `curl` commands in `readme.md`
   - [x] End-to-end test with Typesense as a service container in the `e2e` job, like for Mailpit
   - [ ] Generate larger collections for the end-to-end tests with faker, once tests need one, like for facets, filters,
         highlighting or sorting. Fix the seed, so that the documents are the same in every run, and keep a few

@@ -1,5 +1,6 @@
-import { CollectionNotFoundError, type TypesenseSearchClient } from "#/lib/typesense/client.ts";
-import { documentSchema, type SearchDocument } from "#/services/search/collection.ts";
+import { CollectionNotFoundError } from "#/lib/typesense/errors.ts";
+import type { SearchHit, TypesenseSearchClient } from "#/lib/typesense/search-client.ts";
+import { documentsCollection } from "#/services/search/collection.ts";
 
 const perPage = 20;
 
@@ -10,13 +11,15 @@ interface SearchDocumentsInput {
 }
 
 interface SearchDocumentsDependencies {
-	client: TypesenseSearchClient;
+	client: Pick<TypesenseSearchClient, "search">;
 	/** Alias of the collection. */
 	collection: string;
 }
 
+export type SearchDocumentsHit = SearchHit<typeof documentsCollection, "body" | "title">;
+
 export type SearchDocumentsResult =
-	| { status: "found"; documents: Array<SearchDocument>; total: number; page: number; pageCount: number }
+	| { status: "found"; hits: Array<SearchDocumentsHit>; total: number; page: number; pageCount: number }
 	/** The collection does not exist yet, like before the first `bun run search:index`. */
 	| { status: "not-indexed" };
 
@@ -27,18 +30,20 @@ export async function searchDocuments(
 	const { client, collection } = dependencies;
 
 	try {
-		const response = await client.search(
-			collection,
-			{ q: input.query, queryBy: ["title", "body"], page: input.page, perPage },
-			documentSchema,
-		);
+		const result = await client.search(documentsCollection, collection, {
+			q: input.query,
+			queryBy: ["title", "body"],
+			highlightFields: ["title", "body"],
+			page: input.page,
+			perPage,
+		});
 
 		return {
 			status: "found",
-			documents: response.hits.map((hit) => hit.document),
-			total: response.found,
-			page: response.page,
-			pageCount: Math.ceil(response.found / perPage),
+			hits: result.hits,
+			total: result.found,
+			page: result.page,
+			pageCount: Math.ceil(result.found / perPage),
 		};
 	} catch (error) {
 		if (error instanceof CollectionNotFoundError) {

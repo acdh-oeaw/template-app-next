@@ -98,13 +98,79 @@ The end-to-end test of the contact form checks the mail it sends with the api of
 ## Search
 
 [`app/[locale]/search/`](app/[locale]/search/) searches a [Typesense](https://typesense.org) collection through
-`searchDocuments()` from [`services/search/`](services/search/), with the client from
+`searchDocuments()` from [`services/search/`](services/search/), with the clients from
 [`lib/typesense/`](lib/typesense/). It is a skeleton to build on. In local development, start Typesense with
 `docker compose`, see [Local services](#local-services), and index the sample documents:
 
 ```sh
 bun run search:index
 ```
+
+[`services/search/collection.ts`](services/search/collection.ts) defines the collection with `defineCollection()`, from
+a valibot schema of its documents and the paths of the fields to index. The Typesense type of each field comes from the
+schema, like `int64` for `v.pipe(v.number(), v.integer())`, and the document schema types the documents to index and
+validates those in search results, also the fields that are stored but not indexed. Fields in arrays of objects, like
+`persons.name`, are indexed as arrays. `bun check` checks the fields that searches query, filter, facet and sort by:
+
+```ts
+const lettersCollection = defineCollection({
+	documentSchema: v.object({
+		id: v.string(),
+		title: v.string(),
+		year: v.optional(v.pipe(v.number(), v.integer())),
+		persons: v.array(v.object({ name: v.string(), hobbies: v.array(v.string()) })),
+		thumbnail: v.string(),
+	}),
+	fields: { title: { sort: true }, year: { facet: true }, "persons.name": { facet: true }, "persons.hobbies": {} },
+});
+
+const result = await client.search(lettersCollection, env.TYPESENSE_COLLECTION, {
+	q,
+	queryBy: ["title", "persons.hobbies"],
+	filterBy: (f) => f.and(names.length > 0 && f.in("persons.name", names), f.range("year", { gte: 1900 })),
+	facetBy: ["persons.name"],
+	highlightFields: ["persons.hobbies"],
+});
+```
+
+Typesense weighs the fields of `queryBy` by their order, unless they have a `weight`. Entries can be objects with
+options for their field, like `{ field: "body", prefix: false, typos: 1 }`.
+
+`lettersCollection.sortFields`, and the lists of the other kinds, contain the same fields at runtime, like for the
+options of a select. A filter on two fields in arrays of objects, like `persons.name` and `persons.hobbies`, matches
+documents where the values are in different objects, because Typesense indexes each field as one array.
+
+`client.facetedSearch()` filters by the selected values of each facet and counts its values, in one request. A facet in
+`and` mode matches documents with all selected values, and one in `or` mode those with one of them, so its counts leave
+out its own selection, which takes another search:
+
+```ts
+const result = await client.facetedSearch(lettersCollection, env.TYPESENSE_COLLECTION, {
+	q,
+	queryBy: ["title"],
+	facets: {
+		"persons.name": { mode: "or", selected: names },
+		year: { ranges: { old: { lt: 1900 }, new: { gte: 1900 } }, selected: periods },
+	},
+});
+```
+
+Each facet returns at most `maxFacetValues` values, and `result.facetHasMore` whether there are more, like for a "show
+more" link. Range facets return all their ranges, in their order. `facetedSearch()` also counts selected values outside
+the most frequent ones, after the others.
+
+`client.groupedSearch()` groups hits by the values of facet fields, like letters by their sender, and pages count groups.
+`excludeFields` leaves out top-level fields of hits, like a long text, and the type of their documents omits them.
+
+The filter builder escapes values, so filters can contain user input. Highlights are segments of text in the shape of
+the document, like `highlights.persons[1].hobbies[0]`, which `<HighlightedText>` renders with `<mark>`, without the
+html of documents. Each client needs the permissions of one kind of api key: `createTypesenseSearchClient()` for the
+app, `createTypesenseIndexClient()` for indexing, and `createTypesenseAdminClient()`, for api keys and synonym sets,
+only in scripts.
+
+Typesense can join collections with references, but they point to the collection behind an alias when documents are
+indexed, so switching the alias of a referenced collection breaks joins until the referencing collection is indexed
+again. The client doesn't support them: copy related records into each document instead, like `persons` above.
 
 Each run indexes into a new collection, like `template-app-next_1767225600000`, and then switches an alias to it, so search
 keeps working meanwhile. Then it deletes previous collections. Runs must not overlap, so a cronjob needs
@@ -203,6 +269,18 @@ eloqnt can also translate with an LLM: `bunx eloqnt translate` fills in empty `m
 each message as context, and `bunx eloqnt review` fixes typos and grammar in the source locale. Both need an
 [eloqnt/engine](https://engine.eloqnt.dev) account, or your own model via `model` in the config. Markdown styleguides
 in `.eloqnt/`, like `styleguide.md` or `styleguide.de.md`, set tone and terminology.
+
+### React Aria strings
+
+The localized strings of React Aria components, like the label of a clear button, are in the client bundle for each
+language of the app. Apps with many languages can leave them out, with `locales: []` for the `browser` condition in
+`next.config.ts`, and inject the strings of the current locale with `getLocalizationScript()` from
+`react-aria-components/i18n`, like `LocalizedStringProvider` does. Then:
+
+- The script does not run when Next.js renders a page on the client only, like after `notFound()`
+  ([vercel/next.js#62228](https://github.com/vercel/next.js/issues/62228)). A client component has to run it during
+  render, before React Aria components read the strings, when `window[Symbol.for("react-aria.i18n.locale")]` is not set
+- React Aria reads the strings once per document, so the links of the locale switcher need a full page load
 
 ## Localized urls
 
