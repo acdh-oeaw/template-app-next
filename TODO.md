@@ -55,7 +55,9 @@
         model add fields to hits that are not in the input documents, and need memory and model downloads in deployment
   - [ ] Decide on joins with Typesense references. Postponed: a reference points to the collection behind an alias when
         documents are indexed, so switching aliases needs the referencing collections indexed again, in order, and the
-        shape of joined documents depends on the query. Revisit when an app has large shared records that change often
+        shape of joined documents depends on the query. viecpro-frontend and thomas-bernhard-online only use joins to
+        shape results, which copied fields, grouped searches and searches by id cover, as `readme.md` describes.
+        Revisit when an app has large shared records that change often
   - [ ] Facets and filters on the search page with `client.facetedSearch()`, as search params in
         `app/[locale]/search/search-params.ts`, validated with the field lists of the collection, like
         `v.picklist(collection.sortFields)`

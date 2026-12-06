@@ -186,7 +186,31 @@ abort it, like when a newer search replaces it.
 
 Typesense can join collections with references, but they point to the collection behind an alias when documents are
 indexed, so switching the alias of a referenced collection breaks joins until the referencing collection is indexed
-again. The client doesn't support them: copy related records into each document instead, like `persons` above.
+again. The client doesn't support them. Instead:
+
+- Copy what results show of related records into each document, like `persons` above, or the title of a work into its
+  translations. This also makes them searchable, facetable and sortable.
+- Show a few related records of each result, and their number, like the latest translations of each work, with a
+  grouped search of the related collection by the id of the result. The id field needs `facet: true`, and `perPage` at
+  least the number of results, because pages count groups:
+
+  ```ts
+  const { groups } = await client.groupedSearch(translationsCollection, "translations", {
+  	q: "*",
+  	queryBy: [],
+  	filterBy: (f) => f.in("workId", workIds),
+  	groupBy: ["workId"],
+  	groupLimit: 4,
+  	sortBy: [{ field: "year", order: "desc" }],
+  	perPage: workIds.length,
+  });
+  ```
+
+  Each group has at most 4 hits, and `found` counts all translations of the work. Works without translations have no
+  group. Skip the search on a page without results, because `f.in()` throws for an empty list.
+
+- Load all related records of a page, like those of each kind on a detail page, with searches by its id, in one
+  `client.multiSearch()`.
 
 Each run indexes into a new collection, like `template-app-next_1767225600000`, and then switches an alias to it, so search
 keeps working meanwhile. Then it deletes previous collections. Runs must not overlap, so a cronjob needs
