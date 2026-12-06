@@ -160,6 +160,11 @@ more" link. Range facets return all their ranges, in their order. `facetedSearch
 the most frequent ones, after the others. `facetQuery` filters the values of a string facet by what users type, like
 a search box for a facet with many values, and counts them like the facet.
 
+`client.unionSearch()` ranks the hits of several searches together, in one list with one page, like a search of all
+kinds of records, and `hit.searchIndex` narrows the type of each hit to its search. Typesense needs the searches to sort
+by fields of the same types, like `int32` for both, and either all or none of their queries to be `*`. It ignores facets
+in a union search, so count them with a search of each collection.
+
 `client.groupedSearch()` groups hits by the values of facet fields, like letters by their sender, and pages count groups.
 `excludeFields` leaves out top-level fields of hits, like a long text, and `includeFields` only returns those and `id`,
 like only `["id"]` to collect ids. The type of their documents omits or picks them. `client.getDocument()` returns a

@@ -31,8 +31,11 @@ export class TypesenseImportError extends Error {
 }
 
 /** Typesense also responds with 404 when a field does not exist, which is a bug, so the message tells them apart. */
+/** Union searches name the collection, like "`people` collection not found.". Other 404s are about fields. */
+const namedCollectionNotFound = /^`[^`]+` collection not found\.$/;
+
 export function isCollectionNotFound(status: number, message: string): boolean {
-	return status === 404 && message === "Collection not found";
+	return status === 404 && (message === "Collection not found" || namedCollectionNotFound.test(message));
 }
 
 export function getErrorMessage(error: HttpError): string {

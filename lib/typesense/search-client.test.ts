@@ -753,3 +753,100 @@ describe("search options", () => {
 		}
 	});
 });
+
+describe("unionSearch", () => {
+	const people = defineCollection({
+		documentSchema: v.object({ id: v.string(), name: v.string(), born: v.optional(v.pipe(v.number(), v.integer())) }),
+		fields: { name: {}, born: { type: "int32" } },
+	});
+	const places = defineCollection({
+		documentSchema: v.object({ id: v.string(), title: v.string(), year: v.optional(v.number()) }),
+		fields: { title: {}, year: {} },
+	});
+
+	test("ranks the hits of several searches together, and parses each with its collection", async () => {
+		const { fetch, calls } = createFakeFetch([
+			json({
+				found: 2,
+				out_of: 5,
+				page: 2,
+				hits: [
+					{ document: { id: "p1", name: "Ada" }, search_index: 1 },
+					{ document, highlight: { title: { snippet: `${start}Vienna${end}` } }, search_index: 0 },
+				],
+			}),
+		]);
+		const client = createTypesenseSearchClient({ url: "http://typesense", apiKey: "key", fetch });
+
+		const result = await client.unionSearch(
+			[
+				defineSearch(collection, "places", { q: "vienna", queryBy: ["title"], highlightFields: ["title"] }),
+				defineSearch(people, "people", { q: "vienna", queryBy: ["name"] }),
+			],
+			{ page: 2, perPage: 10 },
+		);
+
+		expect(Object.fromEntries(calls[0]!.url.searchParams)).toStrictEqual({ page: "2", per_page: "10" });
+		const body = JSON.parse(calls[0]!.body!) as { union: boolean; searches: Array<Record<string, unknown>> };
+		expect(body.union).toBe(true);
+		expect(body.searches.map((search) => search.collection)).toStrictEqual(["places", "people"]);
+		expect(result).toMatchObject({ found: 2, outOf: 5, page: 2 });
+		expect(result.hits.map((hit) => [hit.searchIndex, hit.document.id])).toStrictEqual([
+			[1, "p1"],
+			[0, "1"],
+		]);
+		expect(result.hits[1]!.highlights).toStrictEqual({ title: [{ text: "Vienna", isMatch: true }] });
+	});
+
+	test("rejects sorting by fields of different types, which Typesense would reject", async () => {
+		const { fetch, calls } = createFakeFetch([]);
+		const client = createTypesenseSearchClient({ url: "http://typesense", apiKey: "key", fetch });
+
+		const reason: unknown = await client
+			.unionSearch([
+				defineSearch(people, "people", { q: "*", queryBy: ["name"], sortBy: [{ field: "born", order: "asc" }] }),
+				defineSearch(places, "places", { q: "*", queryBy: ["title"], sortBy: [{ field: "year", order: "asc" }] }),
+			])
+			.catch((error: unknown) => error);
+
+		expect(reason).toBeInstanceOf(TypeError);
+		expect((reason as Error).message).toContain("born (int32)");
+		expect((reason as Error).message).toContain("year (float)");
+		expect(calls).toHaveLength(0);
+	});
+
+	test("rejects mixing the query `*` with others, and pages of searches, which Typesense would ignore", async () => {
+		const { fetch, calls } = createFakeFetch([]);
+		const client = createTypesenseSearchClient({ url: "http://typesense", apiKey: "key", fetch });
+
+		const mixed: unknown = await client
+			.unionSearch([
+				defineSearch(people, "people", { q: "*", queryBy: ["name"] }),
+				defineSearch(places, "places", { q: "vienna", queryBy: ["title"] }),
+			])
+			.catch((error: unknown) => error);
+		const paged: unknown = await client
+			.unionSearch([defineSearch(people, "people", { q: "*", queryBy: ["name"], perPage: 5 })])
+			.catch((error: unknown) => error);
+
+		for (const reason of [mixed, paged]) {
+			expect(reason).toBeInstanceOf(TypeError);
+		}
+		expect(calls).toHaveLength(0);
+	});
+
+	test("throws a `CollectionNotFoundError` for the error that Typesense responds with with 200", async () => {
+		const { fetch } = createFakeFetch([json({ code: 404, error: "`people` collection not found." })]);
+		const client = createTypesenseSearchClient({ url: "http://typesense", apiKey: "key", fetch });
+
+		const reason: unknown = await client
+			.unionSearch([
+				defineSearch(places, "places", { q: "*", queryBy: ["title"] }),
+				defineSearch(people, "people", { q: "*", queryBy: ["name"] }),
+			])
+			.catch((error: unknown) => error);
+
+		expect(reason).toBeInstanceOf(CollectionNotFoundError);
+		expect((reason as Error).message).toContain('"people"');
+	});
+});

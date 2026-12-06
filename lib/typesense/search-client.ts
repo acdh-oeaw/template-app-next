@@ -280,6 +280,28 @@ type ResultOf<TRequest> =
 		? SearchResult<TCollection, TFacet, THighlight, DistanceField<TSort>, FieldSelection<TExclude, TInclude>>
 		: never;
 
+/** A hit of a union search, with the index of the search that found it, which narrows its document and highlights. */
+type UnionHitOf<TRequests extends ReadonlyArray<unknown>> = {
+	[K in keyof TRequests]: K extends `${infer TIndex extends number}`
+		? ResultOf<TRequests[K]> extends { hits: Array<infer THit> }
+			? THit & { searchIndex: TIndex }
+			: never
+		: never;
+}[number];
+
+export interface UnionSearchResult<THit> {
+	/** Of all searches. */
+	found: number;
+	/** Number of documents in the collections. */
+	outOf: number;
+	page: number;
+	/** Ranked together, like the hits of one search. */
+	hits: Array<THit>;
+}
+
+/** Typesense ignores facets in a union search, so a search of a union has none. */
+type UnionSearchRequest = AnySearchRequest & { params: { facetBy?: ReadonlyArray<never> } };
+
 /** A search with facets, by their field, and the values that are selected in each. */
 export interface FacetedSearchParams<
 	TCollection extends Collection,
@@ -457,6 +479,16 @@ export interface TypesenseSearchClient {
 		requests: TRequests,
 		options?: SearchOptions,
 	) => Promise<{ -readonly [K in keyof TRequests]: ResultOf<TRequests[K]> }>;
+	/**
+	 * Several searches, whose hits are ranked together in one list, with one page, like a search of all kinds of records.
+	 * Each search must sort by fields of the same types, and all queries must be `*`, or none. The searches have no
+	 * facets, page and number of hits per page, which Typesense ignores.
+	 */
+	unionSearch: <const TRequests extends ReadonlyArray<UnionSearchRequest>>(
+		requests: TRequests,
+		params?: { page?: number; perPage?: number },
+		options?: SearchOptions,
+	) => Promise<UnionSearchResult<UnionHitOf<TRequests>>>;
 }
 
 function formatSortBy(sortBy: NonNullable<AnySearchParams["sortBy"]>[number]): string {
@@ -666,6 +698,24 @@ function parseHighlights(value: unknown, tree: PathTree | null): unknown {
 	return highlights;
 }
 
+function createHitParser(
+	collection: Collection,
+	params: AnySearchParams,
+): (hit: v.InferOutput<typeof hitSchema>) => AnySearchResult["hits"][number] {
+	const highlightTree = getPathTree(params.highlightFields ?? []);
+	const documentSchema = selectDocumentSchema(collection, params);
+
+	return (hit) => {
+		return {
+			document: v.parse(documentSchema, hit.document) as DocumentOf<Collection>,
+			/** `Highlights` types them for callers, from the paths. */
+			highlights: parseHighlights(hit.highlight, highlightTree) as AnySearchResult["hits"][number]["highlights"],
+			distances: hit.geo_distance_meters,
+			isCurated: hit.curated,
+		};
+	};
+}
+
 function parseResponse(
 	collection: Collection,
 	params: AnySearchParams,
@@ -676,18 +726,7 @@ function parseResponse(
 	result: AnySearchResult;
 } {
 	const response = v.parse(responseSchema, data);
-	const highlightTree = getPathTree(params.highlightFields ?? []);
-	const documentSchema = selectDocumentSchema(collection, params);
-
-	function parseHit(hit: v.InferOutput<typeof hitSchema>): AnySearchResult["hits"][number] {
-		return {
-			document: v.parse(documentSchema, hit.document) as DocumentOf<Collection>,
-			/** `Highlights` types them for callers, from the paths. */
-			highlights: parseHighlights(hit.highlight, highlightTree) as AnySearchResult["hits"][number]["highlights"],
-			distances: hit.geo_distance_meters,
-			isCurated: hit.curated,
-		};
-	}
+	const parseHit = createHitParser(collection, params);
 
 	const maxFacetValues = params.maxFacetValues ?? defaultMaxFacetValues;
 	const ranges = new Map<string, FacetRanges>();
@@ -767,6 +806,69 @@ export function parseGroupedSearchResponse(
 const multiSearchErrorSchema = v.object({ code: v.number(), error: v.string() });
 
 const multiSearchResponseSchema = v.object({ results: v.array(v.unknown()) });
+
+const unionSearchResponseSchema = v.union([
+	multiSearchErrorSchema,
+	v.object({
+		found: v.number(),
+		out_of: v.number(),
+		page: v.number(),
+		hits: v.array(v.object({ ...hitSchema.entries, search_index: v.number() })),
+	}),
+]);
+
+/** What Typesense compares the sorting of union searches by. */
+function getSortTypes(request: AnySearchRequest): Array<string> {
+	return (request.params.sortBy ?? []).map((sortBy) => {
+		if (sortBy.field === "_text_match") {
+			return "_text_match";
+		}
+
+		return sortBy.from != null ? "geopoint distance" : (request.collection.fields[sortBy.field]?.type ?? "unknown");
+	});
+}
+
+/** Rejects what Typesense would reject or ignore, with the fields in the message. */
+function assertUnionSearches(requests: ReadonlyArray<AnySearchRequest>): void {
+	const [first, ...rest] = requests;
+
+	if (first == null) {
+		throw new TypeError("A union search needs at least one search.");
+	}
+
+	for (const [index, { params }] of requests.entries()) {
+		if (
+			(params.facetBy?.length ?? 0) > 0 ||
+			params.facetQuery != null ||
+			params.page != null ||
+			params.perPage != null
+		) {
+			throw new TypeError(
+				`Search ${String(index)} of the union has facets or a page, which Typesense ignores in a union search.`,
+			);
+		}
+	}
+
+	/** Only queries other than `*` sort by relevance. */
+	if (rest.some(({ params }) => (params.q === "*") !== (first.params.q === "*"))) {
+		throw new TypeError("The searches of a union must all have the query `*`, or none.");
+	}
+
+	const describe = (request: AnySearchRequest) => {
+		const types = getSortTypes(request);
+
+		return (request.params.sortBy ?? []).map(({ field }, index) => `${field} (${types[index]!})`).join(", ") || "none";
+	};
+	const firstTypes = getSortTypes(first).join();
+
+	for (const [index, request] of rest.entries()) {
+		if (getSortTypes(request).join() !== firstTypes) {
+			throw new TypeError(
+				`The searches of a union must sort by fields of the same types, but search 0 sorts by ${describe(first)}, and search ${String(index + 1)} by ${describe(request)}.`,
+			);
+		}
+	}
+}
 
 /** @see {@link https://typesense.org/docs/latest/api/search.html} */
 export function createTypesenseSearchClient(options: ClientOptions): TypesenseSearchClient {
@@ -876,6 +978,64 @@ export function createTypesenseSearchClient(options: ClientOptions): TypesenseSe
 
 			return parseSearchResponse(collection, params, result);
 		});
+	}
+
+	async function unionSearch(
+		requests: ReadonlyArray<AnySearchRequest>,
+		params: { page?: number; perPage?: number } = {},
+		searchOptions: SearchOptions = {},
+	): Promise<UnionSearchResult<AnySearchResult["hits"][number] & { searchIndex: number }>> {
+		assertUnionSearches(requests);
+
+		const parameters = {
+			/** Otherwise Typesense responds with page 0. */
+			page: params.page ?? 1,
+			...(params.perPage != null ? { per_page: params.perPage } : undefined),
+		};
+
+		const { data } = await request(endpoint("/multi_search", parameters), {
+			method: "post",
+			fetch,
+			headers,
+			json: {
+				union: true,
+				searches: requests.map(({ name, params: searchParams }) => {
+					return { collection: name, ...getSearchParameters(searchParams) };
+				}),
+			},
+			responseType: "json",
+			schema: unionSearchResponseSchema,
+			signal: searchOptions.signal,
+		});
+
+		/** Responds with 200, and an error for the union. */
+		if ("error" in data) {
+			if (isCollectionNotFound(data.code, data.error)) {
+				const missing = requests.find(({ name }) => data.error.includes(`\`${name}\``));
+				throw new CollectionNotFoundError(missing?.name ?? requests.map(({ name }) => name).join(", "), {
+					cause: data,
+				});
+			}
+
+			throw new Error(`The union search failed with ${String(data.code)}: ${data.error}`);
+		}
+
+		const parsers = requests.map(({ collection, params: searchParams }) => createHitParser(collection, searchParams));
+
+		return {
+			found: data.found,
+			outOf: data.out_of,
+			page: data.page,
+			hits: data.hits.map((hit) => {
+				const parseHit = parsers[hit.search_index];
+
+				if (parseHit == null) {
+					throw new Error(`The union search responded with a hit of the unknown search ${String(hit.search_index)}.`);
+				}
+
+				return Object.assign(parseHit(hit), { searchIndex: hit.search_index });
+			}),
+		};
 	}
 
 	async function facetedSearch(
@@ -997,5 +1157,6 @@ export function createTypesenseSearchClient(options: ClientOptions): TypesenseSe
 		getDocument,
 		multiSearch: multiSearch as unknown as TypesenseSearchClient["multiSearch"],
 		facetedSearch: facetedSearch as unknown as TypesenseSearchClient["facetedSearch"],
+		unionSearch: unionSearch as unknown as TypesenseSearchClient["unionSearch"],
 	};
 }

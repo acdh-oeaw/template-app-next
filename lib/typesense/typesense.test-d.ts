@@ -455,3 +455,31 @@ export async function facetedSearchWithFacetQuery(): Promise<void> {
 		facetQuery: { field: "persons.name", prefix: "Ad" },
 	});
 }
+
+const people = defineCollection({
+	documentSchema: v.object({ id: v.string(), name: v.string() }),
+	fields: { name: {} },
+});
+
+export async function unionSearch(): Promise<void> {
+	const result = await client.unionSearch([
+		defineSearch(collection, "documents", { q: "*", queryBy: ["title"], highlightFields: ["title"] }),
+		defineSearch(people, "people", { q: "*", queryBy: ["name"] }),
+	]);
+
+	for (const hit of result.hits) {
+		if (hit.searchIndex === 0) {
+			hit.document.createdAt satisfies Date;
+			hit.highlights.title satisfies Array<HighlightSegment> | undefined;
+		} else {
+			hit.document.name satisfies string;
+			// @ts-expect-error -- a person has no title
+			void hit.document.title;
+		}
+	}
+
+	await client.unionSearch([
+		// @ts-expect-error -- Typesense ignores facets in a union search
+		defineSearch(collection, "documents", { q: "*", queryBy: ["title"], facetBy: ["tags"] }),
+	]);
+}
