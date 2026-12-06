@@ -48,7 +48,7 @@ export interface FacetStats {
 /** Filters the values of a facet by a prefix, like a search box for the values of a facet with many. */
 export interface FacetQuery<TField extends string> {
 	field: TField;
-	/** Only letters, numbers and spaces, because Typesense cannot escape it. */
+	/** Text that users type, which Typesense reads as words, so it needs no escaping. Empty matches all values. */
 	prefix: string;
 }
 

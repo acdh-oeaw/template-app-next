@@ -1,4 +1,4 @@
-import type * as v from "valibot";
+import * as v from "valibot";
 
 /** Latitude and longitude, which a tuple of two numbers in the document schema is indexed as. */
 export type Geopoint = readonly [number, number];
@@ -193,6 +193,27 @@ export type DocumentInputOf<TCollection extends Collection> = v.InferInput<TColl
 /** What search results contain, after validation, which may transform values, like a date string to a `Date`. */
 export type DocumentOf<TCollection extends Collection> = v.InferOutput<TCollection["documentSchema"]>;
 
+/** Top-level fields of the document schema, also those that are not indexed, other than `id`. */
+export type TopLevelField<TCollection extends Collection> = Exclude<keyof DocumentInputOf<TCollection> & string, "id">;
+
+/** Top-level fields that hits can include, also `id` alone, like the ids for a sitemap. */
+export type IncludeField<TCollection extends Collection> = keyof DocumentInputOf<TCollection> & string;
+
+/** The fields that hits include or exclude, which the type of their documents picks or omits. */
+export type FieldSelection<TExclude extends string, TInclude extends string> = [TInclude] extends [never]
+	? [TExclude] extends [never]
+		? never
+		: { exclude: TExclude }
+	: { include: TInclude };
+
+export type HitDocument<TCollection extends Collection, TSelect> = [TSelect] extends [never]
+	? DocumentOf<TCollection>
+	: TSelect extends { include: infer TInclude extends string }
+		? Pick<DocumentOf<TCollection>, Extract<"id" | TInclude, keyof DocumentOf<TCollection>>>
+		: TSelect extends { exclude: infer TExclude extends string }
+			? Omit<DocumentOf<TCollection>, TExclude>
+			: never;
+
 type FieldsOf<TSchema extends DocumentSchema, TOptions extends FieldsOptions<TSchema>> = {
 	[TPath in keyof TOptions & string]: Field<FieldTypeAt<TSchema, TPath>, NonNullable<TOptions[TPath]>>;
 };
@@ -382,6 +403,33 @@ export function defineCollection<const TSchema extends DocumentSchema, const TOp
 		sortFields: pathsWhere(isSortable),
 		filterFields: pathsWhere((field) => !field.type.startsWith("geopoint")),
 	} as unknown as CollectionOf<TSchema, FieldsOf<TSchema, TOptions>>;
+}
+
+/**
+ * Validates documents with only the included fields and `id`, or without the excluded ones, like Typesense returns
+ * them. Needs an object schema of the documents.
+ */
+export function selectDocumentSchema(
+	collection: Collection,
+	selection: { includeFields?: ReadonlyArray<string>; excludeFields?: ReadonlyArray<string> },
+): v.GenericSchema {
+	const schema = collection.documentSchema;
+	const includeFields = selection.includeFields ?? [];
+	const [firstExcluded, ...excludeFields] = selection.excludeFields ?? [];
+
+	if (firstExcluded == null && includeFields.length === 0) {
+		return schema;
+	}
+
+	if (!objectTypes.has(schema.type)) {
+		throw new TypeError("Including or excluding fields needs an object schema of the documents.");
+	}
+
+	const objectSchema = schema as unknown as v.ObjectSchema<v.ObjectEntries, undefined>;
+
+	return firstExcluded == null
+		? v.pick(objectSchema, ["id", ...includeFields.filter((field) => field !== "id")])
+		: v.omit(objectSchema, [firstExcluded, ...excludeFields]);
 }
 
 /** The request body that creates the collection. */

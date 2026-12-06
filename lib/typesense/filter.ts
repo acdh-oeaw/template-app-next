@@ -122,7 +122,7 @@ function formatValues(values: ReadonlyArray<string | number | boolean>): string 
 const prefixPattern = /^[\p{L}\p{M}\p{N}]+(?: [\p{L}\p{M}\p{N}]+)*$/u;
 
 /** For values that Typesense reads without backticks, like prefixes, which cannot be escaped. */
-export function assertPlainWords(value: string): string {
+function assertPlainWords(value: string): string {
 	if (!prefixPattern.test(value)) {
 		throw new FilterValueError("Cannot use a value with characters other than letters, numbers and spaces.");
 	}

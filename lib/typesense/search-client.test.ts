@@ -373,6 +373,49 @@ describe("search", () => {
 		expect(result.facets.year.map(({ value }) => value)).toStrictEqual(["a", "b", "c", "d"]);
 	});
 
+	test("sends facet queries as users type them, and leaves out empty ones", async () => {
+		const { fetch, calls } = createFakeFetch([json({ ...response, hits: [] }), json({ ...response, hits: [] })]);
+		const client = createTypesenseSearchClient({ url: "http://typesense", apiKey: "key", fetch });
+
+		await client.search(collection, "places", {
+			q: "*",
+			queryBy: ["title"],
+			facetBy: ["tags"],
+			facetQuery: { field: "tags", prefix: "Kammerdiener (Kai" },
+		});
+		await client.search(collection, "places", {
+			q: "*",
+			queryBy: ["title"],
+			facetBy: ["tags"],
+			facetQuery: { field: "tags", prefix: " " },
+		});
+
+		expect(calls[0]!.url.searchParams.get("facet_query")).toBe("tags:Kammerdiener (Kai");
+		expect(calls[1]!.url.searchParams.has("facet_query")).toBe(false);
+	});
+
+	test("validates documents with only the included fields and the id", async () => {
+		const { fetch, calls } = createFakeFetch([json({ ...response, hits: [{ document: { id: "1", year: 1900 } }] })]);
+		const client = createTypesenseSearchClient({ url: "http://typesense", apiKey: "key", fetch });
+
+		const result = await client.search(collection, "places", { q: "*", queryBy: ["title"], includeFields: ["year"] });
+
+		expect(calls[0]!.url.searchParams.get("include_fields")).toBe("id,year");
+		expect(result.hits[0]?.document).toStrictEqual({ id: "1", year: 1900 });
+	});
+
+	test("rejects including and excluding fields at once, which Typesense would combine", async () => {
+		const { fetch, calls } = createFakeFetch([]);
+		const client = createTypesenseSearchClient({ url: "http://typesense", apiKey: "key", fetch });
+
+		const reason: unknown = await client
+			.search(collection, "places", { q: "*", queryBy: ["title"], includeFields: ["year"], excludeFields: ["tags"] })
+			.catch((error: unknown) => error);
+
+		expect(reason).toBeInstanceOf(TypeError);
+		expect(calls).toHaveLength(0);
+	});
+
 	test("rejects documents that don't match the collection", async () => {
 		const { fetch } = createFakeFetch([json({ ...response, hits: [{ document: { id: "1" }, highlight: {} }] })]);
 		const client = createTypesenseSearchClient({ url: "http://typesense", apiKey: "key", fetch });
@@ -617,5 +660,71 @@ describe("facetedSearch with selected values outside the most frequent ones", ()
 		});
 
 		expect(calls).toHaveLength(1);
+	});
+});
+
+describe("getDocument", () => {
+	test("searches by id, so that the search api key is enough", async () => {
+		const { fetch, calls } = createFakeFetch([
+			json({ ...response, hits: [{ document }] }),
+			json({ ...response, found: 0, hits: [] }),
+		]);
+		const client = createTypesenseSearchClient({ url: "http://typesense", apiKey: "key", fetch });
+
+		const found = await client.getDocument(collection, "places", "1");
+		const missing = await client.getDocument(collection, "places", "a,b");
+
+		expect(found).toStrictEqual(document);
+		expect(missing).toBeNull();
+		expect(calls[0]!.url.searchParams.get("filter_by")).toBe("id:=`1`");
+		expect(calls[1]!.url.searchParams.get("filter_by")).toBe("id:=`a,b`");
+		expect(calls[0]!.url.searchParams.get("per_page")).toBe("1");
+	});
+});
+
+describe("facetedSearch with a facet query", () => {
+	test("does not count selected values that don't match the facet query", async () => {
+		const { fetch, calls } = createFakeFetch([
+			json({ results: [facetResponse("tags", []), facetResponse("tags", ["civic"])] }),
+		]);
+		const client = createTypesenseSearchClient({ url: "http://typesense", apiKey: "key", fetch });
+
+		const result = await client.facetedSearch(collection, "places", {
+			q: "*",
+			queryBy: ["title"],
+			facets: { tags: { mode: "or", selected: ["art"] } },
+			facetQuery: { field: "tags", prefix: "ci" },
+		});
+
+		expect(result.facets.tags.map(({ value, count }) => [value, count])).toStrictEqual([["civic", 1]]);
+		expect(calls).toHaveLength(1);
+	});
+
+	test("queries the facet in the search that counts it", async () => {
+		const { fetch, calls } = createFakeFetch([
+			json({ results: [facetResponse("tags", ["city"]), facetResponse("tags", ["city"])] }),
+			json({ results: [facetResponse("tags", ["city"])] }),
+		]);
+		const client = createTypesenseSearchClient({ url: "http://typesense", apiKey: "key", fetch });
+
+		/** Counted by its own search, without its own selection. */
+		await client.facetedSearch(collection, "places", {
+			q: "*",
+			queryBy: ["title"],
+			facets: { tags: { mode: "or", selected: ["city"] } },
+			facetQuery: { field: "tags", prefix: "ci" },
+		});
+		/** Counted by the main search. */
+		await client.facetedSearch(collection, "places", {
+			q: "*",
+			queryBy: ["title"],
+			facets: { tags: { mode: "or" } },
+			facetQuery: { field: "tags", prefix: "ci" },
+		});
+
+		const first = JSON.parse(calls[0]!.body!) as { searches: Array<Record<string, unknown>> };
+		const second = JSON.parse(calls[1]!.body!) as { searches: Array<Record<string, unknown>> };
+		expect(first.searches.map((search) => search.facet_query)).toStrictEqual([undefined, "tags:ci"]);
+		expect(second.searches.map((search) => search.facet_query)).toStrictEqual(["tags:ci"]);
 	});
 });

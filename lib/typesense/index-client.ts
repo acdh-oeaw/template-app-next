@@ -4,8 +4,11 @@ import { request } from "#/lib/request/request.ts";
 import {
 	type Collection,
 	type DocumentInputOf,
-	type DocumentOf,
+	type FieldSelection,
 	getCollectionSchema,
+	type HitDocument,
+	type IncludeField,
+	selectDocumentSchema,
 } from "#/lib/typesense/collection.ts";
 import { type ImportFailure, isNotFound, mapErrors, TypesenseImportError } from "#/lib/typesense/errors.ts";
 import { buildFilter, type Condition, type FilterBuilder } from "#/lib/typesense/filter.ts";
@@ -73,11 +76,15 @@ export interface TypesenseIndexClient {
 			name: string,
 			filterBy: (f: FilterBuilder<TCollection["fields"]>) => Condition,
 		) => Promise<number>;
-		/** All documents, validated with the document schema, so with its output. */
-		export: <TCollection extends Collection>(
+		/**
+		 * All documents, validated with the document schema, so with its output. With `includeFields`, only those top-level
+		 * fields and `id`, like the ids for a sitemap.
+		 */
+		export: <TCollection extends Collection, const TInclude extends IncludeField<TCollection> = never>(
 			collection: TCollection,
 			name: string,
-		) => Promise<Array<DocumentOf<TCollection>>>;
+			options?: { includeFields?: ReadonlyArray<TInclude> },
+		) => Promise<Array<HitDocument<TCollection, FieldSelection<never, TInclude>>>>;
 	};
 }
 
@@ -327,9 +334,14 @@ export function createTypesenseIndexClient(options: ClientOptions): TypesenseInd
 				return data.num_deleted;
 			},
 
-			async export(collection, name) {
+			async export(collection, name, exportOptions = {}) {
+				const includeFields = exportOptions.includeFields ?? [];
+				const documentSchema = selectDocumentSchema(collection, { includeFields });
+				const parameters =
+					includeFields.length > 0 ? { include_fields: [...new Set(["id", ...includeFields])].join(",") } : {};
+
 				const { data } = await mapErrors(
-					request(endpoint(`/collections/${segment(name)}/documents/export`), {
+					request(endpoint(`/collections/${segment(name)}/documents/export`, parameters), {
 						fetch,
 						headers,
 						responseType: "text",
@@ -338,7 +350,10 @@ export function createTypesenseIndexClient(options: ClientOptions): TypesenseInd
 					name,
 				);
 
-				return parseLines(data).map((line) => v.parse(collection.documentSchema, line));
+				/** The types pick the included fields, which the schema validates. */
+				return parseLines(data).map((line) => v.parse(documentSchema, line)) as Array<
+					HitDocument<typeof collection, FieldSelection<never, (typeof includeFields)[number]>>
+				>;
 			},
 		},
 	};

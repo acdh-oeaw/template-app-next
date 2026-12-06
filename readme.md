@@ -157,10 +157,14 @@ const result = await client.facetedSearch(lettersCollection, env.TYPESENSE_COLLE
 
 Each facet returns at most `maxFacetValues` values, and `result.facetHasMore` whether there are more, like for a "show
 more" link. Range facets return all their ranges, in their order. `facetedSearch()` also counts selected values outside
-the most frequent ones, after the others.
+the most frequent ones, after the others. `facetQuery` filters the values of a string facet by what users type, like
+a search box for a facet with many values, and counts them like the facet.
 
 `client.groupedSearch()` groups hits by the values of facet fields, like letters by their sender, and pages count groups.
-`excludeFields` leaves out top-level fields of hits, like a long text, and the type of their documents omits them.
+`excludeFields` leaves out top-level fields of hits, like a long text, and `includeFields` only returns those and `id`,
+like only `["id"]` to collect ids. The type of their documents omits or picks them. `client.getDocument()` returns a
+document by its id, or `null`, with the search api key. `documents.export()` of the index client also takes
+`includeFields`, like the ids for a sitemap.
 
 The filter builder escapes values, so filters can contain user input. Highlights are segments of text in the shape of
 the document, like `highlights.persons[1].hobbies[0]`, which `<HighlightedText>` renders with `<mark>`, without the

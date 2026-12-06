@@ -414,3 +414,44 @@ export async function excludeFields(): Promise<void> {
 	// @ts-expect-error -- nested paths and `id` cannot be excluded
 	await client.search(collection, "documents", { q: "*", queryBy: ["title"], excludeFields: ["persons.name", "id"] });
 }
+
+export async function includeFields(): Promise<void> {
+	const result = await client.search(collection, "documents", { q: "*", queryBy: ["title"], includeFields: ["title"] });
+
+	result.hits[0]?.document satisfies { id: string; title: string } | undefined;
+	// @ts-expect-error -- not included
+	void result.hits[0]?.document.body;
+
+	const ids = await client.search(collection, "documents", { q: "*", queryBy: ["title"], includeFields: ["id"] });
+	ids.hits[0]?.document satisfies { id: string } | undefined;
+	// @ts-expect-error -- only the id
+	void ids.hits[0]?.document.title;
+
+	const document = await client.getDocument(collection, "documents", "1");
+	document?.createdAt satisfies Date | undefined;
+}
+
+export async function facetedSearchWithFacetQuery(): Promise<void> {
+	await client.facetedSearch(collection, "documents", {
+		q: "*",
+		queryBy: ["title"],
+		facets: { tags: { mode: "or" }, year: { mode: "or" } },
+		facetQuery: { field: "tags", prefix: "Leopold I." },
+	});
+
+	await client.facetedSearch(collection, "documents", {
+		q: "*",
+		queryBy: ["title"],
+		facets: { tags: { mode: "or" }, year: { mode: "or" } },
+		// @ts-expect-error -- only string facets
+		facetQuery: { field: "year", prefix: "19" },
+	});
+
+	await client.facetedSearch(collection, "documents", {
+		q: "*",
+		queryBy: ["title"],
+		facets: { tags: { mode: "or" } },
+		// @ts-expect-error -- not in `facets`
+		facetQuery: { field: "persons.name", prefix: "Ad" },
+	});
+}

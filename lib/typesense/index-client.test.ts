@@ -164,4 +164,25 @@ describe("documents", () => {
 
 		expect(documents).toStrictEqual([{ id: "1", title: "Vienna" }]);
 	});
+
+	test("exports only the included fields and the id", async () => {
+		const { fetch, calls } = createFakeFetch([text([{ id: "1" }, { id: "2", year: 1900 }])]);
+		const client = createTypesenseIndexClient({ url: "http://typesense", apiKey: "key", fetch });
+
+		/** Validated without the required `title`, which the documents leave out. */
+		const documents = await client.documents.export(collection, "places_1", { includeFields: ["year"] });
+
+		expect(calls[0]!.url.searchParams.get("include_fields")).toBe("id,year");
+		expect(documents).toStrictEqual([{ id: "1" }, { id: "2", year: 1900 }]);
+	});
+
+	test("exports only ids", async () => {
+		const { fetch, calls } = createFakeFetch([text([{ id: "1" }])]);
+		const client = createTypesenseIndexClient({ url: "http://typesense", apiKey: "key", fetch });
+
+		const documents = await client.documents.export(collection, "places_1", { includeFields: ["id"] });
+
+		expect(calls[0]!.url.searchParams.get("include_fields")).toBe("id");
+		expect(documents).toStrictEqual([{ id: "1" }]);
+	});
 });
