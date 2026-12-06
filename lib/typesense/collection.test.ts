@@ -37,6 +37,7 @@ const collection = defineCollection({
 	defaultSortingField: "isPublished",
 	tokenSeparators: ["-"],
 	synonymSets: ["places"],
+	metadata: { description: "Letters" },
 });
 
 describe("getCollectionSchema", () => {
@@ -62,6 +63,7 @@ describe("getCollectionSchema", () => {
 			token_separators: ["-"],
 			symbols_to_index: undefined,
 			synonym_sets: ["places"],
+			metadata: { description: "Letters" },
 		});
 	});
 

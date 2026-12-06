@@ -162,6 +162,8 @@ export type BoolField<TFields extends Fields> = KeysWhere<TFields, Field<"bool" 
 export type FilterField<TFields extends Fields> = StringField<TFields> | NumberField<TFields> | BoolField<TFields>;
 
 /** Any collection, which clients accept, and every collection of `defineCollection()` is assignable to. */
+export type CollectionMetadata = Readonly<Record<string, unknown>>;
+
 export interface Collection {
 	documentSchema: DocumentSchema;
 	fields: Fields;
@@ -174,6 +176,7 @@ export interface Collection {
 	tokenSeparators?: ReadonlyArray<string>;
 	symbolsToIndex?: ReadonlyArray<string>;
 	synonymSets?: ReadonlyArray<string>;
+	metadata?: CollectionMetadata;
 }
 
 export interface CollectionOf<TSchema extends DocumentSchema, TFields extends Fields> extends Collection {
@@ -230,6 +233,8 @@ export interface CollectionOptions<TSchema extends DocumentSchema, TOptions exte
 	symbolsToIndex?: ReadonlyArray<string>;
 	/** Names of the synonym sets that searches use, created with the admin client. */
 	synonymSets?: ReadonlyArray<string>;
+	/** Stored with the collection, like a description, for those who manage the Typesense server. */
+	metadata?: CollectionMetadata;
 }
 
 export class FieldSchemaError extends Error {
@@ -449,5 +454,6 @@ export function getCollectionSchema(name: string, collection: Collection): Recor
 		token_separators: collection.tokenSeparators,
 		symbols_to_index: collection.symbolsToIndex,
 		synonym_sets: collection.synonymSets,
+		metadata: collection.metadata,
 	};
 }
