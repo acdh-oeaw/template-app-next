@@ -9,14 +9,15 @@
   - [x] JSON-LD (`WebSite`, with social links as `sameAs`)
   - [x] Validate `content/*/metadata.json`
   - [x] OpenGraph images, from a route handler in `app/[locale]/og-image/`, not `opengraph-image.tsx`
-- [ ] Not-found behavior (measured on Next.js 16.4.5 production builds)
+- [ ] Not-found behavior (measured on Next.js 16.5.0 production builds)
   - [ ] `notFound()` in a page or layout is not server-rendered: 404 with an empty `__next_error__` shell (no `lang`,
         title or landmarks), and the localized `not-found.tsx` only renders client-side
         (https://github.com/vercel/next.js/issues/99287). A fix is proposed in
         https://github.com/vercel/next.js/pull/100648, but it leaves fallback-param routes (params not returned by
         `generateStaticParams`) unchanged with `cacheComponents`
-  - [ ] `notFound()` for params not returned by `generateStaticParams` responds with 200 on the first request, and 404
-        once cached (https://github.com/vercel/next.js/issues/98518, closed without a fix)
+  - [ ] `notFound()` for params not returned by `generateStaticParams` responds with 200 and the empty shell, on every
+        request (on 16.4.5, 404 once cached). https://github.com/vercel/next.js/issues/98518 was closed by a bot for
+        lacking a reproduction
   - [ ] Unmatched urls below a locale prefix render `global-not-found.tsx` in the default locale, also for
         `/de/does-not-exist`. Localizing it needs the locale from a request header, but `headers()` there makes every
         route partially prerendered, also inside `<Suspense>` or in `generateMetadata`. The alternative, a `[...rest]`
