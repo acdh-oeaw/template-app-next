@@ -47,6 +47,10 @@
   - [ ] Index the app's data instead of sample documents
   - [ ] Highlighting, facets and filters, as search params in `app/[locale]/search/search-params.ts`
   - [x] End-to-end test with Typesense as a service container in the `e2e` job, like for Mailpit
+  - [ ] Generate larger collections for the end-to-end tests with faker, once tests need one, like for facets, filters,
+        highlighting or sorting. Fix the seed, so that the documents are the same in every run, and keep a few
+        hand-written documents with predictable results next to the generated ones. A dev dependency of the search
+        feature, used only in `e2e/`
 - [ ] Browser e2e test for the not-found and error pages in `e2e/errors.test.ts` (curl only sees status codes, because
       of the client-rendered shell)
   - [x] `/en/does-not-exist`: 404 with `global-not-found.tsx`, server-rendered
