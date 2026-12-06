@@ -483,3 +483,28 @@ export async function unionSearch(): Promise<void> {
 		defineSearch(collection, "documents", { q: "*", queryBy: ["title"], facetBy: ["tags"] }),
 	]);
 }
+
+export async function fullHighlights(): Promise<void> {
+	const result = await client.search(collection, "documents", {
+		q: "a",
+		queryBy: ["title", "body"],
+		highlightFields: ["title", { field: "body", full: true }],
+	});
+
+	result.hits[0]?.highlights.body satisfies Array<HighlightSegment> | undefined;
+	result.hits[0]?.highlights.title satisfies Array<HighlightSegment> | undefined;
+
+	await client.search(collection, "documents", {
+		q: "a",
+		queryBy: ["title"],
+		// @ts-expect-error -- not in `queryBy`
+		highlightFields: [{ field: "body", full: true }],
+	});
+
+	await client.search(collection, "documents", {
+		q: "a",
+		queryBy: ["title"],
+		// @ts-expect-error -- Typesense silently ignores unknown types
+		textMatchType: "best",
+	});
+}

@@ -108,8 +108,31 @@ export interface SearchParams<
 	maxFacetValues?: number;
 	/** At most three, after which Typesense sorts by relevance. */
 	sortBy?: ReadonlyArray<TSort>;
-	/** Results only contain highlights for these fields, which must be in `queryBy`, because Typesense ignores others. */
-	highlightFields?: ReadonlyArray<THighlight>;
+	/**
+	 * Results only contain highlights for these fields, which must be in `queryBy`, because Typesense ignores others.
+	 * `full` highlights the whole value of a long text, rather than a snippet around the matches.
+	 */
+	highlightFields?: ReadonlyArray<THighlight | { field: THighlight; full?: boolean }>;
+	/** Words before and after the matches in a snippet. The default is 4. */
+	highlightAffixWords?: number;
+	/** Ranks documents that match a whole field exactly first. The default is `true`. */
+	prioritizeExactMatch?: boolean;
+	/** Ranks documents whose matches are closer to the start of a field first. The default is `false`. */
+	prioritizeTokenPosition?: boolean;
+	/** Ranks documents that match in more fields first. The default is `true`. */
+	prioritizeNumMatchingFields?: boolean;
+	/**
+	 * How the scores of the queried fields combine: the best field, also by its weight, or the sum of all fields. The
+	 * default is `max_score`.
+	 */
+	textMatchType?: "max_score" | "max_weight" | "sum_score";
+	/**
+	 * Drops words from the end of the query, one at a time, while fewer documents than this match, like 0 to only find
+	 * documents with all words. The default is 1.
+	 */
+	dropTokensThreshold?: number;
+	/** Searches for words with typos while fewer documents than this match. The default is 1. */
+	typoTokensThreshold?: number;
 	/** Documents at fixed positions, starting at 1, also those that don't match, like a featured document. */
 	pinnedHits?: ReadonlyArray<{ id: string; position: number }>;
 	/** Documents to leave out, also when they are pinned. */
@@ -224,7 +247,7 @@ interface AnySearchParams extends Omit<
 	facetBy?: ReadonlyArray<AnyFacetBy>;
 	facetQuery?: FacetQuery<string>;
 	sortBy?: ReadonlyArray<{ field: string; from?: readonly [number, number]; order: "asc" | "desc" }>;
-	highlightFields?: ReadonlyArray<string>;
+	highlightFields?: ReadonlyArray<string | { field: string; full?: boolean }>;
 }
 
 interface AnySearchRequest {
@@ -567,7 +590,10 @@ export function getSearchParameters(params: AnySearchParams): Record<string, str
 	}
 
 	const filter = buildFilter(params.filterBy as ((f: FilterBuilder<Fields>) => Condition) | undefined);
-	const highlightFields = params.highlightFields ?? [];
+	const highlightFields = (params.highlightFields ?? []).map((entry) =>
+		typeof entry === "string" ? { field: entry, full: false } : { field: entry.field, full: entry.full === true },
+	);
+	const fullHighlightFields = highlightFields.filter(({ full }) => full).map(({ field }) => field);
 
 	return {
 		...params.additionalParams,
@@ -588,7 +614,9 @@ export function getSearchParameters(params: AnySearchParams): Record<string, str
 			? { sort_by: params.sortBy.map(formatSortBy).join(",") }
 			: undefined),
 		/** Highlights all queried fields by default. */
-		highlight_fields: highlightFields.length > 0 ? highlightFields.join(",") : "none",
+		highlight_fields: highlightFields.length > 0 ? highlightFields.map(({ field }) => field).join(",") : "none",
+		...(fullHighlightFields.length > 0 ? { highlight_full_fields: fullHighlightFields.join(",") } : undefined),
+		...(params.highlightAffixWords != null ? { highlight_affix_num_tokens: params.highlightAffixWords } : undefined),
 		highlight_start_tag: highlightStartTag,
 		highlight_end_tag: highlightEndTag,
 		/** Leaves out the deprecated `highlights`, which repeat `highlight`. */
@@ -605,12 +633,35 @@ export function getSearchParameters(params: AnySearchParams): Record<string, str
 		...(params.includeFields != null && params.includeFields.length > 0
 			? { include_fields: [...new Set(["id", ...params.includeFields])].join(",") }
 			: undefined),
+		...(params.prioritizeExactMatch != null ? { prioritize_exact_match: params.prioritizeExactMatch } : undefined),
+		...(params.prioritizeTokenPosition != null
+			? { prioritize_token_position: params.prioritizeTokenPosition }
+			: undefined),
+		...(params.prioritizeNumMatchingFields != null
+			? { prioritize_num_matching_fields: params.prioritizeNumMatchingFields }
+			: undefined),
+		...(params.textMatchType != null ? { text_match_type: params.textMatchType } : undefined),
+		...(params.dropTokensThreshold != null ? { drop_tokens_threshold: params.dropTokensThreshold } : undefined),
+		...(params.typoTokensThreshold != null ? { typo_tokens_threshold: params.typoTokensThreshold } : undefined),
 		...(params.page != null ? { page: params.page } : undefined),
 		...(params.perPage != null ? { per_page: params.perPage } : undefined),
 	};
 }
 
-const snippetSchema = v.object({ snippet: v.string() });
+/** The params that decide which documents match, which searches that count them need too. */
+function getMatchingParams(
+	params: AnySearchParams,
+): Pick<AnySearchParams, "q" | "queryBy" | "dropTokensThreshold" | "typoTokensThreshold" | "additionalParams"> {
+	return {
+		q: params.q,
+		queryBy: params.queryBy,
+		dropTokensThreshold: params.dropTokensThreshold,
+		typoTokensThreshold: params.typoTokensThreshold,
+		additionalParams: params.additionalParams,
+	};
+}
+
+const snippetSchema = v.object({ snippet: v.string(), value: v.optional(v.string()) });
 
 const hitSchema = v.object({
 	document: v.unknown(),
@@ -650,37 +701,48 @@ const responseSchema = v.object({
 	),
 });
 
-/** The paths of the highlighted fields as a tree, like `persons` with `name` and `hobbies`. `null` for a field. */
-type PathTree = Map<string, PathTree | null>;
+/**
+ * The paths of the highlighted fields as a tree, like `persons` with `name` and `hobbies`. For a field, whether it is
+ * highlighted in full.
+ */
+type PathTree = Map<string, PathTree | HighlightKind>;
 
-function getPathTree(paths: ReadonlyArray<string>): PathTree {
+type HighlightKind = "snippet" | "full";
+
+function getPathTree(highlightFields: AnySearchParams["highlightFields"] = []): PathTree {
 	const root: PathTree = new Map();
 
-	for (const path of paths) {
+	for (const entry of highlightFields) {
+		const path = typeof entry === "string" ? entry : entry.field;
+		const kind: HighlightKind = typeof entry !== "string" && entry.full === true ? "full" : "snippet";
 		const keys = path.split(".");
 		const last = keys.pop()!;
 		let tree = root;
 
 		for (const key of keys) {
-			const child = tree.get(key) ?? new Map<string, PathTree | null>();
+			const node = tree.get(key);
+			const child = typeof node === "object" ? node : new Map<string, PathTree | HighlightKind>();
 			tree.set(key, child);
 			tree = child;
 		}
 
-		tree.set(last, null);
+		tree.set(last, kind);
 	}
 
 	return root;
 }
 
 /** Follows the paths, rather than looking for snippets, which a document may also have as a field. */
-function parseHighlights(value: unknown, tree: PathTree | null): unknown {
+function parseHighlights(value: unknown, tree: PathTree | HighlightKind): unknown {
 	if (Array.isArray(value)) {
 		return value.map((item: unknown) => parseHighlights(item, tree));
 	}
 
-	if (tree == null) {
-		return parseHighlight(v.parse(snippetSchema, value).snippet);
+	if (typeof tree === "string") {
+		const { snippet, value: fullValue } = v.parse(snippetSchema, value);
+
+		/** Typesense highlights short values in full in the snippet too. */
+		return parseHighlight(tree === "full" ? (fullValue ?? snippet) : snippet);
 	}
 
 	const highlights: Record<string, unknown> = {};
@@ -702,7 +764,7 @@ function createHitParser(
 	collection: Collection,
 	params: AnySearchParams,
 ): (hit: v.InferOutput<typeof hitSchema>) => AnySearchResult["hits"][number] {
-	const highlightTree = getPathTree(params.highlightFields ?? []);
+	const highlightTree = getPathTree(params.highlightFields);
 	const documentSchema = selectDocumentSchema(collection, params);
 
 	return (hit) => {
@@ -1077,13 +1139,11 @@ export function createTypesenseSearchClient(options: ClientOptions): TypesenseSe
 						collection,
 						name,
 						params: {
-							q: searchParams.q,
-							queryBy: searchParams.queryBy,
+							...getMatchingParams(searchParams),
 							filterBy: () => getFilter(field),
 							facetBy: [getFacetBy(field, facet)],
 							facetQuery: facetQuery?.field === field ? facetQuery : undefined,
 							maxFacetValues: searchParams.maxFacetValues,
-							additionalParams: searchParams.additionalParams,
 							perPage: 0,
 						},
 					};
@@ -1130,11 +1190,9 @@ export function createTypesenseSearchClient(options: ClientOptions): TypesenseSe
 						collection,
 						name,
 						params: {
-							q: searchParams.q,
-							queryBy: searchParams.queryBy,
+							...getMatchingParams(searchParams),
 							/** Typesense compares the value with those of the field, which the types of the facet check. */
 							filterBy: () => f.and(getFilter(field), f.eq(field, value as string)),
-							additionalParams: searchParams.additionalParams,
 							perPage: 0,
 						},
 					};

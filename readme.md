@@ -134,7 +134,8 @@ const result = await client.search(lettersCollection, env.TYPESENSE_COLLECTION, 
 ```
 
 Typesense weighs the fields of `queryBy` by their order, unless they have a `weight`. Entries can be objects with
-options for their field, like `{ field: "body", prefix: false, typos: 1 }`.
+options for their field, like `{ field: "body", prefix: false, typos: 1 }`. Options like `prioritizeTokenPosition` and
+`textMatchType` change the ranking, and `dropTokensThreshold: 0` only finds documents with all words of the query.
 
 `lettersCollection.sortFields`, and the lists of the other kinds, contain the same fields at runtime, like for the
 options of a select. A filter on two fields in arrays of objects, like `persons.name` and `persons.hobbies`, matches
@@ -173,7 +174,8 @@ document by its id, or `null`, with the search api key. `documents.export()` of 
 
 The filter builder escapes values, so filters can contain user input. Highlights are segments of text in the shape of
 the document, like `highlights.persons[1].hobbies[0]`, which `<HighlightedText>` renders with `<mark>`, without the
-html of documents. Each client needs the permissions of one kind of api key: `createTypesenseSearchClient()` for the
+html of documents. A long text is highlighted as a snippet around the matches, with `highlightAffixWords` words on each
+side, or as a whole with `{ field: "body", full: true }` in `highlightFields`. Each client needs the permissions of one kind of api key: `createTypesenseSearchClient()` for the
 app, `createTypesenseIndexClient()` for indexing, and `createTypesenseAdminClient()`, for api keys and synonym sets,
 only in scripts.
 

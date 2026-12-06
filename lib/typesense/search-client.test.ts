@@ -850,3 +850,67 @@ describe("unionSearch", () => {
 		expect((reason as Error).message).toContain('"people"');
 	});
 });
+
+describe("highlights and ranking", () => {
+	test("highlights fields in full, and sends the ranking options", async () => {
+		const { fetch, calls } = createFakeFetch([
+			json({
+				...response,
+				hits: [
+					{
+						document,
+						highlight: {
+							title: { snippet: `${start}Vienna${end} by`, value: `${start}Vienna${end} by the Danube` },
+							tags: [{ snippet: "city", value: "city" }, { snippet: "river" }],
+						},
+					},
+				],
+			}),
+		]);
+		const client = createTypesenseSearchClient({ url: "http://typesense", apiKey: "key", fetch });
+
+		const result = await client.search(collection, "places", {
+			q: "vienna",
+			queryBy: ["title", "tags"],
+			highlightFields: [{ field: "title", full: true }, "tags"],
+			highlightAffixWords: 2,
+			prioritizeTokenPosition: true,
+			textMatchType: "max_weight",
+			dropTokensThreshold: 0,
+		});
+
+		expect(calls[0]!.url.searchParams.get("highlight_fields")).toBe("title,tags");
+		expect(calls[0]!.url.searchParams.get("highlight_full_fields")).toBe("title");
+		expect(calls[0]!.url.searchParams.get("highlight_affix_num_tokens")).toBe("2");
+		expect(calls[0]!.url.searchParams.get("prioritize_token_position")).toBe("true");
+		expect(calls[0]!.url.searchParams.get("text_match_type")).toBe("max_weight");
+		expect(calls[0]!.url.searchParams.get("drop_tokens_threshold")).toBe("0");
+		expect(result.hits[0]!.highlights).toStrictEqual({
+			title: [
+				{ text: "Vienna", isMatch: true },
+				{ text: " by the Danube", isMatch: false },
+			],
+			tags: [[{ text: "city", isMatch: false }], [{ text: "river", isMatch: false }]],
+		});
+	});
+
+	test("counts facets with the options that decide which documents match", async () => {
+		const { fetch, calls } = createFakeFetch([
+			json({ results: [facetResponse("tags", ["city"]), facetResponse("tags", ["city"])] }),
+		]);
+		const client = createTypesenseSearchClient({ url: "http://typesense", apiKey: "key", fetch });
+
+		await client.facetedSearch(collection, "places", {
+			q: "vienna danube",
+			queryBy: ["title"],
+			dropTokensThreshold: 0,
+			prioritizeTokenPosition: true,
+			facets: { tags: { mode: "or", selected: ["city"] } },
+		});
+
+		const body = JSON.parse(calls[0]!.body!) as { searches: Array<Record<string, unknown>> };
+		expect(body.searches.map((search) => search.drop_tokens_threshold)).toStrictEqual([0, 0]);
+		/** Only ranks, so the counts don't need it. */
+		expect(body.searches.map((search) => search.prioritize_token_position)).toStrictEqual([true, undefined]);
+	});
+});
