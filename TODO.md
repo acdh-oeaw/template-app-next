@@ -59,6 +59,9 @@
   - [ ] Facets and filters on the search page with `client.facetedSearch()`, as search params in
         `app/[locale]/search/search-params.ts`, validated with the field lists of the collection, like
         `v.picklist(collection.sortFields)`
+  - [ ] A script that drafts `defineCollection()` from the schema of a live collection, for apps that don't own their
+        indexing, like thomas-bernhard-online. Typesense only lists indexed fields, and not what valibot checks, like
+        integers or picklists, so the draft needs editing. Once such an app moves to the template
   - [ ] `bun run search:keys`, which creates the api keys of an environment with the admin client, instead of the
         `curl` commands in `readme.md`
   - [x] End-to-end test with Typesense as a service container in the `e2e` job, like for Mailpit
