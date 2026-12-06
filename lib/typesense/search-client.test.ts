@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import * as v from "valibot";
 
-import { HttpError } from "#/lib/request/errors.ts";
+import { AbortError, HttpError } from "#/lib/request/errors.ts";
 import { defineCollection } from "#/lib/typesense/collection.ts";
 import { CollectionNotFoundError } from "#/lib/typesense/errors.ts";
 import { createFakeFetch, json } from "#/lib/typesense/fake-fetch.ts";
@@ -726,5 +726,30 @@ describe("facetedSearch with a facet query", () => {
 		const second = JSON.parse(calls[1]!.body!) as { searches: Array<Record<string, unknown>> };
 		expect(first.searches.map((search) => search.facet_query)).toStrictEqual([undefined, "tags:ci"]);
 		expect(second.searches.map((search) => search.facet_query)).toStrictEqual(["tags:ci"]);
+	});
+});
+
+describe("search options", () => {
+	test("aborts searches with the signal, also those of a faceted search", async () => {
+		const { fetch } = createFakeFetch([json(response), json({ results: [response] })]);
+		const client = createTypesenseSearchClient({ url: "http://typesense", apiKey: "key", fetch });
+		const controller = new AbortController();
+		controller.abort();
+
+		const searched: unknown = await client
+			.search(collection, "places", { q: "*", queryBy: ["title"] }, { signal: controller.signal })
+			.catch((error: unknown) => error);
+		const faceted: unknown = await client
+			.facetedSearch(
+				collection,
+				"places",
+				{ q: "*", queryBy: ["title"], facets: { tags: { mode: "or" } } },
+				{ signal: controller.signal },
+			)
+			.catch((error: unknown) => error);
+
+		for (const reason of [searched, faceted]) {
+			expect(reason).toBeInstanceOf(AbortError);
+		}
 	});
 });

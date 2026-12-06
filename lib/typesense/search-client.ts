@@ -367,6 +367,12 @@ export interface GroupedSearchResult<
  * Needs an api key with the `documents:search` action. Services depend on this interface, so that tests can pass a
  * fake.
  */
+/** Options of the request, rather than of the search. */
+export interface SearchOptions {
+	/** Aborts the request, like a search that a newer one replaces, which throws an `AbortError`. */
+	signal?: AbortSignal;
+}
+
 export interface TypesenseSearchClient {
 	/** Throws a `CollectionNotFoundError` when neither an alias nor a collection with the name exists. */
 	search: <
@@ -381,6 +387,7 @@ export interface TypesenseSearchClient {
 		collection: TCollection,
 		name: string,
 		params: SearchParams<TCollection, TFacet, THighlight, TQuery, TSort, TExclude, TInclude>,
+		options?: SearchOptions,
 	) => Promise<SearchResult<TCollection, TFacet, THighlight, DistanceField<TSort>, FieldSelection<TExclude, TInclude>>>;
 	/** Groups the hits by the values of facet fields, like letters by their sender. */
 	groupedSearch: <
@@ -396,6 +403,7 @@ export interface TypesenseSearchClient {
 		collection: TCollection,
 		name: string,
 		params: GroupedSearchParams<TCollection, TFacet, THighlight, TQuery, TSort, TExclude, TInclude, TGroup>,
+		options?: SearchOptions,
 	) => Promise<
 		GroupedSearchResult<
 			TCollection,
@@ -430,6 +438,7 @@ export interface TypesenseSearchClient {
 			TExclude,
 			TInclude
 		>,
+		options?: SearchOptions,
 	) => Promise<
 		SearchResult<TCollection, FacetByOf<TFacets>, THighlight, DistanceField<TSort>, FieldSelection<TExclude, TInclude>>
 	>;
@@ -441,10 +450,12 @@ export interface TypesenseSearchClient {
 		collection: TCollection,
 		name: string,
 		id: string,
+		options?: SearchOptions,
 	) => Promise<DocumentOf<TCollection> | null>;
 	/** Several searches in one request, like the results and the facet counts without a filter. */
 	multiSearch: <const TRequests extends ReadonlyArray<AnySearchRequest>>(
 		requests: TRequests,
+		options?: SearchOptions,
 	) => Promise<{ -readonly [K in keyof TRequests]: ResultOf<TRequests[K]> }>;
 }
 
@@ -764,13 +775,19 @@ export function createTypesenseSearchClient(options: ClientOptions): TypesenseSe
 	const endpoint = createEndpoint(options.url);
 	const headers = createHeaders(apiKey);
 
-	async function search(collection: Collection, name: string, params: AnySearchParams): Promise<AnySearchResult> {
+	async function search(
+		collection: Collection,
+		name: string,
+		params: AnySearchParams,
+		searchOptions: SearchOptions = {},
+	): Promise<AnySearchResult> {
 		const { data } = await mapErrors(
 			request(endpoint(`/collections/${segment(name)}/documents/search`, getSearchParameters(params)), {
 				fetch,
 				headers,
 				responseType: "json",
 				retries: 2,
+				signal: searchOptions.signal,
 			}),
 			name,
 		);
@@ -782,6 +799,7 @@ export function createTypesenseSearchClient(options: ClientOptions): TypesenseSe
 		collection: Collection,
 		name: string,
 		params: AnySearchParams & { groupBy: ReadonlyArray<string>; groupLimit?: number },
+		searchOptions: SearchOptions = {},
 	): Promise<AnyGroupedSearchResult> {
 		const { groupBy, groupLimit, ...searchParams } = params;
 
@@ -802,6 +820,7 @@ export function createTypesenseSearchClient(options: ClientOptions): TypesenseSe
 				headers,
 				responseType: "json",
 				retries: 2,
+				signal: searchOptions.signal,
 			}),
 			name,
 		);
@@ -809,18 +828,26 @@ export function createTypesenseSearchClient(options: ClientOptions): TypesenseSe
 		return parseGroupedSearchResponse(collection, searchParams, data);
 	}
 
-	async function getDocument(collection: Collection, name: string, id: string): Promise<DocumentOf<Collection> | null> {
-		const result = await search(collection, name, {
-			q: "*",
-			queryBy: [],
-			filterBy: () => getFilterBuilder<AnyFields>().eq("id", id),
-			perPage: 1,
-		});
+	async function getDocument(
+		collection: Collection,
+		name: string,
+		id: string,
+		searchOptions?: SearchOptions,
+	): Promise<DocumentOf<Collection> | null> {
+		const result = await search(
+			collection,
+			name,
+			{ q: "*", queryBy: [], filterBy: () => getFilterBuilder<AnyFields>().eq("id", id), perPage: 1 },
+			searchOptions,
+		);
 
 		return result.hits[0]?.document ?? null;
 	}
 
-	async function multiSearch(requests: ReadonlyArray<AnySearchRequest>): Promise<Array<AnySearchResult>> {
+	async function multiSearch(
+		requests: ReadonlyArray<AnySearchRequest>,
+		searchOptions: SearchOptions = {},
+	): Promise<Array<AnySearchResult>> {
 		const { data } = await request(endpoint("/multi_search"), {
 			method: "post",
 			fetch,
@@ -832,6 +859,7 @@ export function createTypesenseSearchClient(options: ClientOptions): TypesenseSe
 			},
 			responseType: "json",
 			schema: multiSearchResponseSchema,
+			signal: searchOptions.signal,
 		});
 
 		/** Responds with 200, and an error for each search that failed. */
@@ -854,6 +882,7 @@ export function createTypesenseSearchClient(options: ClientOptions): TypesenseSe
 		collection: Collection,
 		name: string,
 		params: Omit<AnySearchParams, "facetBy"> & { facets: Readonly<Record<string, AnyFacet>> },
+		searchOptions?: SearchOptions,
 	): Promise<AnySearchResult> {
 		const { facets, filterBy, facetQuery, ...searchParams } = params;
 
@@ -871,34 +900,37 @@ export function createTypesenseSearchClient(options: ClientOptions): TypesenseSe
 		/** The facet query goes to the search that counts its facet. */
 		const isFacetQueryOwn = disjunctive.some(([field]) => field === facetQuery?.field);
 
-		const [result, ...facetResults] = await multiSearch([
-			{
-				collection,
-				name,
-				params: {
-					...searchParams,
-					filterBy: () => getFilter(),
-					facetBy: entries.map(([field, facet]) => getFacetBy(field, facet)),
-					facetQuery: isFacetQueryOwn ? undefined : facetQuery,
-				},
-			},
-			...disjunctive.map(([field, facet]): AnySearchRequest => {
-				return {
+		const [result, ...facetResults] = await multiSearch(
+			[
+				{
 					collection,
 					name,
 					params: {
-						q: searchParams.q,
-						queryBy: searchParams.queryBy,
-						filterBy: () => getFilter(field),
-						facetBy: [getFacetBy(field, facet)],
-						facetQuery: facetQuery?.field === field ? facetQuery : undefined,
-						maxFacetValues: searchParams.maxFacetValues,
-						additionalParams: searchParams.additionalParams,
-						perPage: 0,
+						...searchParams,
+						filterBy: () => getFilter(),
+						facetBy: entries.map(([field, facet]) => getFacetBy(field, facet)),
+						facetQuery: isFacetQueryOwn ? undefined : facetQuery,
 					},
-				};
-			}),
-		]);
+				},
+				...disjunctive.map(([field, facet]): AnySearchRequest => {
+					return {
+						collection,
+						name,
+						params: {
+							q: searchParams.q,
+							queryBy: searchParams.queryBy,
+							filterBy: () => getFilter(field),
+							facetBy: [getFacetBy(field, facet)],
+							facetQuery: facetQuery?.field === field ? facetQuery : undefined,
+							maxFacetValues: searchParams.maxFacetValues,
+							additionalParams: searchParams.additionalParams,
+							perPage: 0,
+						},
+					};
+				}),
+			],
+			searchOptions,
+		);
 
 		/** The counts and stats of each facet in `or` mode with a selection come from its own search. */
 		const facetFields = new Set(disjunctive.map(([field]) => field));
@@ -947,6 +979,7 @@ export function createTypesenseSearchClient(options: ClientOptions): TypesenseSe
 						},
 					};
 				}),
+				searchOptions,
 			);
 
 			for (const [index, [field, value]] of missing.entries()) {

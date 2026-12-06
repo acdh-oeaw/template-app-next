@@ -22,6 +22,11 @@ export function createFakeFetch(responses: Array<Response>): { fetch: Fetch; cal
 				body: typeof init?.body === "string" ? init.body : undefined,
 			});
 
+			/** Like `fetch`, rejects with the reason of an aborted signal. */
+			if (init?.signal?.aborted === true) {
+				return Promise.reject(init.signal.reason as Error);
+			}
+
 			return Promise.resolve(responses.shift() ?? new Response(null, { status: 500 }));
 		},
 	};

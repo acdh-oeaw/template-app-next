@@ -172,6 +172,11 @@ html of documents. Each client needs the permissions of one kind of api key: `cr
 app, `createTypesenseIndexClient()` for indexing, and `createTypesenseAdminClient()`, for api keys and synonym sets,
 only in scripts.
 
+The app searches on the server, so that pages render with their results, and the search key stays secret.
+`createTypesenseSearchClient()` also works in the browser, like for suggestions while typing, but its key is then
+public, so create a separate one that can only search the alias. Pass `{ signal }` as the last argument of a search to
+abort it, like when a newer search replaces it.
+
 Typesense can join collections with references, but they point to the collection behind an alias when documents are
 indexed, so switching the alias of a referenced collection breaks joins until the referencing collection is indexed
 again. The client doesn't support them: copy related records into each document instead, like `persons` above.
