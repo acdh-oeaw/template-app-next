@@ -1,7 +1,7 @@
 name: Deploy
 description: >-
   Render the Helm chart, apply it with kubectl, roll back when the app does not become ready, delete removed resources,
-  and check the public url.
+  run the cronjobs with the annotation `acdh.oeaw.ac.at/run-after-deploy: "true"` once, and check the public url.
 
 inputs:
   env-file:
@@ -13,6 +13,11 @@ inputs:
   image:
     description: Image reference with a digest.
     required: true
+  job-env-file:
+    description: >-
+      Json file with the environment variables that only jobs in `extraResources` get, like a cronjob, in the secret
+      that `app.jobEnvSecretName` names.
+    default: ""
   kube-config:
     description: Base64-encoded kubeconfig.
     required: true
@@ -31,6 +36,7 @@ runs:
       env:
         ENV_FILE: ${{ inputs.env-file }}
         IMAGE: ${{ inputs.image }}
+        JOB_ENV_FILE: ${{ inputs.job-env-file }}
         KUBE_CONFIG: ${{ inputs.kube-config }}
         VALUES_FILE: ${{ inputs.values-file }}
       run: '"$GITHUB_ACTION_PATH/deploy.sh"'

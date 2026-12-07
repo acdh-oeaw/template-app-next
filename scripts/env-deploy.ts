@@ -44,12 +44,14 @@ try {
 	const files = {
 		build: join(outDir, "build.env"),
 		runtime: join(outDir, "runtime.json"),
+		job: join(outDir, "job.json"),
 		values: join(outDir, "values.json"),
 	};
 
 	await mkdir(outDir, { recursive: true });
 	await writeFile(files.build, serializeDotenv(env.build), { mode: 0o600 });
 	await writeFile(files.runtime, JSON.stringify(env.runtime), { mode: 0o600 });
+	await writeFile(files.job, JSON.stringify(env.job), { mode: 0o600 });
 	/** `SERVICE_ID` is required by the schema. */
 	await writeFile(files.values, JSON.stringify(getChartValues(deployment, env.runtime.SERVICE_ID!)));
 
@@ -57,6 +59,7 @@ try {
 		"base-url": deployment.env.NEXT_PUBLIC_APP_BASE_URL,
 		"build-env-file": files.build,
 		"runtime-env-file": files.runtime,
+		"job-env-file": files.job,
 		"values-file": files.values,
 	};
 

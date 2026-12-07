@@ -29,7 +29,7 @@ const schemas: ReadonlyArray<{ entries: v.ObjectEntries; defaultPhases: Readonly
  * GitHub also provides unrelated variables and secrets, like those of the organization.
  */
 export function selectDeployEnv(sources: ReadonlyArray<EnvSource>): Record<EnvPhase, EnvValues> {
-	const env: Record<EnvPhase, EnvValues> = { build: {}, runtime: {} };
+	const env: Record<EnvPhase, EnvValues> = { build: {}, runtime: {}, job: {} };
 	const errors: Array<string> = [];
 
 	for (const { entries, defaultPhases } of schemas) {

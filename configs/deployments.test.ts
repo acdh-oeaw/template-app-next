@@ -42,9 +42,9 @@ const directory = mkdtempSync(join(tmpdir(), "chart-"));
 let count = 0;
 
 /** Throws with the message of Helm, like for values that do not match the schema. */
-function render(values: object, env?: Record<string, string>): Array<Resource> {
+function render(values: object, env?: Record<string, string>, jobEnv?: Record<string, string>): Array<Resource> {
 	const file = join(directory, `values-${String(count++)}.json`);
-	writeFileSync(file, JSON.stringify({ ...values, env: env ?? { SERVICE_ID: "1" } }));
+	writeFileSync(file, JSON.stringify({ ...values, env: env ?? { SERVICE_ID: "1" }, jobEnv: jobEnv ?? {} }));
 
 	const result = Bun.spawnSync([
 		"helm",
@@ -74,6 +74,16 @@ function find(resources: Array<Resource>, kind: string): Resource {
 	return resource;
 }
 
+function findSecret(resources: Array<Resource>, prefix: string): Resource {
+	const secret = resources.find(({ kind, metadata }) => kind === "Secret" && metadata.name.startsWith(prefix));
+
+	if (secret == null) {
+		throw new Error(`No secret ${prefix}`);
+	}
+
+	return secret;
+}
+
 const base = getChartValues(deployments.production, "1");
 
 /** In CI, the workflow installs Helm, so a missing Helm fails there. */
@@ -92,7 +102,7 @@ describe.skipIf(Bun.which("helm") == null && process.env.CI == null)("chart", ()
 
 	test("names the secret after its values", () => {
 		const [first, second] = [render(base, { A: "1" }), render(base, { A: "2" })].map((resources) => {
-			const secret = find(resources, "Secret");
+			const secret = findSecret(resources, "frontend-env-");
 			const deployment = JSON.stringify(find(resources, "Deployment"));
 
 			expect(deployment).toContain(`"name":"${secret.metadata.name}"`);
@@ -171,6 +181,27 @@ describe.skipIf(Bun.which("helm") == null && process.env.CI == null)("chart", ()
 
 	test.each([{ requests: { memory: "512 MB" } }, { limits: { gpu: "1" } }])("rejects resources %j", (resources) => {
 		expect(() => render({ ...base, resources })).toThrow(/resources/);
+	});
+
+	test("gives the variables of jobs only to the resources that reference their secret", () => {
+		const resources = render(base, { SERVICE_ID: "1" }, { TYPESENSE_INDEX_API_KEY: "index" });
+		const jobSecret = findSecret(resources, "frontend-job-env-");
+		const appSecret = findSecret(resources, "frontend-env-");
+
+		expect(jobSecret.data).toContainKey("TYPESENSE_INDEX_API_KEY");
+		expect(appSecret.data).not.toContainKey("TYPESENSE_INDEX_API_KEY");
+		expect(JSON.stringify(find(resources, "Deployment"))).not.toContain(jobSecret.metadata.name);
+		expect(JSON.stringify(find(resources, "CronJob"))).toContain(`"name":"${jobSecret.metadata.name}"`);
+		expect(JSON.stringify(find(resources, "CronJob"))).toContain(`"name":"${appSecret.metadata.name}"`);
+	});
+
+	/** Kubernetes rejects longer names of cronjobs, whose jobs add a suffix. */
+	test("names cronjobs with at most 52 characters, also for the longest name of a deployment", () => {
+		const resources = render({ ...base, name: "a".repeat(40) });
+
+		for (const { metadata } of resources.filter(({ kind }) => kind === "CronJob")) {
+			expect(metadata.name.length).toBeLessThanOrEqual(52);
+		}
 	});
 
 	test("rejects names that are too long for the names derived from them", () => {

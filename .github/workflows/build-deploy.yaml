@@ -47,5 +47,6 @@ jobs:
         with:
           env-file: ${{ steps.env.outputs.runtime-env-file }}
           image: ${{ steps.image.outputs.image }}
+          job-env-file: ${{ steps.env.outputs.job-env-file }}
           kube-config: ${{ secrets.KUBE_CONFIG }}
           values-file: ${{ steps.env.outputs.values-file }}

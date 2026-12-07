@@ -43,8 +43,8 @@
       binds `0.0.0.0` and is not affected. Remove the comment in the `Dockerfile` once
       https://github.com/vercel/next.js/issues/94745 is fixed
 - [ ] Search: iterate on the Typesense skeleton in `services/search/` and `lib/typesense/`
-  - [ ] Index in deployments with a cronjob, in `extraResources` of `configs/deployments.ts`, with the script bundled in the `Dockerfile`, and
-        `TYPESENSE_INDEX_API_KEY` only for the cronjob. Until then, run `bun run search:index` by hand
+  - [x] Index in deployments with a cronjob, in `extraResources` of `configs/deployments.ts`, with the script bundled in the `Dockerfile`, and
+        `TYPESENSE_INDEX_API_KEY` only for the cronjob
   - [ ] Index the app's data instead of sample documents
   - [x] Typesense client: collections defined with `defineCollection()` from a document schema and the paths of
         indexed fields, a search, index and admin client, a filter builder, and highlights as segments

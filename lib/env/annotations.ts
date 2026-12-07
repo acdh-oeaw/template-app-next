@@ -9,8 +9,11 @@ type Schema = v.GenericSchema & {
 
 export type EnvDefault = { kind: "none" } | { kind: "static"; value: unknown } | { kind: "dynamic" };
 
-/** When a deployed app reads a variable, so that `bun run env:deploy` provides it to the build, the container or both. */
-export type EnvPhase = "build" | "runtime";
+/**
+ * When a deployed app reads a variable, so that `bun run env:deploy` provides it to the build, the container or both.
+ * `job` is for jobs of the deployment only, like indexing, not for the container of the app.
+ */
+export type EnvPhase = "build" | "runtime" | "job";
 
 export interface EnvAnnotations {
 	allowed?: ReadonlyArray<unknown>;

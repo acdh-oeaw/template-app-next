@@ -9,6 +9,8 @@
 !messages/
 !patches/
 !public/
+# scripts that jobs of the deployment run, which the `Dockerfile` bundles.
+!scripts/search-index.ts
 !services/
 !styles/
 !types/

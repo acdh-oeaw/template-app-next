@@ -18,3 +18,8 @@ ID: {{ .Values.serviceId | quote }}
 {{- define "app.envSecretName" -}}
 {{ .Values.name }}-env-{{ .Values.env | toJson | sha256sum | trunc 10 }}
 {{- end }}
+
+{{/* variables that only jobs in `extraResources` get, like an api key to index, by `envFrom` with this name. */}}
+{{- define "app.jobEnvSecretName" -}}
+{{ .Values.name }}-job-env-{{ .Values.jobEnv | toJson | sha256sum | trunc 10 }}
+{{- end }}

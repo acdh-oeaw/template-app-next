@@ -220,7 +220,10 @@ that share a Typesense server need different aliases.
 The deployed app and the collection change at different times, so a schema must work with both versions of the app: add
 fields and index before deploying code that uses them, and remove fields after deploying code that no longer does.
 
-Until the collection exists, the page says that the search index is not available yet.
+Deployments index with a cronjob, from `createSearchIndexCronJob()` in [`configs/deployments.ts`](configs/deployments.ts),
+every night and once after each deployment, so that a new deployment, or one with a new schema, does not wait for the
+schedule. The `Dockerfile` bundles [`scripts/search-index.ts`](scripts/search-index.ts) for it, because the image only
+contains the Next.js server. Until the collection exists, the page says that the search index is not available yet.
 
 The end-to-end tests index their own documents into a separate alias, with the suffix `-e2e`, in
 [`e2e/search.setup.ts`](e2e/search.setup.ts), so start Typesense before `bun run test:e2e`. In CI, the `e2e` job runs
@@ -228,7 +231,7 @@ it as a service container.
 
 Deployments use the Typesense server of ACDH, which apps share. The app never needs its admin key. Ask its administrators
 for two keys for each environment, limited to the collections of that environment: one to search, for the app, and one to
-index, for `bun run search:index`, which the app does not get:
+index, for the cronjob, which the app does not get:
 
 ```sh
 create_key() {
@@ -256,6 +259,8 @@ alias of any app on the server. Keep it as safe as an admin key.
 gh variable set TYPESENSE_URL --body https://typesense.acdh.oeaw.ac.at
 gh secret set TYPESENSE_SEARCH_API_KEY --env production
 gh secret set TYPESENSE_SEARCH_API_KEY --env development
+gh secret set TYPESENSE_INDEX_API_KEY --env production
+gh secret set TYPESENSE_INDEX_API_KEY --env development
 ```
 
 ## App shell
@@ -490,15 +495,17 @@ gh workflow run build-deploy.yaml --ref main
    when one is missing, invalid, or defined more than once. Other variables and secrets are ignored. `phases` in the
    metadata of a variable sets whether the build, the container or both need it. The default is the build for public
    variables, and the container for server variables. A server variable that is read while prerendering needs
-   `["build", "runtime"]`, and one with `[]` cannot be configured. It also writes the values of the chart, from the
+   `["build", "runtime"]`, one that only jobs of the deployment read, like the key to index, needs `["job"]`, and one
+   with `[]` cannot be configured. It also writes the values of the chart, from the
    deployment in `configs/deployments.ts`.
 2. [`.github/actions/build-image`](.github/actions/build-image/action.yaml) builds the image, and pushes it to the GitHub
    container registry. Kubernetes pulls without credentials, so the package must be public, and so is everything that
    the build reads. `bun run env:deploy` therefore rejects GitHub secrets that the build needs. The exception is
    `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`: Next.js stores a key in the build output anyway, also a generated one.
 3. [`.github/actions/deploy`](.github/actions/deploy/action.yaml) renders its Helm chart with `helm template`, applies it
-   with `kubectl`, and waits until the new pods are ready. Then it deletes resources that are no longer in the chart, and
-   requests the public url. Otherwise it prints the logs of the pods, rolls the deployment back, and fails.
+   with `kubectl`, and waits until the new pods are ready. Then it deletes resources that are no longer in the chart,
+   runs the cronjobs with the annotation `acdh.oeaw.ac.at/run-after-deploy: "true"` once, unless one of their jobs is
+   running, and requests the public url. Otherwise it prints the logs of the pods, rolls the deployment back, and fails.
 
 Helm only renders the chart: there is no Helm release, whose state can get stuck in `pending-upgrade` and block the next
 deployment. Without a release, `deploy.sh` keeps track of the resources it applied in a config map named
@@ -506,7 +513,9 @@ deployment. Without a release, `deploy.sh` keeps track of the resources it appli
 claims, which would delete their data.
 
 The variables of the container are stored in an immutable secret with a hash of its content in the name, so that changed
-values restart the pods, and a rollback also restores the previous values. A rollback only covers the deployment, not
+values restart the pods, and a rollback also restores the previous values. Variables with the phase `job`, like the key
+to index, are in a secret of their own, which only resources in `extraResources` reference, by the name from
+`{{ include "app.jobEnvSecretName" . }}`, so that the container of the app does not get them. A rollback only covers the deployment, not
 other resources, like the ingress or cronjobs.
 
 [`configs/deployments.ts`](configs/deployments.ts) is the only place with configuration for each deployment: the values
@@ -613,14 +622,19 @@ Add resources, like a cronjob, to `extraResources` of a deployment in [`configs/
 Strings can use Helm templates, like `{{ .Values.name }}`. Resources get the labels of the app, and are deleted when they
 are removed.
 
-- The labels are added to the resource itself, not to the pods of a cronjob. Don't give those the
-  `app.kubernetes.io/name` and `app.kubernetes.io/instance` labels of the app, because the service would send requests
-  to them
+- The labels are added to the resource itself, not to the jobs and pods of a cronjob. Give those the
+  `app.kubernetes.io/instance` and `app.kubernetes.io/managed-by` labels, so that `deploy.sh` keeps the secrets that
+  running jobs use, but their own `app.kubernetes.io/name`, because the service sends requests to pods with the name and
+  instance of the app, like `createSearchIndexCronJob()` does
+- Jobs that `deploy.sh` creates from a cronjob are not among its `active` jobs, so `concurrencyPolicy: Forbid` does not
+  stop a scheduled run while one of them runs. Set `ttlSecondsAfterFinished`, because the history limits of a cronjob
+  don't delete them either
 - A deployment that mounts a `ReadWriteOnce` volume needs the `Recreate` strategy, because the new pod may not be able to
   mount the volume while the old pod runs
 - Run database migrations in an init container. When it fails, the deployment rolls back, but not the database, so
   migrations must be compatible with the previous version of the app
-- The image only contains the Next.js server. A script needs to be bundled with `bun build` in the `Dockerfile`
+- The image only contains the Next.js server. A script needs to be bundled with `bun build` in the `Dockerfile`, and
+  listed in `.dockerignore`, like `scripts/search-index.ts`
 - The root filesystem of the container is read-only. The app can write to `/tmp` and `.next/cache`, which are emptied
   when the pod restarts
 

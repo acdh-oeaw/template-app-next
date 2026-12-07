@@ -44,6 +44,11 @@
 			"type": "object",
 			"additionalProperties": { "type": "string" }
 		},
+		"jobEnv": {
+			"description": "Environment variables that only jobs in `extraResources` get, stored in a secret that `app.jobEnvSecretName` names. Set by `deploy.sh`.",
+			"type": "object",
+			"additionalProperties": { "type": "string" }
+		},
 		"managedBy": {
 			"description": "Label by which `deploy.sh` finds the resources. Set by `deploy.sh`.",
 			"type": "string",

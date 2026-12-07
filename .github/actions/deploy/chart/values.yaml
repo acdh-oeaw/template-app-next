@@ -1,5 +1,7 @@
 # required values are listed in `values.schema.json`. the app sets them in its values file, and `deploy.sh` sets
-# `image`, `env` and `managedBy`.
+# `image`, `env`, `jobEnv` and `managedBy`.
+
+jobEnv: {}
 
 replicas: 1
 

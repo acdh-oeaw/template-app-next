@@ -27,9 +27,9 @@ export const typesenseEnvEntries = {
 			v.string(),
 			v.nonEmpty(),
 			v.description(
-				"Api key to index documents, only for `bun run search:index`. Local development uses it as the admin key of the server in `docker/compose.yaml`.",
+				"Api key to index documents, only for `bun run search:index`, which deployments run as a cronjob, and not for the app. Local development uses it as the admin key of the server in `docker/compose.yaml`.",
 			),
-			v.metadata({ dev: getDevKey, phases: [] }),
+			v.metadata({ dev: getDevKey, phases: ["job"] }),
 		),
 	),
 	TYPESENSE_SEARCH_API_KEY: v.pipe(

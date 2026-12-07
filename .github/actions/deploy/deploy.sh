@@ -22,7 +22,8 @@ base64 --decode <<< "$KUBE_CONFIG" > "$KUBECONFIG"
 kubectl config set-context --current --namespace "$namespace" > /dev/null
 
 # in a file, not in arguments, which other processes can read.
-jq '{ env: . }' "$ENV_FILE" > "$directory/env.json"
+jq --null-input --slurpfile env "$ENV_FILE" --slurpfile job_env "${JOB_ENV_FILE:-/dev/null}" \
+  '{ env: $env[0], jobEnv: ($job_env[0] // {}) }' > "$directory/env.json"
 
 manifests="$directory/manifests.yaml"
 helm template "$name" "$action_path/chart" --namespace "$namespace" --values "$VALUES_FILE" \
@@ -97,6 +98,35 @@ used="$(
 kubectl get secrets --selector "$selector" --output name |
   { grep --invert-match --line-regexp --fixed-strings --file <(printf '%s\n%s\n' "$used" "$applied") || true; } |
   xargs --no-run-if-empty kubectl delete
+
+# cronjobs with this annotation run once after each deployment, like indexing, so that the deployment does not wait for
+# their schedule. not while one of their jobs runs, because jobs of a cronjob must not overlap.
+run_after_deploy="acdh.oeaw.ac.at/run-after-deploy"
+cronjobs="$(
+  kubectl get cronjobs --selector "$selector" --output json |
+    jq --raw-output --arg annotation "$run_after_deploy" \
+      '.items[] | select(.metadata.annotations[$annotation] == "true") | .metadata.name'
+)"
+
+for cronjob in $cronjobs; do
+  # by owner, because the `active` jobs of a cronjob leave out those that were not scheduled, like from deployments.
+  running="$(
+    kubectl get jobs --output json |
+      jq --raw-output --arg cronjob "$cronjob" '[
+        .items[]
+        | select(any(.metadata.ownerReferences[]?; .kind == "CronJob" and .name == $cronjob))
+        | select(any(.status.conditions[]?; (.type == "Complete" or .type == "Failed") and .status == "True") | not)
+      ] | length'
+  )"
+
+  if [ "$running" != 0 ]; then
+    echo "::warning::Not running cronjob/$cronjob after the deployment, because one of its jobs is running"
+    continue
+  fi
+
+  # the name of a cronjob has at most 52 characters, so the name of the job fits into 63.
+  kubectl create job "$cronjob-$(date +%s)" --from "cronjob/$cronjob"
+done
 
 if [ "$(jq --raw-output '.ingress.access' "$VALUES_FILE")" = public ]; then
   origin="$(jq --raw-output '.baseUrl | capture("^(?<origin>[a-z]+://[^/]+)").origin' "$VALUES_FILE")"

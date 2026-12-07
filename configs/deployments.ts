@@ -46,6 +46,80 @@ export interface Deployment {
 	env: DeployEnv;
 }
 
+/**
+ * Indexes the documents for search with `bun run search:index`, at the schedule, and once after each deployment, so
+ * that a new deployment does not wait for it. Only its jobs get the variables with the phase `job`, like the key to
+ * index.
+ */
+function createSearchIndexCronJob(schedule: string): KubernetesResource {
+	/** So that `deploy.sh` finds the jobs, which keeps the secrets they use. */
+	const labels = {
+		"app.kubernetes.io/name": "search-index",
+		"app.kubernetes.io/instance": "{{ .Values.name }}",
+		"app.kubernetes.io/managed-by": "{{ .Values.managedBy }}",
+	};
+
+	return {
+		apiVersion: "batch/v1",
+		kind: "CronJob",
+		metadata: {
+			/** At most 52 characters, which the longest name of a deployment allows with this suffix. */
+			name: "{{ .Values.name }}-index",
+			labels: { "app.kubernetes.io/name": "search-index" },
+			annotations: { "acdh.oeaw.ac.at/run-after-deploy": "true" },
+		},
+		spec: {
+			schedule,
+			timeZone: "Europe/Vienna",
+			/** Runs must not overlap, because one could switch the alias to a collection that another deletes. */
+			concurrencyPolicy: "Forbid",
+			jobTemplate: {
+				metadata: { labels },
+				spec: {
+					backoffLimit: 2,
+					/** Also deletes the jobs that deployments create, which the history limits of the cronjob do not. */
+					ttlSecondsAfterFinished: 7 * 24 * 60 * 60,
+					template: {
+						metadata: { labels },
+						spec: {
+							restartPolicy: "Never",
+							automountServiceAccountToken: false,
+							securityContext: {
+								runAsNonRoot: true,
+								runAsUser: 1000,
+								runAsGroup: 1000,
+								fsGroup: 1000,
+								seccompProfile: { type: "RuntimeDefault" },
+							},
+							containers: [
+								{
+									name: "search-index",
+									image: "{{ .Values.image }}",
+									command: ["bun", "jobs/search-index.js"],
+									envFrom: [
+										{ secretRef: { name: '{{ include "app.envSecretName" . }}' } },
+										{ secretRef: { name: '{{ include "app.jobEnvSecretName" . }}' } },
+									],
+									securityContext: {
+										allowPrivilegeEscalation: false,
+										readOnlyRootFilesystem: true,
+										capabilities: { drop: ["ALL"] },
+									},
+									resources: { requests: { cpu: "50m", memory: "128Mi" }, limits: { memory: "512Mi" } },
+									/** Writable, unlike the root filesystem. A path in the container, not on this system. */
+									// oxlint-disable-next-line bun/no-literal-temp-dir
+									volumeMounts: [{ name: "tmp", mountPath: "/tmp" }],
+								},
+							],
+							volumes: [{ name: "tmp", emptyDir: {} }],
+						},
+					},
+				},
+			},
+		},
+	};
+}
+
 /** By GitHub environment. `bun test` checks that deployments do not share a host or resources. */
 export const deployments = {
 	production: {
@@ -56,6 +130,7 @@ export const deployments = {
 			className: "traefik-proxy-protocol",
 			tls: { terminatedBy: "cluster", certIssuer: "acdh-prod" },
 		},
+		extraResources: [createSearchIndexCronJob("0 3 * * *")],
 		env: {
 			NEXT_PUBLIC_APP_BASE_URL: "https://template-app-next.acdh-dev.oeaw.ac.at",
 			TRUSTED_PROXY_COUNT: "1",
@@ -70,6 +145,7 @@ export const deployments = {
 			className: "traefik-proxy-protocol",
 			tls: { terminatedBy: "cluster", certIssuer: "acdh-prod" },
 		},
+		extraResources: [createSearchIndexCronJob("0 3 * * *")],
 		env: {
 			NEXT_PUBLIC_APP_BASE_URL: "https://template-app-next-development.acdh-dev.oeaw.ac.at",
 			TRUSTED_PROXY_COUNT: "1",
@@ -78,7 +154,7 @@ export const deployments = {
 	},
 } satisfies Record<string, Deployment>;
 
-/** Without `image`, `env` and `managedBy`, which the deploy action sets. */
+/** Without `image`, `env`, `jobEnv` and `managedBy`, which the deploy action sets. */
 export type ChartValues = Omit<Deployment, "env"> & { serviceId: string; baseUrl: string };
 
 export function getChartValues({ env, ...deployment }: Deployment, serviceId: string): ChartValues {

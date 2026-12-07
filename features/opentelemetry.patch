@@ -12,19 +12,19 @@ index e95bb36..56c205d 100644
        TYPESENSE_SEARCH_API_KEY: e2e
        TYPESENSE_URL: http://localhost:8108
 diff --git a/configs/deployments.ts b/configs/deployments.ts
-index 44be7f3..0cd8373 100644
+index 040fb2f..76597a7 100644
 --- a/configs/deployments.ts
 +++ b/configs/deployments.ts
-@@ -58,6 +58,7 @@ export const deployments = {
- 		},
+@@ -133,6 +133,7 @@ export const deployments = {
+ 		extraResources: [createSearchIndexCronJob("0 3 * * *")],
  		env: {
  			NEXT_PUBLIC_APP_BASE_URL: "https://template-app-next.acdh-dev.oeaw.ac.at",
 +			OTEL_SERVICE_NAME: "template-app-next",
  			TRUSTED_PROXY_COUNT: "1",
  		},
  	},
-@@ -72,6 +73,7 @@ export const deployments = {
- 		},
+@@ -148,6 +149,7 @@ export const deployments = {
+ 		extraResources: [createSearchIndexCronJob("0 3 * * *")],
  		env: {
  			NEXT_PUBLIC_APP_BASE_URL: "https://template-app-next-development.acdh-dev.oeaw.ac.at",
 +			OTEL_SERVICE_NAME: "template-app-next-development",
@@ -109,7 +109,7 @@ index 14116a4..ca8b6be 100644
 +	}
  }
 diff --git a/lib/env/schema.ts b/lib/env/schema.ts
-index b346899..2e32ae7 100644
+index 97c3179..270eef2 100644
 --- a/lib/env/schema.ts
 +++ b/lib/env/schema.ts
 @@ -3,6 +3,7 @@ import * as v from "valibot";
@@ -120,7 +120,7 @@ index b346899..2e32ae7 100644
  import { typesenseEnvEntries } from "#/lib/typesense/env-schema.ts";
  import { contactEnvEntries } from "#/services/contact/env-schema.ts";
  
-@@ -66,6 +67,7 @@ export const serverEnvSchema = v.object({
+@@ -76,6 +77,7 @@ export const serverEnvSchema = v.object({
  	...mailEnvEntries,
  	...contactEnvEntries,
  	...typesenseEnvEntries,
@@ -252,11 +252,11 @@ index 0000000..003c326
 +/** Spans inside a request follow the decision for the request. */
 +export const sampler = new ParentBasedSampler({ root: rootSampler });
 diff --git a/readme.md b/readme.md
-index 2b041b9..5357991 100644
+index eecd266..8a19026 100644
 --- a/readme.md
 +++ b/readme.md
-@@ -152,6 +152,24 @@ gh secret set TYPESENSE_SEARCH_API_KEY --env production
- gh secret set TYPESENSE_SEARCH_API_KEY --env development
+@@ -263,6 +263,24 @@ gh secret set TYPESENSE_INDEX_API_KEY --env production
+ gh secret set TYPESENSE_INDEX_API_KEY --env development
  ```
  
 +## OpenTelemetry

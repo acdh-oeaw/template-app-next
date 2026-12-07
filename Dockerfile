@@ -39,6 +39,10 @@ RUN --mount=type=secret,id=dotenv,target=/app/.env.production.local,required=tru
 	echo "${DOTENV_HASH:?build arg is required}  .env.production.local" | sha256sum -c - \
 	&& bun run build
 
+# scripts that jobs of the deployment run, like indexing, as single files, because the standalone output only contains
+# what `server.js` imports.
+RUN bun build ./scripts/search-index.ts --target bun --outdir ./jobs
+
 # serve
 FROM oven/bun:${BUN_VERSION}-alpine AS serve
 
@@ -61,5 +65,6 @@ EXPOSE 3000
 COPY --from=build --chown=bun:bun /app/public ./public
 COPY --from=build --chown=bun:bun /app/.next/standalone ./
 COPY --from=build --chown=bun:bun /app/.next/static ./.next/static
+COPY --from=build --chown=bun:bun /app/jobs ./jobs
 
 CMD ["bun", "server.js"]
