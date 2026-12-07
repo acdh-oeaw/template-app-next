@@ -32,6 +32,8 @@ export interface OptInFeature {
 	dependencies: ReadonlyArray<string>;
 	/** Installed with `bun add --dev`. */
 	devDependencies: ReadonlyArray<string>;
+	/** Added to `package.json`, which the patch leaves out. */
+	scripts?: Readonly<Record<string, string>>;
 	/** Changes that the patch cannot make, like setting a GitHub secret. */
 	steps: ReadonlyArray<string>;
 }
@@ -106,5 +108,24 @@ export const features = {
 			"Remove the `typesense` volume from `docker/compose.yaml`.",
 			"Remove the search section from `readme.md`.",
 		],
+	},
+	storybook: {
+		kind: "opt-in",
+		description:
+			"Storybook with Vite, to develop and document components in isolation, in each locale of the app with storybook-next-intl.",
+		dependencies: [],
+		devDependencies: [
+			"@storybook/addon-a11y",
+			"@storybook/nextjs-vite",
+			"@tailwindcss/vite",
+			"storybook",
+			"storybook-next-intl",
+			"vite",
+		],
+		scripts: {
+			storybook: "storybook dev --port 6006",
+			"storybook:build": "storybook build",
+		},
+		steps: [],
 	},
 } satisfies Record<string, Feature>;

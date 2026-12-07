@@ -34,7 +34,7 @@ jobs:
       fail-fast: false
       matrix:
         # `none`, and each opt-in feature in `configs/features.ts`, which `bun test` checks.
-        feature: [none, opentelemetry]
+        feature: [none, opentelemetry, storybook]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -69,7 +69,7 @@ jobs:
       fail-fast: false
       matrix:
         # `none`, and each opt-in feature in `configs/features.ts`, which `bun test` checks.
-        feature: [none, opentelemetry]
+        feature: [none, opentelemetry, storybook]
     # the services of `docker/compose.yaml` that the tests need.
     services:
       mailpit:

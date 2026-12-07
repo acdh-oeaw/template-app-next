@@ -68,6 +68,12 @@ describe.each(optIn)("opt-in feature %s", (name, feature) => {
 
 		expect(dependencies.filter((dependency) => installed.has(dependency))).toStrictEqual([]);
 	});
+
+	test("lists scripts that are not in `package.json` yet", () => {
+		const scripts = Object.keys({ ...feature.scripts });
+
+		expect(scripts.filter((script) => Object.hasOwn(packageJson.scripts, script))).toStrictEqual([]);
+	});
 });
 
 /** While editing an opt-in feature, its patch has turned it into an opt-out feature, which the matrix still lists. */

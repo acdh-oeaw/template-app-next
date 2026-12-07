@@ -56,6 +56,11 @@ async function applyPatch(name: string, mode: "3way" | "exact"): Promise<void> {
 
 /** `bun add` also runs the `prepare` script, which syncs `.env.local` and generates route types. */
 async function install(feature: OptInFeature): Promise<void> {
+	const scripts = Object.entries(feature.scripts ?? {});
+	if (scripts.length > 0) {
+		await $`bun pm pkg set ${scripts.map(([name, command]) => `scripts.${name}=${command}`)}`;
+		await $`bun fmt package.json`;
+	}
 	if (feature.dependencies.length > 0) {
 		await $`bun add ${feature.dependencies}`;
 	}
