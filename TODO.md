@@ -59,9 +59,21 @@
         shape of joined documents depends on the query. viecpro-frontend and thomas-bernhard-online only use joins to
         shape results, which copied fields, grouped searches and searches by id cover, as `readme.md` describes.
         Revisit when an app has large shared records that change often
-  - [ ] Facets and filters on the search page with `client.facetedSearch()`, as search params in
-        `app/[locale]/search/search-params.ts`, validated with the field lists of the collection, like
-        `v.picklist(collection.sortFields)`
+  - [ ] Extract the Typesense client in `lib/typesense/` into its own package and repository, once the template is
+        finished. It is framework-agnostic, and apps without the template could use it, like viecpro-frontend,
+        dariah-campus and thomas-bernhard-online. Its tests could run against several Typesense versions in CI
+    - The template keeps what needs Next.js, React or its env: `get-typesense-search-client.ts`,
+      `<HighlightedText>`, `services/search/`, the indexing script and the end-to-end tests
+    - Decide where it lives, and how apps install it: npm or a GitHub dependency. The template installs only versions
+      that are at least a day old, so each release waits a day, unless the package is excluded
+    - Decide on `request()` and its error classes, which the client uses: a copy in the package, or a package of their
+      own, which the template and other packages share. This affects apps beyond search, because callers narrow errors
+      with `instanceof`
+  - [ ] Facets and filters with `client.facetedSearch()` in an example app with sample letters, in the repository of
+        the extracted client: `sender` and `language` in `or` mode, `year` with ranges, `tags` in `and` mode, as search
+        params validated with the field lists of the collection, like `v.picklist(collection.sortFields)`. Generate the
+        letters with faker and a fixed seed, so that tests can check exact counts. The template's search page keeps
+        searching titles and bodies
   - [ ] A script that drafts `defineCollection()` from the schema of a live collection, for apps that don't own their
         indexing, like thomas-bernhard-online. Typesense only lists indexed fields, and not what valibot checks, like
         integers or picklists, so the draft needs editing. Once such an app moves to the template
