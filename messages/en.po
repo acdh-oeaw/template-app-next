@@ -193,6 +193,11 @@ msgctxt "EFTSMc"
 msgid "Main"
 msgstr "Main"
 
+#: components/navigation/mobile-menu.tsx
+msgctxt "tKMlOc"
+msgid "Menu"
+msgstr "Menu"
+
 #: components/skip-link.tsx
 msgctxt "2sRCsy"
 msgid "Skip to main content"

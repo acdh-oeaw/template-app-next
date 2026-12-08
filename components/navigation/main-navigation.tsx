@@ -1,6 +1,7 @@
 import { getExtracted as getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
+import { MobileMenu } from "#/components/navigation/mobile-menu.tsx";
 import { NavigationLink } from "#/components/navigation/navigation-link.tsx";
 import type { Locale } from "#/lib/i18n/locales.ts";
 import { getMainNavigation } from "#/lib/navigation/main-navigation.ts";
@@ -16,14 +17,16 @@ export async function MainNavigation(props: Readonly<MainNavigationProps>): Prom
 	const items = await getMainNavigation(locale);
 
 	return (
-		<nav aria-label={t("Main")}>
-			<ul className="flex flex-wrap gap-4">
-				{items.map((item) => (
-					<li key={item.href}>
-						<NavigationLink href={item.href}>{item.label}</NavigationLink>
-					</li>
-				))}
-			</ul>
+		<nav aria-label={t("Main")} className="max-md:basis-full">
+			<MobileMenu>
+				<ul className="flex flex-col gap-4 md:flex-row md:flex-wrap">
+					{items.map((item) => (
+						<li key={item.href}>
+							<NavigationLink href={item.href}>{item.label}</NavigationLink>
+						</li>
+					))}
+				</ul>
+			</MobileMenu>
 		</nav>
 	);
 }

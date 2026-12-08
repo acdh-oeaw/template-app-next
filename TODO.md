@@ -130,7 +130,7 @@
 - [ ] `test` script and test setup
 - [ ] App shell: `components/header.tsx`, `components/footer.tsx`, rendered in `app/[locale]/layout.tsx`
   - [x] Navigation
-  - [ ] Mobile navigation: the menu button goes inside the navigation landmark, so it is found when navigating by
+  - [x] Mobile navigation: the menu button goes inside the navigation landmark, so it is found when navigating by
         landmarks
   - [ ] Navigation menus (nested items): add a `kind` to `NavigationItem`. React Aria collection components with `href`
         items, like `Menu`, need a `RouterProvider` for client navigation

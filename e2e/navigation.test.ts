@@ -1,7 +1,17 @@
+import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+
+import { waitForHydration } from "#/e2e/hydration.ts";
 
 function getNavigation(page: Page, name: string): Locator {
 	return page.getByRole("banner").getByRole("navigation", { name });
+}
+
+async function getMenuButton(page: Page): Promise<Locator> {
+	const button = getNavigation(page, "Main").getByRole("button", { name: "Menu" });
+	await waitForHydration(button);
+
+	return button;
 }
 
 test.describe("main navigation", () => {
@@ -59,5 +69,106 @@ test.describe("main navigation", () => {
 
 		await expect(navigation.getByRole("link", { name: "About" })).toHaveAttribute("aria-current", "page");
 		await expect(navigation.getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
+	});
+
+	test("has no menu button on large screens", async ({ page }) => {
+		await page.goto("/en");
+
+		await expect(getNavigation(page, "Main").getByRole("link")).toHaveCount(4);
+		await expect(getNavigation(page, "Main").getByRole("button")).toHaveCount(0);
+	});
+});
+
+test.describe("mobile menu", () => {
+	test.use({ viewport: { width: 390, height: 844 } });
+
+	test("hides the links behind a button inside the navigation landmark", async ({ page }) => {
+		await page.goto("/en");
+
+		const button = await getMenuButton(page);
+
+		await expect(button).toHaveAttribute("aria-expanded", "false");
+		await expect(getNavigation(page, "Main").getByRole("link")).toHaveCount(0);
+
+		await button.click();
+
+		await expect(button).toHaveAttribute("aria-expanded", "true");
+		await expect(getNavigation(page, "Main").getByRole("link")).toHaveText(["Home", "About", "Contact", "Search"]);
+
+		await button.click();
+
+		await expect(button).toHaveAttribute("aria-expanded", "false");
+		await expect(getNavigation(page, "Main").getByRole("link")).toHaveCount(0);
+	});
+
+	test("moves focus from the button into the links", async ({ page }) => {
+		await page.goto("/en");
+
+		const button = await getMenuButton(page);
+		await button.focus();
+		await page.keyboard.press("Enter");
+		await page.keyboard.press("Tab");
+
+		await expect(getNavigation(page, "Main").getByRole("link", { name: "Home" })).toBeFocused();
+	});
+
+	test("closes with Escape and focuses the button", async ({ page }) => {
+		await page.goto("/en");
+
+		const button = await getMenuButton(page);
+		await button.click();
+		await getNavigation(page, "Main").getByRole("link", { name: "About" }).focus();
+		await page.keyboard.press("Escape");
+
+		await expect(button).toHaveAttribute("aria-expanded", "false");
+		await expect(button).toBeFocused();
+	});
+
+	test("closes after following a link and focuses the button", async ({ page }) => {
+		await page.goto("/en");
+
+		const button = await getMenuButton(page);
+		await button.click();
+		await getNavigation(page, "Main").getByRole("link", { name: "About" }).focus();
+		await page.keyboard.press("Enter");
+
+		await expect(page.getByRole("heading", { level: 1, name: "About" })).toBeVisible();
+		await expect(button).toHaveAttribute("aria-expanded", "false");
+		await expect(button).toBeFocused();
+		await expect(getNavigation(page, "Main").getByRole("link")).toHaveCount(0);
+	});
+
+	test("closes after following the link to the current page", async ({ page }) => {
+		await page.goto("/en/about");
+
+		const button = await getMenuButton(page);
+		await button.click();
+		await getNavigation(page, "Main").getByRole("link", { name: "About" }).click();
+
+		await expect(button).toHaveAttribute("aria-expanded", "false");
+	});
+
+	test("has no detectable violations when open", async ({ page }) => {
+		await page.goto("/en");
+
+		await (await getMenuButton(page)).click();
+
+		const results = await new AxeBuilder({ page })
+			.include("header")
+			.withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+			.analyze();
+
+		expect(results.violations).toStrictEqual([]);
+	});
+
+	test.describe("without javascript", () => {
+		test.use({ javaScriptEnabled: false });
+
+		test("shows the links without a button", async ({ page }) => {
+			await page.goto("/en");
+
+			await expect(getNavigation(page, "Main").getByRole("link")).toHaveText(["Home", "About", "Contact", "Search"]);
+			await expect(getNavigation(page, "Main").getByRole("button")).toHaveCount(0);
+		});
 	});
 });

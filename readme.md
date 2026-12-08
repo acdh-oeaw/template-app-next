@@ -281,6 +281,14 @@ app/[locale]/
     not-found.tsx
   (fullscreen)/
     layout.tsx          h-full shell, different footer
+On small screens, the main navigation is behind a menu button, in
+[`components/navigation/mobile-menu.tsx`](components/navigation/mobile-menu.tsx). It is a disclosure that expands in place
+and pushes the content down, so it is not modal: focus can leave it, and nothing behind it is hidden. A menu that covers
+the page, like a full-screen overlay, has to be modal instead, because keyboard and screen reader users would otherwise
+move to content they cannot see: wrap the same list in a `Modal` and `Dialog` of React Aria, which keep focus inside and
+restore it. Menus of actions, like "Rename" or "Delete" in an app, are a `Menu` of React Aria. Navigation stays a list of
+links, also in an app.
+
     viewer/page.tsx
 ```
 
