@@ -22,7 +22,7 @@ interface MobileMenuProps {
  * nothing and does not need to be modal. Goes inside the navigation landmark, so that the button is found when
  * navigating by landmarks.
  *
- * Without javascript, or in browsers without the `scripting` media feature, the navigation is always expanded.
+ * Without javascript, the navigation is always expanded.
  */
 export function MobileMenu(props: Readonly<MobileMenuProps>): ReactNode {
 	const { children } = props;

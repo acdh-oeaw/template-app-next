@@ -67,11 +67,11 @@
 		"typescript": "^7.1.0-beta"
 	},
 	"browserslist": [
-		"chrome >= 111",
-		"edge >= 111",
+		"chrome >= 125",
+		"edge >= 125",
 		"firefox >= 128",
-		"safari >= 16.4",
-		"ios_saf >= 16.4"
+		"safari >= 17.5",
+		"ios_saf >= 17.5"
 	],
 	"stylelint": {
 		"extends": "./configs/stylelint.config.ts"
