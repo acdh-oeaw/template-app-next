@@ -301,53 +301,6 @@ the traces.
 
 Spans are sent in batches every few seconds. Next.js exits without waiting for the last batch when the container stops.
 
-## Logs and traces in SigNoz
-
-Deployments in the ACDH cluster send their logs and traces to [SigNoz](https://signoz.logcluster.acdh-dev.oeaw.ac.at):
-its collector reads the [logs](#logging) of each pod from stdout, and the app sends [traces](#opentelemetry). Logs are
-labeled with the namespace of the deployment, and traces with its `OTEL_SERVICE_NAME`, both set in
-[`configs/deployments.ts`](configs/deployments.ts).
-
-To query them from a script or an agent, ask an admin of SigNoz for an api key of a service account with the
-`signoz-viewer` role, and set it as `SIGNOZ_API_KEY` in your shell, never in the repository. For example, the logs of
-the last hour:
-
-```bash
-now=$(date +%s000)
-curl --silent --header "SIGNOZ-API-KEY: $SIGNOZ_API_KEY" --json @- \
-  https://signoz.logcluster.acdh-dev.oeaw.ac.at/api/v5/query_range <<EOF
-{
-  "start": $((now - 60 * 60 * 1000)),
-  "end": $now,
-  "requestType": "raw",
-  "compositeQuery": {
-    "queries": [
-      {
-        "type": "builder_query",
-        "spec": {
-          "name": "A",
-          "signal": "logs",
-          "filter": { "expression": "k8s.namespace.name = 'template-app-next'" },
-          "order": [{ "key": { "name": "timestamp" }, "direction": "desc" }],
-          "limit": 50
-        }
-      }
-    ]
-  }
-}
-EOF
-```
-
-Set `signal` to `traces`, and filter by `service.name = 'template-app-next'`, for the spans of the app. Filter by
-`trace_id = '…'` for the log records and spans of one request. Filters on the fields of a record, like its `trace_id`
-or `level`, need a log pipeline in SigNoz that parses the json of the records. If a record only has a `body`, ask an
-admin of SigNoz to add one.
-
-Agents can also use the [SigNoz MCP server](https://github.com/SigNoz/signoz-mcp-server), which searches logs and
-traces, and fetches a trace by its id. Install it, and add it for your user rather than the project, so that it doesn't
-start for others, like
-`claude mcp add --scope user signoz <path>/signoz-mcp-server -e SIGNOZ_URL=https://signoz.logcluster.acdh-dev.oeaw.ac.at -e SIGNOZ_API_KEY=<key>`.
-
 ## App shell
 
 The header and footer are rendered in [`app/[locale]/layout.tsx`](app/[locale]/layout.tsx), and each page renders its own
@@ -749,6 +702,78 @@ This leaves the certificates of cert-manager, and their secrets.
 The probes use `/api/health/live` and `/api/health/ready`, which respond with `200` while the server is up.
 Liveness failures restart the container, so the liveness endpoint only checks the process itself. Readiness failures
 stop traffic to the pod, so checks for dependencies like a database belong in the readiness endpoint.
+
+### Logs and traces
+
+The collector of the ACDH cluster sends what containers write to stdout and stderr to
+[SigNoz](https://signoz.logcluster.acdh-dev.oeaw.ac.at), with their namespace, deployment and pod as attributes, see
+[Logging](#logging). Unlike `kubectl logs`, it keeps the logs of pods that no longer exist, like those of a deployment
+that was rolled back. The app also sends its traces there, named after `OTEL_SERVICE_NAME`, see
+[OpenTelemetry](#opentelemetry).
+
+To read logs and traces from a script or an agent, use a service account rather than a personal login. A SigNoz admin creates it
+in Settings → Service Accounts, with the read-only role `signoz-viewer`, and adds a key in its Keys tab, ideally with an
+expiration date. The key is only shown once. The app does not use it, so it is not in `lib/env/schema.ts`: keep it in
+your shell or a password manager, not in the repository.
+
+```sh
+export SIGNOZ_URL=https://signoz.logcluster.acdh-dev.oeaw.ac.at
+export SIGNOZ_API_KEY=<key>
+
+# responds with 401 for an invalid key
+curl --silent --fail-with-body --header "SIGNOZ-API-KEY: $SIGNOZ_API_KEY" "$SIGNOZ_URL/api/v1/service_accounts/me"
+```
+
+[`/api/v5/query_range`](https://signoz.io/docs/logs-management/logs-api/overview/) returns log lines or spans, filtered
+with an [expression](https://signoz.io/docs/logs-management/logs-api/payload-model/) over their attributes, between
+`start` and `end` in milliseconds. The namespace and name of a deployment are those in
+[`configs/deployments.ts`](configs/deployments.ts). For example, the latest 100 lines of production in the last hour:
+
+```sh
+end=$(($(date +%s) * 1000))
+start=$((end - 60 * 60 * 1000))
+
+curl --silent --fail-with-body "$SIGNOZ_URL/api/v5/query_range" \
+  --header "SIGNOZ-API-KEY: $SIGNOZ_API_KEY" \
+  --header "Content-Type: application/json" \
+  --data @- <<EOF | jq --raw-output '.data.data.results[0].rows[] | [.timestamp, .data.body] | @tsv'
+{
+  "start": $start,
+  "end": $end,
+  "requestType": "raw",
+  "compositeQuery": {
+    "queries": [
+      {
+        "type": "builder_query",
+        "spec": {
+          "name": "A",
+          "signal": "logs",
+          "filter": {
+            "expression": "resource.k8s.namespace.name = 'template-app-next' AND resource.k8s.deployment.name = 'frontend'"
+          },
+          "order": [{ "key": { "name": "timestamp" }, "direction": "desc" }, { "key": { "name": "id" }, "direction": "desc" }],
+          "limit": 100,
+          "offset": 0
+        }
+      }
+    ]
+  }
+}
+EOF
+```
+
+For older lines, increase `offset` by `limit`. Without `resource.`, SigNoz warns that the attributes are ambiguous.
+
+- To only get errors, add `AND severity_text = 'error'`. SigNoz reads the severity from the `level` of a json line, and
+  keeps its case, which is lowercase for the [logger](#logging)
+- For the log lines of one request, add `AND body CONTAINS '<trace id>'`. SigNoz only parses the severity of a json
+  line, so its `trace_id` is not an attribute
+- For spans, set `signal` to `traces`, and filter by `service.name = 'template-app-next'`, or by
+  `trace_id = '<trace id>'` for the spans of one request
+
+Agents can also use the [SigNoz MCP server](https://github.com/SigNoz/signoz-mcp-server), which searches logs and
+traces, and fetches a trace by its id. Add it for your user rather than the project, so that it doesn't start for
+others: `claude mcp add --scope user signoz <path>/signoz-mcp-server -e SIGNOZ_URL=$SIGNOZ_URL -e SIGNOZ_API_KEY=<key>`.
 
 ## Upgrading Next.js
 
