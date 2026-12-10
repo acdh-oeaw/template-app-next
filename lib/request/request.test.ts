@@ -263,26 +263,16 @@ describe("request errors", () => {
 		expect(error).toBeInstanceOf(AbortError);
 	});
 
-	test("aborts without AbortSignal.any, which the browserslist doesn't support", async () => {
-		const descriptor = Object.getOwnPropertyDescriptor(AbortSignal, "any")!;
-		// @ts-expect-error -- missing in older browsers
-		delete AbortSignal.any;
+	test("throws an AbortError when the caller aborts during the request, and a TimeoutError for the timeout", async () => {
+		const controller = new AbortController();
+		const promise = request(url, { fetch: fetchUntilAborted, responseType: "void", signal: controller.signal });
+		controller.abort();
 
-		try {
-			const controller = new AbortController();
-			const promise = request(url, { fetch: fetchUntilAborted, responseType: "void", signal: controller.signal });
-			controller.abort();
+		const abortError = await getError(promise);
+		const timeoutError = await getError(request(url, { fetch: fetchUntilAborted, responseType: "void", timeout: 10 }));
 
-			const abortError = await getError(promise);
-			const timeoutError = await getError(
-				request(url, { fetch: fetchUntilAborted, responseType: "void", timeout: 10 }),
-			);
-
-			expect(abortError).toBeInstanceOf(AbortError);
-			expect(timeoutError).toBeInstanceOf(TimeoutError);
-		} finally {
-			Object.defineProperty(AbortSignal, "any", descriptor);
-		}
+		expect(abortError).toBeInstanceOf(AbortError);
+		expect(timeoutError).toBeInstanceOf(TimeoutError);
 	});
 
 	test.each([

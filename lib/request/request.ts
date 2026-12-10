@@ -123,26 +123,9 @@ export async function request<
 	}
 
 	const startedAt = performance.now();
-	/** Combines the caller's signal and the timeout without `AbortSignal.any`, which the browserslist doesn't support. */
-	const controller = new AbortController();
-	const { signal } = controller;
-
-	const timer =
-		timeout !== false
-			? setTimeout(() => {
-					controller.abort(new DOMException("The operation timed out.", "TimeoutError"));
-				}, timeout)
-			: undefined;
-
-	function onCallerAbort() {
-		controller.abort(callerSignal?.reason);
-	}
-
-	if (callerSignal?.aborted === true) {
-		onCallerAbort();
-	} else {
-		callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
-	}
+	const signal = AbortSignal.any(
+		[callerSignal, timeout !== false ? AbortSignal.timeout(timeout) : undefined].filter((signal) => signal != null),
+	);
 
 	/** A stream can only be sent once. */
 	const canRetry = safeMethods.has(method) && !(body instanceof ReadableStream);
@@ -166,60 +149,55 @@ export async function request<
 		return null;
 	}
 
-	try {
-		for (let attempt = 0; ; attempt++) {
-			let failure: HttpError | NetworkError;
+	for (let attempt = 0; ; attempt++) {
+		let failure: HttpError | NetworkError;
 
-			try {
+		try {
+			// oxlint-disable-next-line no-await-in-loop
+			const response = await fetch(href, { ...init, body, headers, method, signal });
+
+			if (response.ok) {
 				// oxlint-disable-next-line no-await-in-loop
-				const response = await fetch(href, { ...init, body, headers, method, signal });
-
-				if (response.ok) {
-					// oxlint-disable-next-line no-await-in-loop
-					const data = await readBody(response);
-					return { data: data as ResponseData<TResponseType, TSchema>, headers: response.headers };
-				}
-
-				// oxlint-disable-next-line no-await-in-loop
-				const errorBody = await readStart(response, errorBodyBytes);
-				/** `readStart` ignores errors, so a timeout or abort while reading would otherwise become an `HttpError`. */
-				signal.throwIfAborted();
-				failure = new HttpError({ body: errorBody, method, response, url: href });
-			} catch (error) {
-				if (error instanceof ParseError || error instanceof ValidationError) {
-					throw error;
-				}
-
-				const requestError = toRequestError(error);
-
-				if (requestError == null) {
-					throw error;
-				}
-
-				if (!(requestError instanceof NetworkError)) {
-					throw requestError;
-				}
-
-				failure = requestError;
+				const data = await readBody(response);
+				return { data: data as ResponseData<TResponseType, TSchema>, headers: response.headers };
 			}
 
-			const delay = attempt < retries && canRetry ? getRetryDelay(failure, attempt) : null;
-			const remaining = timeout !== false ? timeout - (performance.now() - startedAt) : Infinity;
-
-			if (delay == null || delay >= remaining) {
-				throw failure;
+			// oxlint-disable-next-line no-await-in-loop
+			const errorBody = await readStart(response, errorBodyBytes);
+			/** `readStart` ignores errors, so a timeout or abort while reading would otherwise become an `HttpError`. */
+			signal.throwIfAborted();
+			failure = new HttpError({ body: errorBody, method, response, url: href });
+		} catch (error) {
+			if (error instanceof ParseError || error instanceof ValidationError) {
+				throw error;
 			}
 
-			try {
-				// oxlint-disable-next-line no-await-in-loop
-				await sleep(delay, signal);
-			} catch (error) {
-				throw toRequestError(error) ?? (error as Error);
+			const requestError = toRequestError(error);
+
+			if (requestError == null) {
+				throw error;
 			}
+
+			if (!(requestError instanceof NetworkError)) {
+				throw requestError;
+			}
+
+			failure = requestError;
 		}
-	} finally {
-		clearTimeout(timer);
-		callerSignal?.removeEventListener("abort", onCallerAbort);
+
+		const delay = attempt < retries && canRetry ? getRetryDelay(failure, attempt) : null;
+		const remaining = timeout !== false ? timeout - (performance.now() - startedAt) : Infinity;
+
+		if (delay == null || delay >= remaining) {
+			throw failure;
+		}
+
+		try {
+			// oxlint-disable-next-line no-await-in-loop
+			await sleep(delay, signal);
+		} catch (error) {
+			throw toRequestError(error) ?? (error as Error);
+		}
 	}
 
 	async function readBody(response: Response): Promise<unknown> {
