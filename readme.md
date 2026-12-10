@@ -609,7 +609,42 @@ The deploy action only depends on its inputs, so that it can move to a repositor
    done
    ```
 
-4. Set the variables and secrets, with the name in [`lib/env/schema.ts`](lib/env/schema.ts):
+   This only protects secrets of the environments. Secrets of the repository and the organization, like `KUBE_CONFIG`,
+   can be read by workflows on any branch, also by those of pull requests from branches of the repository, which run
+   their own version of the workflow files.
+
+4. Only allow changes to the branches that deploy through pull requests, because the branch policy of an environment
+   checks the branch, not who pushed to it:
+
+   ```sh
+   gh api --method POST "repos/{owner}/{repo}/rulesets" --input - <<'EOF'
+   {
+     "name": "Deployed branches",
+     "target": "branch",
+     "enforcement": "active",
+     "conditions": { "ref_name": { "include": ["refs/heads/main", "refs/heads/development"], "exclude": [] } },
+     "rules": [
+       { "type": "deletion" },
+       { "type": "non_fast_forward" },
+       {
+         "type": "pull_request",
+         "parameters": {
+           "required_approving_review_count": 0,
+           "dismiss_stale_reviews_on_push": false,
+           "require_code_owner_review": false,
+           "require_last_push_approval": false,
+           "required_review_thread_resolution": false
+         }
+       }
+     ]
+   }
+   EOF
+   ```
+
+   With more than one maintainer, set `required_approving_review_count` to `1`, so that a change needs a review before
+   it deploys.
+
+5. Set the variables and secrets, with the name in [`lib/env/schema.ts`](lib/env/schema.ts):
 
    | Name                                 | Kind     | Set for                                              |
    | ------------------------------------ | -------- | ---------------------------------------------------- |
@@ -627,7 +662,7 @@ The deploy action only depends on its inputs, so that it can move to a repositor
    to the value of the repository, so an environment without its own would silently use it. Otherwise the deployment
    fails.
 
-5. If the package in the GitHub container registry is private, the first deployment fails, because the image cannot be
+6. If the package in the GitHub container registry is private, the first deployment fails, because the image cannot be
    pulled. Make the package public, and run the workflow again.
 
 ### Cluster
