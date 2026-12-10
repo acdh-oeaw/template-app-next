@@ -274,10 +274,14 @@ The app writes each log record as one line of json to stdout, which the log coll
 logged during a request includes the `trace_id` and `span_id` of the request, so that the collector links it to its
 trace, see [OpenTelemetry](#opentelemetry). `password` fields, and `authorization` and `cookie` headers, are redacted.
 
-The production server also redirects `console` to the logger, because Next.js and libraries log with `console`, which
-prints errors over many lines. Errors that Next.js logs include their `digest`, which the error page shows to the user.
-`next dev` keeps its readable output, and prints records of `logger` as json. Pipe them through
-[pino-pretty](https://github.com/pinojs/pino-pretty) to read them, like `bun run dev | bunx pino-pretty`.
+`onRequestError` in [`instrumentation.ts`](instrumentation.ts) logs the errors that reach Next.js, in pages, route
+handlers, server actions and the proxy, with the route and the `digest` that the error page shows to the user.
+`createServerAction()` logs the unexpected errors that it catches. Next.js also prints these errors with `console.error`,
+over many lines, which the collector stores as separate records: search for the records of the logger instead. An
+error in a page can be reported twice.
+
+`next dev` prints records of the logger as json. Pipe them through [pino-pretty](https://github.com/pinojs/pino-pretty)
+to read them, like `bun run dev | bunx pino-pretty`.
 
 ## OpenTelemetry
 
