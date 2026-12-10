@@ -263,6 +263,22 @@ gh secret set TYPESENSE_INDEX_API_KEY --env production
 gh secret set TYPESENSE_INDEX_API_KEY --env development
 ```
 
+## Logging
+
+Server code logs with `logger` from [`lib/logging/logger.ts`](lib/logging/logger.ts), a [pino](https://getpino.io)
+logger, like `logger.warn({ id }, "Record not found")`. Log an error as `err`, like `logger.error({ err: error }, "…")`,
+which also logs its `cause`. Services receive the logger in their dependencies, like other clients. `LOG_LEVEL` sets the
+lowest level that is logged.
+
+The app writes each log record as one line of json to stdout, which the log collector of the ACDH cluster reads. A record
+logged during a request includes the `trace_id` and `span_id` of the request, so that the collector links it to its
+trace, see [OpenTelemetry](#opentelemetry). `password` fields, and `authorization` and `cookie` headers, are redacted.
+
+The production server also redirects `console` to the logger, because Next.js and libraries log with `console`, which
+prints errors over many lines. Errors that Next.js logs include their `digest`, which the error page shows to the user.
+`next dev` keeps its readable output, and prints records of `logger` as json. Pipe them through
+[pino-pretty](https://github.com/pinojs/pino-pretty) to read them, like `bun run dev | bunx pino-pretty`.
+
 ## OpenTelemetry
 
 [`instrumentation.ts`](instrumentation.ts) registers an [OpenTelemetry](https://opentelemetry.io) tracer provider from

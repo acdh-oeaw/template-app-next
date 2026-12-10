@@ -123,6 +123,14 @@ Throw errors for failures. Only server actions return them, as state, and servic
 - `request()` always passes a `signal` to `fetch`, which opts out of the memoization of identical `GET` requests during a render. Wrap a request that several components make in a function with `"use cache"`, or with React's `cache()` for data that must not be cached across requests. `cache()` from outside is not shared with `"use cache"` functions
 - Send credentials in headers, like `Authorization`, never in search params, which end up in logs and error messages. If an api only accepts them as search params, redact them where that api is called
 
+## Logging
+
+Log in server code with `logger` from `lib/logging/logger.ts`, not with `console`. See `readme.md`.
+
+- Log values as fields, not in the message, like `logger.warn({ id }, "Record not found")`, so the log collector can filter by them. Log errors as `err`, which includes their `cause`
+- Services receive the logger in their dependencies parameter, like other clients
+- Don't log an error that you rethrow, or that reaches Next.js, which logs it
+
 ## Server actions
 
 Create server actions with `createServerAction()` from `lib/server-actions/create-server-action.ts`, in a file with `"use server"`, and use them with `useActionState`, starting from `idleActionState`.

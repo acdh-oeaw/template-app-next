@@ -5,6 +5,7 @@ import { unstable_rethrow as rethrow } from "next/navigation";
 import * as v from "valibot";
 
 import type { Locale } from "#/lib/i18n/locales.ts";
+import { logger } from "#/lib/logging/logger.ts";
 import { isServiceUnavailableError } from "#/lib/request/errors.ts";
 import { ActionError } from "#/lib/server-actions/action-error.ts";
 import type { ActionState, ActionStateError, FieldErrors, FormValues } from "#/lib/server-actions/action-state.ts";
@@ -111,8 +112,7 @@ export function createServerAction<
 			}
 
 			/** A caught error does not reach Next.js, which would log it and pass it to `onRequestError`, so report it here. */
-			// oxlint-disable-next-line no-console
-			console.error(error);
+			logger.error({ err: error }, "Server action failed");
 
 			const message = isServiceUnavailableError(error)
 				? t("The service is not available. Please try again later.")

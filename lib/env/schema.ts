@@ -2,6 +2,7 @@ import * as v from "valibot";
 
 import { base64ByteLength } from "#/lib/env/actions.ts";
 import { generate } from "#/lib/env/generate.ts";
+import { loggingEnvEntries } from "#/lib/logging/env-schema.ts";
 import { mailEnvEntries } from "#/lib/mail/env-schema.ts";
 import { telemetryEnvEntries } from "#/lib/telemetry/env-schema.ts";
 import { typesenseEnvEntries } from "#/lib/typesense/env-schema.ts";
@@ -74,6 +75,7 @@ export const serverEnvSchema = v.object({
 		v.description("Redmine service id of the app, used to fetch the imprint from the ACDH imprint service."),
 		v.metadata({ dev: "21966", phases: ["build", "runtime"] }),
 	),
+	...loggingEnvEntries,
 	...mailEnvEntries,
 	...contactEnvEntries,
 	...typesenseEnvEntries,
