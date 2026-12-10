@@ -19,6 +19,7 @@ msgstr "About"
 
 #: app/[locale]/accessibility/page.tsx
 #: components/footer.tsx
+#: lib/navigation/main-navigation.ts
 msgctxt "U6oP-U"
 msgid "Accessibility statement"
 msgstr "Accessibility statement"
@@ -82,6 +83,7 @@ msgstr "Something went wrong"
 
 #: app/[locale]/imprint/page.tsx
 #: components/footer.tsx
+#: lib/navigation/main-navigation.ts
 msgctxt "xYJkOZ"
 msgid "Imprint"
 msgstr "Imprint"
@@ -207,6 +209,11 @@ msgstr "Skip to main content"
 msgctxt "ejEGdx"
 msgid "Home"
 msgstr "Home"
+
+#: lib/navigation/main-navigation.ts
+msgctxt "I5NMJ8"
+msgid "More"
+msgstr "More"
 
 #: lib/server-actions/create-server-action.ts
 msgctxt "B4bUh5"

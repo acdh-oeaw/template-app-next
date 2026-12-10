@@ -19,6 +19,7 @@ msgstr "Über uns"
 
 #: app/[locale]/accessibility/page.tsx
 #: components/footer.tsx
+#: lib/navigation/main-navigation.ts
 msgctxt "U6oP-U"
 msgid "Accessibility statement"
 msgstr "Erklärung zur Barrierefreiheit"
@@ -82,6 +83,7 @@ msgstr "Etwas ist schiefgelaufen"
 
 #: app/[locale]/imprint/page.tsx
 #: components/footer.tsx
+#: lib/navigation/main-navigation.ts
 msgctxt "xYJkOZ"
 msgid "Imprint"
 msgstr "Impressum"
@@ -207,6 +209,11 @@ msgstr "Zum Hauptinhalt springen"
 msgctxt "ejEGdx"
 msgid "Home"
 msgstr "Startseite"
+
+#: lib/navigation/main-navigation.ts
+msgctxt "I5NMJ8"
+msgid "More"
+msgstr "Mehr"
 
 #: lib/server-actions/create-server-action.ts
 msgctxt "B4bUh5"

@@ -132,8 +132,7 @@
   - [x] Navigation
   - [x] Mobile navigation: the menu button goes inside the navigation landmark, so it is found when navigating by
         landmarks
-  - [ ] Navigation menus (nested items): add a `kind` to `NavigationItem`. React Aria collection components with `href`
-        items, like `Menu`, need a `RouterProvider` for client navigation
+  - [x] Navigation menus (nested items): add a `kind` to `NavigationItem`
   - [ ] `IconButton` component, once there is a first icon button: requires an accessible name, hides the icon from
         screen readers, and uses a `touch-area` utility, which enlarges the hit area with a pseudo-element
   - [x] Locale switcher

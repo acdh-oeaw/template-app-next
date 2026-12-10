@@ -327,6 +327,11 @@ move to content they cannot see: wrap the same list in a `Modal` and `Dialog` of
 restore it. Menus of actions, like "Rename" or "Delete" in an app, are a `Menu` of React Aria. Navigation stays a list of
 links, also in an app.
 
+Items with `kind: "menu"` in [`lib/navigation/main-navigation.ts`](lib/navigation/main-navigation.ts) group links in a
+disclosure, from [`components/navigation/navigation-menu.tsx`](components/navigation/navigation-menu.tsx), which opens
+as a dropdown on large screens, and expands in place in the mobile menu. Its links must follow its button in the DOM, not
+be rendered in a portal, because Tab moves from the button into them.
+
     viewer/page.tsx
 ```
 

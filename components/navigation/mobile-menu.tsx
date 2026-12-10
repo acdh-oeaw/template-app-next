@@ -1,17 +1,9 @@
 "use client";
 
 import { useExtracted as useTranslations } from "next-intl";
-import { createContext, type KeyboardEvent, type ReactNode, use, useId, useRef, useState } from "react";
-import type { PressEvent } from "react-aria-components";
+import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 
-type OnNavigate = (event: PressEvent) => void;
-
-const MobileMenuContext = createContext<OnNavigate | undefined>(undefined);
-
-/** For the `onPress` of links in the menu, which close it. Undefined outside of it. */
-export function useMobileMenuNavigate(): OnNavigate | undefined {
-	return use(MobileMenuContext);
-}
+import { NavigateContext } from "#/components/navigation/navigation-context.tsx";
 
 interface MobileMenuProps {
 	children: ReactNode;
@@ -49,15 +41,6 @@ export function MobileMenu(props: Readonly<MobileMenuProps>): ReactNode {
 		}
 	}
 
-	/** Also for links to the current page, which do not change the pathname, but not for those opened elsewhere. */
-	function onNavigate(event: PressEvent) {
-		const isModified = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
-
-		if (!isModified) {
-			close();
-		}
-	}
-
 	return (
 		// oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- handles keys of the button and links inside
 		<div onKeyDown={onKeyDown}>
@@ -74,7 +57,7 @@ export function MobileMenu(props: Readonly<MobileMenuProps>): ReactNode {
 				{t("Menu")}
 			</button>
 			<div ref={panelRef} className={state === "closed" ? "max-md:not-noscript:hidden" : "max-md:pbs-4"} id={id}>
-				<MobileMenuContext value={onNavigate}>{children}</MobileMenuContext>
+				<NavigateContext value={close}>{children}</NavigateContext>
 			</div>
 		</div>
 	);
