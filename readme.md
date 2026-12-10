@@ -319,19 +319,6 @@ Spans are sent in batches every few seconds. Next.js exits without waiting for t
 The header and footer are rendered in [`app/[locale]/layout.tsx`](app/[locale]/layout.tsx), and each page renders its own
 `<MainContent>`.
 
-That file is the root layout, so a nested layout cannot remove the shell. If some pages need a different one, like a
-full-height page with its own scroll area and a different footer, move the current shell into a route group:
-
-```
-app/[locale]/
-  layout.tsx            html, providers, metadata
-  (default)/
-    layout.tsx          current shell: min-h-full, header, footer
-    (index)/page.tsx
-    imprint/page.tsx
-    not-found.tsx
-  (fullscreen)/
-    layout.tsx          h-full shell, different footer
 On small screens, the main navigation is behind a menu button, in
 [`components/navigation/mobile-menu.tsx`](components/navigation/mobile-menu.tsx). It is a disclosure that expands in place
 and pushes the content down, so it is not modal: focus can leave it, and nothing behind it is hidden. A menu that covers
@@ -345,6 +332,19 @@ disclosure, from [`components/navigation/navigation-menu.tsx`](components/naviga
 as a dropdown on large screens, and expands in place in the mobile menu. Its links must follow its button in the DOM, not
 be rendered in a portal, because Tab moves from the button into them.
 
+That file is the root layout, so a nested layout cannot remove the shell. If some pages need a different one, like a
+full-height page with its own scroll area and a different footer, move the current shell into a route group:
+
+```
+app/[locale]/
+  layout.tsx            html, providers, metadata
+  (default)/
+    layout.tsx          current shell: min-h-full, header, footer
+    (index)/page.tsx
+    imprint/page.tsx
+    not-found.tsx
+  (fullscreen)/
+    layout.tsx          h-full shell, different footer
     viewer/page.tsx
 ```
 
