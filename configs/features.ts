@@ -84,7 +84,6 @@ export const features = {
 		],
 		composeServices: ["jaeger"],
 		steps: [
-			"Remove the `NEXT_RUNTIME` check from `register()` in `instrumentation.ts`, and `NEXT_RUNTIME` from the allowed variables of `node/no-process-env` in `configs/oxlint/base.ts`.",
 			"Remove the OpenTelemetry variables from the `env` of the `e2e` job in `.github/workflows/validate.yaml`.",
 			"Remove the OpenTelemetry section from `readme.md`.",
 		],
