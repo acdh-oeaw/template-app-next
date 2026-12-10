@@ -812,6 +812,51 @@ codecs of their `search-params.ts`, to `.next/types/navigation.d.ts`, which `hre
 The `dev` script sets `BUN_OPTIONS=--no-env-file`, so that Next.js, not Bun, loads `.env` files and can reload them.
 Remove it once [oven-sh/bun#47916](https://github.com/oven-sh/bun/issues/47916) is fixed.
 
+The `next-*` skills in [`.claude/skills/`](.claude/skills/) are unmodified copies of the
+[skills of Next.js](https://github.com/vercel/next.js/tree/canary/skills) at the installed version. Replace them with
+those of the new version:
+
+```sh
+version=$(bun -p 'require("next/package.json").version')
+git clone --depth 1 --branch "v$version" --filter=blob:none --sparse https://github.com/vercel/next.js.git /tmp/next.js
+git -C /tmp/next.js sparse-checkout set skills
+for skill in .claude/skills/next-*; do rm -rf "$skill" && cp -r "/tmp/next.js/skills/${skill##*/}" "$skill"; done
+rm -rf /tmp/next.js
+```
+
+They are excluded from formatting in [`bunfig.toml`](bunfig.toml), so that they stay identical to upstream.
+
+## Upgrading Playwright
+
+The [`playwright-cli`](.claude/skills/playwright-cli/SKILL.md) and
+[`playwright-trace`](.claude/skills/playwright-trace/SKILL.md) skills are unmodified copies of skills that Playwright
+ships. Replace them with those of the new version:
+
+```sh
+for skill in playwright-cli playwright-trace; do
+  rm -rf ".claude/skills/$skill" && cp -r "node_modules/playwright-core/lib/tools/skills/$skill" .claude/skills/
+done
+```
+
+`playwright-cli` uses `bunx playwright cli` when the global `playwright-cli` command is not installed.
+
+## Upgrading React Aria
+
+The [`react-aria` skill](.claude/skills/react-aria/SKILL.md) is an unmodified copy of the skill that React Aria
+publishes. It documents the latest release, not a version, so replace it after upgrading `react-aria-components`:
+
+```sh
+rm -rf .claude/skills/react-aria
+bun -e '
+const base = "https://react-aria.adobe.com/.well-known/skills/";
+const { skills } = await (await fetch(`${base}index.json`)).json();
+for (const file of skills.find((skill) => skill.name === "react-aria").files) {
+  const response = await fetch(`${base}react-aria/${file}`);
+  if (!response.ok) throw new Error(`${response.status} ${file}`);
+  await Bun.write(`.claude/skills/react-aria/${file}`, response);
+}'
+```
+
 ## License
 
 The source code is licensed under the [MIT license](license.txt). Logos are not covered by it: they belong to their
