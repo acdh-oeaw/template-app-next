@@ -7,6 +7,12 @@ services:
       - ${EMAIL_SMTP_PORT:?}:1025
       - 8025:8025
 
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - 4318:4318
+      - 16686:16686
+
   typesense:
     image: typesense/typesense:30.2
     command: --data-dir /data --api-key ${TYPESENSE_INDEX_API_KEY:?}

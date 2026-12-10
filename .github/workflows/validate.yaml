@@ -34,7 +34,7 @@ jobs:
       fail-fast: false
       matrix:
         # `none`, and each opt-in feature in `configs/features.ts`, which `bun test` checks.
-        feature: [none, opentelemetry, storybook]
+        feature: [none, storybook]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -69,7 +69,7 @@ jobs:
       fail-fast: false
       matrix:
         # `none`, and each opt-in feature in `configs/features.ts`, which `bun test` checks.
-        feature: [none, opentelemetry, storybook]
+        feature: [none, storybook]
     # the services of `docker/compose.yaml` that the tests need.
     services:
       mailpit:
@@ -93,6 +93,8 @@ jobs:
       EMAIL_FROM: noreply@example.com
       EMAIL_SMTP_HOST: localhost
       EMAIL_SMTP_PORT: "1025"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://localhost:4318
+      OTEL_SERVICE_NAME: template-app-next
       TYPESENSE_INDEX_API_KEY: e2e
       TYPESENSE_SEARCH_API_KEY: e2e
       TYPESENSE_URL: http://localhost:8108

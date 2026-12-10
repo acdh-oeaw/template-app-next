@@ -60,7 +60,7 @@ otherwise defaults to the folder name, and containers and volumes of different a
   local services. Remove a feature rather than disabling it: ask an agent to remove it, which follows the
   [`remove-feature` skill](.claude/skills/remove-feature/SKILL.md), or follow the steps there by hand. `bun test`
   checks that the list matches the repository.
-- **Opt-in features** are patches in [`features/`](features/), like OpenTelemetry. Ask an agent to add one, which
+- **Opt-in features** are patches in [`features/`](features/), like Storybook. Ask an agent to add one, which
   follows the [`add-feature` skill](.claude/skills/add-feature/SKILL.md), or run `bun run feature apply <name>`. The
   patch leaves out `package.json`, `bun.lock` and `messages/`, which change too often: applying it installs the
   dependencies of the feature with `bun add`, and extracts its messages. It also turns the feature into an opt-out
@@ -262,6 +262,24 @@ gh secret set TYPESENSE_SEARCH_API_KEY --env development
 gh secret set TYPESENSE_INDEX_API_KEY --env production
 gh secret set TYPESENSE_INDEX_API_KEY --env development
 ```
+
+## OpenTelemetry
+
+[`instrumentation.ts`](instrumentation.ts) registers an [OpenTelemetry](https://opentelemetry.io) tracer provider from
+[`lib/telemetry/`](lib/telemetry/) at server startup. Next.js then traces each request, with spans for rendering, route
+handlers, `generateMetadata` and `fetch`. Set `NEXT_OTEL_VERBOSE=1` for more spans. The app only sends traces, because
+Next.js creates no metrics or logs. Requests of the health checks are not traced, because probes hit them every few
+seconds.
+
+Traces are sent over OTLP with http to `OTEL_EXPORTER_OTLP_ENDPOINT`. In local development, that is
+[Jaeger](https://www.jaegertracing.io), which shows them at http://localhost:16686, see [Local services](#local-services).
+Without a collector, the app sends nothing, and logs no errors.
+
+Deployments send traces to the collector of the ACDH cluster, which is the default of `OTEL_EXPORTER_OTLP_ENDPOINT`.
+Set `OTEL_SERVICE_NAME` of each deployment in [`configs/deployments.ts`](configs/deployments.ts), which names the app in
+the traces.
+
+Spans are sent in batches every few seconds. Next.js exits without waiting for the last batch when the container stops.
 
 ## App shell
 

@@ -1,6 +1,6 @@
 ---
 name: add-feature
-description: Add an opt-in feature of the template to the app, like OpenTelemetry. Use when the user wants to add, enable or opt in to a feature listed as `opt-in` in `configs/features.ts`, or one that the template offers but the app doesn't have.
+description: Add an opt-in feature of the template to the app, like Storybook. Use when the user wants to add, enable or opt in to a feature listed as `opt-in` in `configs/features.ts`, or one that the template offers but the app doesn't have.
 ---
 
 # Add a feature
@@ -13,4 +13,4 @@ Opt-in features are patches in `features/`, with an entry in `configs/features.t
 4. Do each of the steps that it prints, which are the `steps` of the feature.
 5. Run `bun run env:sync`, and tell the user about new variables in `.env.local` that need values, and about new services in `docker/compose.yaml`.
 6. Run `bun lint`, `bun check`, `bun test`, `bun run build` and `bun run test:e2e`, with an unused `PORT`, because Playwright reuses a server that is already listening there.
-7. Commit the feature as one commit, like `add OpenTelemetry`, and tell the user what is left for deployment, like the variables in the section of the feature in `readme.md`.
+7. Commit the feature as one commit, like `add Storybook`, and tell the user what is left for deployment, like the variables in the section of the feature in `readme.md`.

@@ -133,6 +133,7 @@ export const deployments = {
 		extraResources: [createSearchIndexCronJob("0 3 * * *")],
 		env: {
 			NEXT_PUBLIC_APP_BASE_URL: "https://template-app-next.acdh-dev.oeaw.ac.at",
+			OTEL_SERVICE_NAME: "template-app-next",
 			TRUSTED_PROXY_COUNT: "1",
 		},
 	},
@@ -148,6 +149,7 @@ export const deployments = {
 		extraResources: [createSearchIndexCronJob("0 3 * * *")],
 		env: {
 			NEXT_PUBLIC_APP_BASE_URL: "https://template-app-next-development.acdh-dev.oeaw.ac.at",
+			OTEL_SERVICE_NAME: "template-app-next-development",
 			TRUSTED_PROXY_COUNT: "1",
 			TYPESENSE_COLLECTION: "template-app-next-development",
 		},

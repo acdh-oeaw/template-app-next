@@ -580,7 +580,7 @@ export const base = {
 		"node/no-mixed-requires": "off",
 		"node/no-new-require": "off",
 		"node/no-path-concat": "error",
-		"node/no-process-env": ["error", { allowedVariables: ["CI", "NODE_ENV"] }],
+		"node/no-process-env": ["error", { allowedVariables: ["CI", "NEXT_RUNTIME", "NODE_ENV"] }],
 		"node/no-process-exit": "off",
 		"node/no-sync": "off",
 		"node/no-top-level-await": "warn",

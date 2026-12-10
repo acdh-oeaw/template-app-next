@@ -3,6 +3,7 @@ import * as v from "valibot";
 import { base64ByteLength } from "#/lib/env/actions.ts";
 import { generate } from "#/lib/env/generate.ts";
 import { mailEnvEntries } from "#/lib/mail/env-schema.ts";
+import { telemetryEnvEntries } from "#/lib/telemetry/env-schema.ts";
 import { typesenseEnvEntries } from "#/lib/typesense/env-schema.ts";
 import { contactEnvEntries } from "#/services/contact/env-schema.ts";
 
@@ -76,6 +77,7 @@ export const serverEnvSchema = v.object({
 	...mailEnvEntries,
 	...contactEnvEntries,
 	...typesenseEnvEntries,
+	...telemetryEnvEntries,
 });
 
 export type PublicEnv = v.InferOutput<typeof publicEnvSchema>;

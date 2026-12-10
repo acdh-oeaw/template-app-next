@@ -70,9 +70,10 @@ export const features = {
 		],
 	},
 	opentelemetry: {
-		kind: "opt-in",
+		kind: "opt-out",
 		description:
 			"Traces of requests with OpenTelemetry, sent to the collector of the ACDH cluster, with Jaeger in local development.",
+		paths: ["lib/telemetry/"],
 		dependencies: [
 			"@opentelemetry/api",
 			"@opentelemetry/context-async-hooks",
@@ -81,9 +82,11 @@ export const features = {
 			"@opentelemetry/resources",
 			"@opentelemetry/sdk-trace",
 		],
-		devDependencies: [],
+		composeServices: ["jaeger"],
 		steps: [
-			"Replace `template-app-next` in `OTEL_SERVICE_NAME` with the name of the app: in each deployment in `configs/deployments.ts`, its `dev` value in `lib/telemetry/env-schema.ts`, and the `env` of the `e2e` job in `.github/workflows/validate.yaml`.",
+			"Remove the `NEXT_RUNTIME` check from `register()` in `instrumentation.ts`, and `NEXT_RUNTIME` from the allowed variables of `node/no-process-env` in `configs/oxlint/base.ts`.",
+			"Remove the OpenTelemetry variables from the `env` of the `e2e` job in `.github/workflows/validate.yaml`.",
+			"Remove the OpenTelemetry section from `readme.md`.",
 		],
 	},
 	search: {
