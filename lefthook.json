@@ -13,9 +13,9 @@
 				"run": "bun check {staged_files}"
 			},
 			{
-				"name": "stylelint",
+				"name": "styles",
 				"glob": "*.css",
-				"run": "bun stylelint --fix {staged_files}",
+				"run": "bun stylelint --allow-empty-input --fix {staged_files}",
 				"stage_fixed": true
 			},
 			{
