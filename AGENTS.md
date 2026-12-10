@@ -130,6 +130,7 @@ Log in server code with `logger` from `lib/logging/logger.ts`, not with `console
 - Log values as fields, not in the message, like `logger.warn({ id }, "Record not found")`, so the log collector can filter by them. Log errors as `err`, which includes their `cause`
 - Services receive the logger in their dependencies parameter, like other clients
 - Don't log an error that you rethrow, or that reaches Next.js: `onRequestError` in `instrumentation.ts` logs it. Log an unexpected error that you catch without rethrowing, like `createServerAction()` does, so that no failure goes unlogged
+- To investigate a failure in a deployment, query its logs and traces in SigNoz with `SIGNOZ_API_KEY`, see `readme.md`. Ask the user for the key when it is not set, and never write it to a file of the repository
 
 ## Server actions
 

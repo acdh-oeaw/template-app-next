@@ -301,6 +301,53 @@ the traces.
 
 Spans are sent in batches every few seconds. Next.js exits without waiting for the last batch when the container stops.
 
+## Logs and traces in SigNoz
+
+Deployments in the ACDH cluster send their logs and traces to [SigNoz](https://signoz.logcluster.acdh-dev.oeaw.ac.at):
+its collector reads the [logs](#logging) of each pod from stdout, and the app sends [traces](#opentelemetry). Logs are
+labeled with the namespace of the deployment, and traces with its `OTEL_SERVICE_NAME`, both set in
+[`configs/deployments.ts`](configs/deployments.ts).
+
+To query them from a script or an agent, ask an admin of SigNoz for an api key of a service account with the
+`signoz-viewer` role, and set it as `SIGNOZ_API_KEY` in your shell, never in the repository. For example, the logs of
+the last hour:
+
+```bash
+now=$(date +%s000)
+curl --silent --header "SIGNOZ-API-KEY: $SIGNOZ_API_KEY" --json @- \
+  https://signoz.logcluster.acdh-dev.oeaw.ac.at/api/v5/query_range <<EOF
+{
+  "start": $((now - 60 * 60 * 1000)),
+  "end": $now,
+  "requestType": "raw",
+  "compositeQuery": {
+    "queries": [
+      {
+        "type": "builder_query",
+        "spec": {
+          "name": "A",
+          "signal": "logs",
+          "filter": { "expression": "k8s.namespace.name = 'template-app-next'" },
+          "order": [{ "key": { "name": "timestamp" }, "direction": "desc" }],
+          "limit": 50
+        }
+      }
+    ]
+  }
+}
+EOF
+```
+
+Set `signal` to `traces`, and filter by `service.name = 'template-app-next'`, for the spans of the app. Filter by
+`trace_id = '…'` for the log records and spans of one request. Filters on the fields of a record, like its `trace_id`
+or `level`, need a log pipeline in SigNoz that parses the json of the records. If a record only has a `body`, ask an
+admin of SigNoz to add one.
+
+Agents can also use the [SigNoz MCP server](https://github.com/SigNoz/signoz-mcp-server), which searches logs and
+traces, and fetches a trace by its id. Install it, and add it for your user rather than the project, so that it doesn't
+start for others, like
+`claude mcp add --scope user signoz <path>/signoz-mcp-server -e SIGNOZ_URL=https://signoz.logcluster.acdh-dev.oeaw.ac.at -e SIGNOZ_API_KEY=<key>`.
+
 ## App shell
 
 The header and footer are rendered in [`app/[locale]/layout.tsx`](app/[locale]/layout.tsx), and each page renders its own
