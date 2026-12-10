@@ -1,5 +1,6 @@
 import * as v from "valibot";
 
+import { analyticsEnvEntries } from "#/lib/analytics/env-schema.ts";
 import { base64ByteLength } from "#/lib/env/actions.ts";
 import { generate } from "#/lib/env/generate.ts";
 import { loggingEnvEntries } from "#/lib/logging/env-schema.ts";
@@ -16,6 +17,7 @@ export const publicEnvSchema = v.object({
 		v.description("Public base url of the app, used for canonical urls and metadata."),
 		v.metadata({ dev: "http://localhost:3000" }),
 	),
+	...analyticsEnvEntries,
 });
 
 /** Available in server code only, validated on first read. */

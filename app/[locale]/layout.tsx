@@ -5,6 +5,7 @@ import { hasLocale } from "next-intl";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { Analytics } from "#/components/analytics.tsx";
 import { AppShell } from "#/components/app-shell.tsx";
 import { HtmlDocument } from "#/components/html-document.tsx";
 import { JsonLd } from "#/components/json-ld.tsx";
@@ -63,6 +64,7 @@ export default async function LocaleLayout(props: Readonly<LocaleLayoutProps>): 
 			<Providers locale={locale}>
 				<JsonLd data={createWebSiteJsonLd(meta, locale)} />
 				<AppShell locale={locale}>{children}</AppShell>
+				<Analytics />
 			</Providers>
 		</HtmlDocument>
 	);

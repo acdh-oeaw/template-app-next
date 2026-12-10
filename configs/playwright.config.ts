@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 import * as v from "valibot";
 
+import { matomoSiteId } from "#/e2e/analytics.ts";
 import { searchCollection } from "#/e2e/search.ts";
 
 const port = v.parse(
@@ -8,6 +9,8 @@ const port = v.parse(
 	process.env.PORT,
 );
 const baseURL = `http://localhost:${String(port)}`;
+const matomoPort = port + 1;
+const matomoBaseUrl = `http://localhost:${String(matomoPort)}/`;
 
 const isCI = process.env.CI === "true";
 
@@ -25,26 +28,36 @@ export default defineConfig({
 	forbidOnly: isCI,
 	reporter: isCI ? [["github"], ["html", { open: "never", outputFolder: "../playwright-report" }]] : "list",
 
-	webServer: {
-		/** The standalone output that the `Dockerfile` serves, not `next start`, which runs from the project folder. */
-		command: "bun run --sequential build start:standalone",
-		cwd: "..",
-		env: {
-			BUILD_MODE: "standalone",
-			BUILD_TARGET: "e2e",
-			/**
-			 * Not a loopback ip like 127.0.0.1, which breaks the rewrites of the i18n proxy.
-			 *
-			 * @see {@link https://github.com/vercel/next.js/issues/94745}
-			 */
-			HOSTNAME: "0.0.0.0",
-			PORT: String(port),
-			TYPESENSE_COLLECTION: searchCollection,
+	webServer: [
+		{
+			command: `bun e2e/matomo-server.ts ${String(matomoPort)}`,
+			cwd: "..",
+			url: `${matomoBaseUrl}matomo.js`,
+			reuseExistingServer: !isCI,
 		},
-		url: baseURL,
-		timeout: 3 * 60 * 1000,
-		reuseExistingServer: !isCI,
-	},
+		{
+			/** The standalone output that the `Dockerfile` serves, not `next start`, which runs from the project folder. */
+			command: "bun run --sequential build start:standalone",
+			cwd: "..",
+			env: {
+				BUILD_MODE: "standalone",
+				BUILD_TARGET: "e2e",
+				/**
+				 * Not a loopback ip like 127.0.0.1, which breaks the rewrites of the i18n proxy.
+				 *
+				 * @see {@link https://github.com/vercel/next.js/issues/94745}
+				 */
+				HOSTNAME: "0.0.0.0",
+				NEXT_PUBLIC_MATOMO_BASE_URL: matomoBaseUrl,
+				NEXT_PUBLIC_MATOMO_ID: matomoSiteId,
+				PORT: String(port),
+				TYPESENSE_COLLECTION: searchCollection,
+			},
+			url: baseURL,
+			timeout: 3 * 60 * 1000,
+			reuseExistingServer: !isCI,
+		},
+	],
 
 	use: {
 		baseURL,

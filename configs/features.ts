@@ -39,6 +39,24 @@ export interface OptInFeature {
 }
 
 export const features = {
+	analytics: {
+		kind: "opt-out",
+		description:
+			"Page views tracked with Matomo, without cookies, on the server of the ACDH, once a deployment sets its site id.",
+		paths: [
+			"components/analytics.tsx",
+			"e2e/analytics.test.ts",
+			"e2e/analytics.ts",
+			"e2e/matomo-server.ts",
+			"lib/analytics/",
+		],
+		dependencies: [],
+		composeServices: [],
+		steps: [
+			"Remove the Matomo server from `webServer` in `configs/playwright.config.ts`, and the `NEXT_PUBLIC_MATOMO_*` variables from the `env` of the app server there.",
+			"Remove the analytics section from `readme.md`.",
+		],
+	},
 	contact: {
 		kind: "opt-out",
 		description: "Contact form that sends mail over smtp, with Mailpit in local development.",
