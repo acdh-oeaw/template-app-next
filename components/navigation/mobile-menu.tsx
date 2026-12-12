@@ -3,6 +3,9 @@
 import { useExtracted as useTranslations } from "next-intl";
 import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 
+import { IconButton } from "#/components/icon-button.tsx";
+import { CloseIcon } from "#/components/icons/close-icon.tsx";
+import { MenuIcon } from "#/components/icons/menu-icon.tsx";
 import { NavigateContext } from "#/components/navigation/navigation-context.tsx";
 
 interface MobileMenuProps {
@@ -44,18 +47,19 @@ export function MobileMenu(props: Readonly<MobileMenuProps>): ReactNode {
 	return (
 		// oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- handles keys of the button and links inside
 		<div onKeyDown={onKeyDown}>
-			<button
+			{/* The name stays the same when open, because `aria-expanded` already tells the state. */}
+			<IconButton
 				ref={buttonRef}
 				aria-controls={id}
 				aria-expanded={state === "open"}
-				className="hidden cursor-pointer max-md:not-noscript:block"
+				className="hidden p-1 max-md:not-noscript:block"
+				label={t("Menu")}
 				onClick={() => {
 					setState(state === "open" ? "closed" : "open");
 				}}
-				type="button"
 			>
-				{t("Menu")}
-			</button>
+				{state === "open" ? <CloseIcon className="size-6" /> : <MenuIcon className="size-6" />}
+			</IconButton>
 			<div ref={panelRef} className={state === "closed" ? "max-md:not-noscript:hidden" : "max-md:pbs-4"} id={id}>
 				<NavigateContext value={close}>{children}</NavigateContext>
 			</div>

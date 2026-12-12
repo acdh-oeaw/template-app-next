@@ -133,7 +133,7 @@
   - [x] Mobile navigation: the menu button goes inside the navigation landmark, so it is found when navigating by
         landmarks
   - [x] Navigation menus (nested items): add a `kind` to `NavigationItem`
-  - [ ] `IconButton` component, once there is a first icon button: requires an accessible name, hides the icon from
+  - [x] `IconButton` component, once there is a first icon button: requires an accessible name, hides the icon from
         screen readers, and uses a `touch-area` utility, which enlarges the hit area with a pseudo-element
   - [x] Locale switcher
   - [x] Footer: link to the accessibility declaration, social links from `getSiteMetadata()`
@@ -203,7 +203,7 @@
 - [ ] After updating `@react-aria/optimize-locales-plugin` past 2.1.0, re-create our patch, and decide whether it should
       keep `locales: readonly string[]` in the Turbopack rule type, which upstream relaxed to `string[]` to satisfy
       Next.js's `JSONValue` (adobe/react-spectrum#10889, unreleased). `bun check` passes with the readonly type today
-- [ ] Inline svg icons, once the first ui icon is needed, like for `IconButton`: icons in interactive ui should not pop
+- [x] Inline svg icons, once the first ui icon is needed, like for `IconButton`: icons in interactive ui should not pop
       in after load like the css masks of the social media icons, and multi-colored icons cannot be masks. Start with
       hand-written `.tsx` components (like paths copied from Lucide). Only if projects regularly add icons as svg files,
       write a minimal Turbopack loader instead of `@svgr/webpack`: keep the root `<svg>` attributes as props, set the

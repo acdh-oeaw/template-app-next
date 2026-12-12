@@ -26,6 +26,23 @@
 	--color-canvas-text: light-dark(var(--color-neutral-950), var(--color-neutral-50));
 }
 
+/**
+ * Enlarges the hit area of a small control to at least 44px, the size of WCAG's enhanced target size, without changing
+ * its layout. The element must be positioned, like with `relative`.
+ */
+@utility touch-area {
+	&::before {
+		content: "";
+		position: absolute;
+		inset-block-start: 50%;
+		/* stylelint-disable-next-line property-layout-mappings -- with `translate`, which is physical, it centers in both directions */
+		left: 50%;
+		inline-size: max(100%, 44px);
+		block-size: max(100%, 44px);
+		translate: -50% -50%;
+	}
+}
+
 @layer base {
 	:root {
 		color-scheme: light dark;

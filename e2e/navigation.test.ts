@@ -244,6 +244,29 @@ test.describe("mobile menu", () => {
 		await expect(getNavigation(page, "Main").getByRole("link")).toHaveCount(0);
 	});
 
+	test("names the icon button by its hidden label only", async ({ page }) => {
+		await page.goto("/en");
+
+		const button = await getMenuButton(page);
+
+		await expect(button).toHaveAccessibleName("Menu");
+		await button.click();
+		await expect(button).toHaveAccessibleName("Menu");
+	});
+
+	test("responds to clicks next to the icon button, within its larger hit area", async ({ page }) => {
+		await page.goto("/en");
+
+		const button = await getMenuButton(page);
+		const box = await button.boundingBox();
+
+		expect(box?.width).toBeLessThan(44);
+
+		await page.mouse.click((box?.x ?? 0) - 4, (box?.y ?? 0) + (box?.height ?? 0) / 2);
+
+		await expect(button).toHaveAttribute("aria-expanded", "true");
+	});
+
 	test("moves focus from the button into the links", async ({ page }) => {
 		await page.goto("/en");
 
