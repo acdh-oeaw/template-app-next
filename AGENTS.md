@@ -47,7 +47,10 @@ Use `bun run test:e2e` to run the Playwright tests in `e2e/`. Set `PORT` if port
 - Put setup that tests share, like indexing the documents of the search tests, in a `*.setup.ts` file, which the `setup` project runs before the browsers
 - Read environment variables with `env` from `e2e/env.ts`, which validates them with the schema of the app, not with `process.env`
 
-Add an end-to-end test for behavior that depends on the browser or the framework, like routing, i18n, focus management, metadata or accessibility. Use `bun test` for logic that runs without them, like utilities and reducers. Don't mock Next.js or React Aria to unit test a component. Test what the app configures and composes, not what its dependencies already guarantee, like keyboard handling in React Aria or date formatting in next-intl. An exception is a workaround for a bug in a dependency: test the behavior it fixes, so the test fails if an upgrade breaks it.
+Add an end-to-end test for behavior that depends on the browser or the framework, like routing, i18n, focus management, metadata or accessibility. Use `bun test` for logic that runs without them, like utilities and reducers. Test what the app configures and composes, not what its dependencies already guarantee, like keyboard handling in React Aria or date formatting in next-intl: don't unit test a React Aria component that is used as documented, and don't mock Next.js or React Aria to unit test a component. Exceptions:
+
+- A custom widget built from React Aria hooks, whose keyboard handling and focus management are the app's: unit test them with `bun test` and `@react-aria/test-utils`, in a DOM like `happy-dom`. Test how the widget works with the rest of the app, like focus after a navigation, end to end
+- A workaround for a bug in a dependency: test the behavior it fixes, so the test fails if an upgrade breaks it
 
 Locate elements by aria role with `getByRole`, not by element name with `locator("h1")`. `bun lint` enforces this with `playwright/no-raw-locators`.
 
@@ -108,7 +111,7 @@ A page that reads search params defines them in a `search-params.ts` next to its
 - Use `xstate` only for UI flows that outgrow a reducer, like a multi-step form with guards and async side effects. Ask before adding it as a dependency. Async functions outside components, like `request()`, stay plain code
 - Prefer composition over configuration: pass content through `children` or slot props rather than adding config props that switch what a component renders
 - Choose the element by behavior, not by looks: a link navigates, a button performs an action. A link can look like a button and a button like a link, by sharing style functions (like `buttonStyles()`) that return class names, not with polymorphic props like `<Button href>` or `as="a"`. Links cannot be disabled, so something that needs a disabled state is a button
-- Use a native html element when one fits, like `<button>` or `<details>`. Otherwise use a React Aria component. Only build a custom widget when neither fits, and follow its pattern in the [ARIA Authoring Practices Guide](https://www.w3.org/WAI/ARIA/apg/patterns/), including keyboard handling. Add an end-to-end test for it, since React Aria doesn't guarantee its behavior
+- Use a native html element when one fits, like `<button>` or `<details>`. Otherwise use a React Aria component. Only build a custom widget when neither fits, and follow its pattern in the [ARIA Authoring Practices Guide](https://www.w3.org/WAI/ARIA/apg/patterns/), including keyboard handling. Build it from React Aria hooks (`react-aria`, `react-stately`) for the parts they cover, like press or focus handling, and test it as described in [End-to-end tests](#end-to-end-tests)
 
 ## Errors
 
