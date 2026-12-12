@@ -212,3 +212,7 @@
 - [ ] Recommend the Bun VS Code extension (`oven.bun-vscode`) in `.vscode/extensions.json` once it lints and formats
       (https://github.com/oven-sh/bun/pull/46885). Narrow `bun.test.filePattern`, which also matches `e2e/`, and set
       `editor.formatOnSave` and `source.fixAll.bun` in `.vscode/settings.json`
+- [ ] Smoke tests against a deployment, once a deployment breaks in a way the e2e build doesn't show, like missing env
+      variables, ingress or headers: tag read-only tests (pages, accessibility, metadata, seo, health) with `@deployment`,
+      and run them in a project with its own `baseURL` (and `webServer` per project, Playwright 1.66) as the last step of
+      `build-deploy.yaml`. Most tests need the e2e build, its fixture pages and test cookies, or local services
