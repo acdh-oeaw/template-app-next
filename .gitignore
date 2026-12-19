@@ -41,3 +41,4 @@ test-results/
 # misc
 .DS_Store
 .idea/
+*.swp
