@@ -285,7 +285,9 @@ lowest level that is logged.
 
 The app writes each log record as one line of json to stdout, which the log collector of the ACDH cluster reads. A record
 logged during a request includes the `trace_id` and `span_id` of the request, so that the collector links it to its
-trace, see [OpenTelemetry](#opentelemetry). `password` fields, and `authorization` and `cookie` headers, are redacted.
+trace, see [OpenTelemetry](#opentelemetry). Credentials are redacted at any depth, like `password` fields, and
+`authorization` and `cookie` headers. Add other names in [`lib/logging/sanitize.ts`](lib/logging/sanitize.ts), which
+also makes `Headers`, `Request` and `Response` loggable.
 
 `onRequestError` in [`instrumentation.ts`](instrumentation.ts) logs the errors that reach Next.js, in pages, route
 handlers, server actions and the proxy, with the route and the `digest` that the error page shows to the user.
