@@ -86,19 +86,19 @@
 	"devEngines": {
 		"packageManager": {
 			"name": "bun",
-			"version": "canary",
+			"version": "^1.5.0",
 			"onFail": "download"
 		},
 		"runtime": {
 			"name": "bun",
-			"version": "canary",
+			"version": "^1.5.0",
 			"onFail": "download"
 		}
 	},
 	"engines": {
 		"runtime": {
 			"name": "bun",
-			"version": "canary",
+			"version": "^1.5.0",
 			"onFail": "download"
 		}
 	},

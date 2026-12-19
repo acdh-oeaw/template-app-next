@@ -495,7 +495,7 @@ To download the snapshots of a run that has already finished, for example after 
 
 [`.github/workflows/validate.yaml`](.github/workflows/validate.yaml) runs static checks and end-to-end tests on pull
 requests and pushes to `main` and `development`. [`.github/actions/setup`](.github/actions/setup/action.yaml) installs dependencies, and
-the Bun version from `devEngines` in `package.json`. This is `canary` until a Bun release includes `bun lint`.
+the Bun version from `devEngines` in `package.json`.
 
 `bun run env:sync` does nothing in CI, so add variables that are required for the build to the `env` of the `e2e` job.
 When a test fails, the Playwright report is uploaded as a workflow artifact.
