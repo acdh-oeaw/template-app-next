@@ -132,6 +132,8 @@ Log in server code with `logger` from `lib/logging/logger.ts`, not with `console
 
 - Log values as fields, not in the message, like `logger.warn({ id }, "Record not found")`, so the log collector can filter by them. Log errors as `err`, which includes their `cause`
 - Services receive the logger in their dependencies parameter, like other clients
+- When adding a secret that could end up in a log record, like a field or header with a token, add its name to `redactedNames` in `lib/logging/sanitize.ts`. It matches whole names, in any case and at any depth, so `token` doesn't cover `accessToken`
+- Urls are logged with their search params, like in `onRequestError`. When adding a link with a secret, like an invite or a password reset, redact that search param in `instrumentation.ts`, and make the secret expire or valid only once
 - Don't log an error that you rethrow, or that reaches Next.js: `onRequestError` in `instrumentation.ts` logs it. Log an unexpected error that you catch without rethrowing, like `createServerAction()` does, so that no failure goes unlogged
 - To investigate a failure in a deployment, query its logs and traces in SigNoz with `SIGNOZ_API_KEY`, see `readme.md`. Ask the user for the key when it is not set, and never write it to a file of the repository
 

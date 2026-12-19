@@ -1,9 +1,10 @@
-import pino from "pino";
-
 /** Names of fields and headers with credentials, in lowercase. */
 const redactedNames = new Set(["password", "authorization", "cookie", "set-cookie", "x-typesense-api-key"]);
 
 const censor = "[redacted]";
+
+/** For values that throw when they are read, like a getter, so that logging does not hide the original error. */
+const unserializable = "[unserializable]";
 
 /** Objects like sockets refer to large parts of the process. */
 const maxDepth = 8;
@@ -12,17 +13,32 @@ function hasToJson(value: object): value is { toJSON: () => unknown } {
 	return "toJSON" in value && typeof value.toJSON === "function";
 }
 
+function readFields(value: object): Record<string, unknown> {
+	const fields: Record<string, unknown> = {};
+
+	for (const name of Object.keys(value)) {
+		try {
+			fields[name] = (value as Record<string, unknown>)[name];
+		} catch {
+			fields[name] = unserializable;
+		}
+	}
+
+	return fields;
+}
+
 /** Returns the fields to log for objects whose own properties don't include them. */
 function unwrap(value: object): unknown {
 	if (Error.isError(value)) {
-		const serialized = { ...pino.stdSerializers.err(value) };
-
-		/** `errors` is not enumerable, and pino serializes its items without sanitizing them. */
-		if ("errors" in value && Array.isArray(value.errors)) {
-			serialized.aggregateErrors = value.errors;
-		}
-
-		return serialized;
+		/** These are not enumerable. */
+		return {
+			...readFields(value),
+			type: value.name,
+			message: value.message,
+			stack: value.stack,
+			cause: value.cause,
+			errors: "errors" in value ? value.errors : undefined,
+		};
 	}
 
 	if (value instanceof Headers) {
@@ -45,6 +61,10 @@ function unwrap(value: object): unknown {
 }
 
 function sanitizeValue(value: unknown, ancestors: Array<object>): unknown {
+	if (typeof value === "bigint") {
+		return String(value);
+	}
+
 	if (typeof value !== "object" || value == null) {
 		return value;
 	}
@@ -57,7 +77,13 @@ function sanitizeValue(value: unknown, ancestors: Array<object>): unknown {
 		return "[truncated]";
 	}
 
-	const unwrapped = unwrap(value);
+	let unwrapped: unknown;
+
+	try {
+		unwrapped = unwrap(value);
+	} catch {
+		return unserializable;
+	}
 
 	if (typeof unwrapped !== "object" || unwrapped == null) {
 		return unwrapped;
@@ -74,7 +100,7 @@ function sanitizeValue(value: unknown, ancestors: Array<object>): unknown {
 
 function sanitizeFields(fields: object, path: Array<object>): Record<string, unknown> {
 	return Object.fromEntries(
-		Object.entries(fields).map(([name, value]) => [
+		Object.entries(readFields(fields)).map(([name, value]) => [
 			name,
 			redactedNames.has(name.toLowerCase()) ? censor : sanitizeValue(value, path),
 		]),
@@ -82,8 +108,8 @@ function sanitizeFields(fields: object, path: Array<object>): Record<string, unk
 }
 
 /**
- * Redacts credentials at any depth, and converts errors, headers, requests and responses to plain objects. Redaction in
- * pino only matches fixed paths, and fails on `Headers` and `Request`.
+ * Redacts credentials at any depth, and converts errors, headers, requests and responses to plain objects, which
+ * `JSON.stringify()` would write as `{}`.
  */
 export function sanitize(record: object): Record<string, unknown> {
 	return sanitizeFields(record, [record]);

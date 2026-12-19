@@ -1,53 +1,71 @@
-import pino, {
-	type Bindings,
-	type ChildLoggerOptions,
-	type DestinationStream,
-	type Logger,
-	type LoggerOptions,
-} from "pino";
-
 import { sanitize } from "#/lib/logging/sanitize.ts";
 
-type Options = Pick<LoggerOptions, "level" | "mixin">;
+export type LogFields = Record<string, unknown>;
 
-/**
- * Redacts credentials with `sanitize()` instead of the `redact` option, which fails on objects like `Request`.
- *
- * @see {@link https://github.com/pinojs/redact/issues/33}
- */
-export function createLogger(options: Options = {}, destination?: DestinationStream): Logger {
-	const logger = pino(
-		{
-			...options,
-			/** The collector adds the pod, which also identifies the process. */
-			base: null,
-			timestamp: pino.stdTimeFunctions.isoTime,
-			formatters: {
-				level(label) {
-					return { level: label };
-				},
-				bindings: sanitize,
-				log: sanitize,
+interface Log {
+	(message: string): void;
+	(fields: LogFields, message: string): void;
+}
+
+const severities = { trace: 10, debug: 20, info: 30, warn: 40, error: 50, fatal: 60, silent: Infinity };
+
+type Level = Exclude<keyof typeof severities, "silent">;
+
+export interface Logger extends Record<Level, Log> {
+	/** Returns a logger that adds the fields to each record. */
+	child: (fields: LogFields) => Logger;
+}
+
+interface LoggerOptions {
+	level?: keyof typeof severities;
+	/** Returns fields to add to each record, when it is logged. */
+	getContext?: () => LogFields;
+	write?: (line: string) => void;
+}
+
+/** Not with `process.stdout`, because Next.js also compiles `instrumentation.ts` for the edge runtime, which lacks it. */
+function writeToStdout(line: string): void {
+	// oxlint-disable-next-line no-console
+	console.log(line);
+}
+
+/** Writes each record as a line of json. */
+export function createLogger(options: LoggerOptions = {}): Logger {
+	const { level: minLevel = "info", getContext, write = writeToStdout } = options;
+
+	function createChild(bindings: LogFields): Logger {
+		function createLog(level: Level): Log {
+			return (...args: [message: string] | [fields: LogFields, message: string]) => {
+				if (severities[level] < severities[minLevel]) {
+					return;
+				}
+
+				const [fields, message] = args.length === 1 ? [{}, args[0]] : args;
+				const record = {
+					...sanitize(getContext?.() ?? {}),
+					...bindings,
+					...sanitize(fields),
+					level,
+					time: new Date().toISOString(),
+					msg: message,
+				};
+
+				write(JSON.stringify(record));
+			};
+		}
+
+		return {
+			trace: createLog("trace"),
+			debug: createLog("debug"),
+			info: createLog("info"),
+			warn: createLog("warn"),
+			error: createLog("error"),
+			fatal: createLog("fatal"),
+			child(fields) {
+				return createChild({ ...bindings, ...sanitize(fields) });
 			},
-			/** `sanitize()` already serializes errors. */
-			serializers: { err: (error: unknown) => error },
-		},
-		destination,
-	);
+		};
+	}
 
-	/** Pino resets `formatters.bindings` for child loggers. They inherit this method, so it also covers their children. */
-	// oxlint-disable-next-line typescript/unbound-method -- called with the `this` of the overriding method
-	const child = logger.child;
-	logger.child = function createChild<CustomLevels extends string = never>(
-		this: unknown,
-		bindings: Bindings,
-		childOptions?: ChildLoggerOptions<CustomLevels>,
-	) {
-		return Reflect.apply(child, this, [
-			bindings,
-			{ ...childOptions, formatters: { bindings: sanitize, ...childOptions?.formatters } },
-		]) as Logger<CustomLevels>;
-	};
-
-	return logger;
+	return createChild({});
 }

@@ -278,10 +278,10 @@ gh secret set TYPESENSE_INDEX_API_KEY --env development
 
 ## Logging
 
-Server code logs with `logger` from [`lib/logging/logger.ts`](lib/logging/logger.ts), a [pino](https://getpino.io)
-logger, like `logger.warn({ id }, "Record not found")`. Log an error as `err`, like `logger.error({ err: error }, "…")`,
-which also logs its `cause`. Services receive the logger in their dependencies, like other clients. `LOG_LEVEL` sets the
-lowest level that is logged.
+Server code logs with `logger` from [`lib/logging/logger.ts`](lib/logging/logger.ts), like
+`logger.warn({ id }, "Record not found")`. Log an error as `err`, like `logger.error({ err: error }, "…")`, which also
+logs its `cause`. `logger.child({ id })` returns a logger that adds the fields to each record. Services receive the
+logger in their dependencies, like other clients. `LOG_LEVEL` sets the lowest level that is logged.
 
 The app writes each log record as one line of json to stdout, which the log collector of the ACDH cluster reads. A record
 logged during a request includes the `trace_id` and `span_id` of the request, so that the collector links it to its
@@ -295,8 +295,8 @@ handlers, server actions and the proxy, with the route and the `digest` that the
 over many lines, which the collector stores as separate records: search for the records of the logger instead. An
 error in a page can be reported twice.
 
-`next dev` prints records of the logger as json. Pipe them through [pino-pretty](https://github.com/pinojs/pino-pretty)
-to read them, like `bun run dev | bunx pino-pretty`.
+`next dev` prints records of the logger as json. Pipe them through [pino-pretty](https://github.com/pinojs/pino-pretty),
+which reads the same format, like `bun run dev | bunx pino-pretty`.
 
 ## OpenTelemetry
 

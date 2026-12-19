@@ -1,8 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import type { Logger } from "pino";
-
-import { createLogger } from "#/lib/logging/create-logger.ts";
+import { createLogger, type Logger } from "#/lib/logging/create-logger.ts";
 import { HttpError } from "#/lib/request/errors.ts";
 
 /** Returns the record that the callback logs. */
@@ -10,14 +8,11 @@ function capture(callback: (logger: Logger) => void): unknown {
 	const lines: Array<string> = [];
 
 	callback(
-		createLogger(
-			{},
-			{
-				write(line) {
-					lines.push(line);
-				},
+		createLogger({
+			write(line) {
+				lines.push(line);
 			},
-		),
+		}),
 	);
 
 	return JSON.parse(lines.join(""));
@@ -84,7 +79,7 @@ describe("createLogger", () => {
 			err: {
 				type: "AggregateError",
 				message: "All failed",
-				aggregateErrors: [{ type: "HttpError", message: error.message, status: 500, headers: redacted }],
+				errors: [{ type: "HttpError", message: error.message, status: 500, headers: redacted }],
 			},
 		});
 	});
@@ -92,7 +87,9 @@ describe("createLogger", () => {
 	test("includes the cause of an error", () => {
 		const error = new Error("Outer", { cause: new Error("Inner") });
 
-		expect(log({ err: error })).toMatchObject({ err: { type: "Error", message: "Outer: Inner" } });
+		expect(log({ err: error })).toMatchObject({
+			err: { type: "Error", message: "Outer", cause: { type: "Error", message: "Inner" } },
+		});
 	});
 
 	test("logs requests and responses without credentials", () => {
@@ -137,7 +134,7 @@ describe("createLogger", () => {
 			capture((logger) => {
 				logger
 					.child({ request, password: "secret" })
-					.child({ a: { headers: new Headers(credentials) } }, { msgPrefix: "[test] " })
+					.child({ a: { headers: new Headers(credentials) } })
 					.child({ err: error })
 					.info({ cookie: "secret" }, "Done");
 			}),
@@ -148,16 +145,63 @@ describe("createLogger", () => {
 			a: { headers: { "x-typesense-api-key": "[redacted]" } },
 			err: { type: "Error", message: "Inner" },
 			cookie: "[redacted]",
-			msg: "[test] Done",
+			msg: "Done",
 		});
 	});
 
-	test("sanitizes bindings that are set later", () => {
+	test("logs the other fields when a field cannot be read", () => {
+		const fields = {
+			id: 1,
+			get broken() {
+				throw new Error("Getter");
+			},
+		};
+		const error = Object.defineProperty(new Error("Original"), "broken", {
+			enumerable: true,
+			get() {
+				throw new Error("Getter");
+			},
+		});
+		const invalid = {
+			toJSON() {
+				throw new Error("toJSON");
+			},
+		};
+
 		expect(
 			capture((logger) => {
-				logger.setBindings({ headers: new Headers({ "x-typesense-api-key": "secret" }) });
-				logger.info("Done");
+				logger.child({ child: fields }).error({ id: 1, invalid, nested: [fields], err: error }, "Failed");
 			}),
-		).toMatchObject({ headers: { "x-typesense-api-key": "[redacted]" } });
+		).toMatchObject({
+			id: 1,
+			child: { id: 1, broken: "[unserializable]" },
+			invalid: "[unserializable]",
+			nested: [{ id: 1, broken: "[unserializable]" }],
+			err: { message: "Original", broken: "[unserializable]" },
+			msg: "Failed",
+		});
+
+		expect(
+			capture((logger) => {
+				logger.error(fields, "Failed");
+			}),
+		).toMatchObject({ id: 1, broken: "[unserializable]", msg: "Failed" });
+	});
+
+	test("only logs records of the level and above", () => {
+		const lines: Array<string> = [];
+		const logger = createLogger({
+			level: "warn",
+			write(line) {
+				lines.push(line);
+			},
+		});
+
+		logger.info("Info");
+		logger.child({ a: 1 }).debug("Debug");
+		logger.warn("Warn");
+		logger.child({ a: 1 }).error("Error");
+
+		expect(lines).toHaveLength(2);
 	});
 });
