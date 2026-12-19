@@ -210,7 +210,7 @@
       children with `dangerouslySetInnerHTML`, and output `*.jsx` for Turbopack to compile, without Babel
 - [x] Clean up leftover `.gitignore` entries (`.pnpm-store/`, `/docker/.env`, `.turbo/`, ...)
 - [ ] Recommend the Bun VS Code extension (`oven.bun-vscode`) in `.vscode/extensions.json` once it lints and formats
-      (https://github.com/oven-sh/bun/pull/46885). Narrow `bun.test.filePattern`, which also matches `e2e/`, and set
+      (https://github.com/oven-sh/bun/issues/46767). Narrow `bun.test.filePattern`, which also matches `e2e/`, and set
       `editor.formatOnSave` and `source.fixAll.bun` in `.vscode/settings.json`
 - [ ] Smoke tests against a deployment, once a deployment breaks in a way the e2e build doesn't show, like missing env
       variables, ingress or headers: tag read-only tests (pages, accessibility, metadata, seo, health) with `@deployment`,
