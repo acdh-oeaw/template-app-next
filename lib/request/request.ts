@@ -20,7 +20,11 @@ interface ResponseTypes {
 
 export type ResponseType = keyof ResponseTypes;
 
-/** @see {@link https://github.com/oven-sh/bun/issues/23741#issuecomment-3410060027} */
+/**
+ * `typeof fetch` includes Bun's `preconnect`, which wrappers and mocks don't have.
+ *
+ * @see {@link https://github.com/oven-sh/bun/issues/23741#issuecomment-3410060027}
+ */
 export type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
 type RequestBody =
