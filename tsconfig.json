@@ -1,16 +1,6 @@
 {
 	"$schema": "https://www.schemastore.org/tsconfig.json",
 	"extends": "./configs/typescript.config.json",
-	"compilerOptions": {
-		/**
-		 * Duplicates `imports` in `package.json`, because Bun does not resolve root-level wildcard subpath imports.
-		 *
-		 * @see {@link https://github.com/oven-sh/bun/issues/28995}
-		 */
-		"paths": {
-			"#/*": ["./*"]
-		}
-	},
 	"include": ["**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
 	"exclude": ["node_modules", "out", "public"]
 }
