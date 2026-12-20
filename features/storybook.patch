@@ -1,5 +1,5 @@
 diff --git a/.github/workflows/validate.yaml b/.github/workflows/validate.yaml
-index 80dc650..0d0a48a 100644
+index 689d411..c16ab7b 100644
 --- a/.github/workflows/validate.yaml
 +++ b/.github/workflows/validate.yaml
 @@ -60,6 +60,10 @@ jobs:
@@ -14,7 +14,7 @@ index 80dc650..0d0a48a 100644
    e2e:
      name: End-to-end tests (${{ matrix.feature }})
 diff --git a/.gitignore b/.gitignore
-index 7e301d4..cc4991c 100644
+index 754dfcf..aaf7fe2 100644
 --- a/.gitignore
 +++ b/.gitignore
 @@ -38,6 +38,9 @@ test-results/
@@ -189,10 +189,10 @@ index 0000000..3ab1049
 +	},
 +});
 diff --git a/AGENTS.md b/AGENTS.md
-index bae98fb..95895f6 100644
+index ba2a0ef..d0160d9 100644
 --- a/AGENTS.md
 +++ b/AGENTS.md
-@@ -62,6 +62,10 @@ Pages that only the end-to-end tests need, like one that uses a convention no pa
+@@ -65,6 +65,10 @@ Pages that only the end-to-end tests need, like one that uses a convention no pa
  - Fixtures are pages like any other, so `bun check` type checks them and their routes are in the route types. Don't add them to the sitemap or the navigation, or give them metadata, which Next.js resolves even for a page that calls `notFound()`
  - Use plain strings, not `t()`, so that they don't need translations, and next-intl doesn't extract them into `messages/*.po`
  
@@ -232,10 +232,10 @@ index 0000000..f1f4695
 +
 +export const Default = meta.story();
 diff --git a/configs/features.ts b/configs/features.ts
-index c160301..ced64d6 100644
+index 495c545..15485ae 100644
 --- a/configs/features.ts
 +++ b/configs/features.ts
-@@ -110,11 +110,11 @@ export const features = {
+@@ -130,11 +130,11 @@ export const features = {
  		],
  	},
  	storybook: {
@@ -250,7 +250,7 @@ index c160301..ced64d6 100644
  			"@storybook/addon-a11y",
  			"@storybook/nextjs-vite",
  			"@tailwindcss/vite",
-@@ -122,10 +122,12 @@ export const features = {
+@@ -142,10 +142,12 @@ export const features = {
  			"storybook-next-intl",
  			"vite",
  		],
@@ -258,7 +258,7 @@ index c160301..ced64d6 100644
 -			storybook: "storybook dev --port 6006",
 -			"storybook:build": "storybook build",
 -		},
--		steps: [],
+-		steps: ["Run `bun run storybook:build`, and commit the `.storybook/storybook.lock` that it creates."],
 +		composeServices: [],
 +		steps: [
 +			"Remove the `storybook` and `storybook:build` scripts from `package.json`.",
@@ -296,10 +296,10 @@ index 4763902..4863224 100644
  				"import/no-default-export": "off",
  			},
 diff --git a/readme.md b/readme.md
-index eecd266..4dd2eff 100644
+index df5d9fd..c168006 100644
 --- a/readme.md
 +++ b/readme.md
-@@ -395,6 +395,25 @@ the routes as they are, and the navigation functions wrap Next.js instead of nex
+@@ -461,6 +461,25 @@ the routes as they are, and the navigation functions wrap Next.js instead of nex
      prefixes. This includes the tests for invalid and internal locales in `e2e/errors.test.ts`, whose `test.fail()`
      cases pass without i18n routing, and the test for reciprocal alternates in `e2e/seo.test.ts`
  
@@ -326,13 +326,13 @@ index eecd266..4dd2eff 100644
  
  End-to-end tests live in `e2e/` and run with Playwright in Chromium, Firefox and WebKit, against a production build
 diff --git a/tsconfig.json b/tsconfig.json
-index 0f81f73..df72bb3 100644
+index 513c104..93dedae 100644
 --- a/tsconfig.json
 +++ b/tsconfig.json
-@@ -11,6 +11,13 @@
- 			"#/*": ["./*"]
- 		}
- 	},
+@@ -1,6 +1,13 @@
+ {
+ 	"$schema": "https://www.schemastore.org/tsconfig.json",
+ 	"extends": "./configs/typescript.config.json",
 -	"include": ["**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
 +	"include": [
 +		"**/*.ts",

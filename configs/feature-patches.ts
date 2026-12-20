@@ -12,8 +12,11 @@ export function getPatchPath(name: string): string {
 	return fromRoot(`features/${name}.patch`);
 }
 
-/** Paths that patches leave out: dependencies and messages change too often, so applying installs and extracts them. */
-export const excludedPaths = ["package.json", "bun.lock", "messages/", "features/"];
+/**
+ * Paths that patches leave out: dependencies and messages change too often, so applying installs and extracts them.
+ * Storybook records in its lock file when it first ran in a project, so each app creates its own.
+ */
+export const excludedPaths = ["package.json", "bun.lock", "messages/", "features/", ".storybook/storybook.lock"];
 
 export function getPatchedPaths(patch: string): Array<string> {
 	return Array.from(patch.matchAll(/^diff --git a\/(?<path>\S+) b\/\S+$/gm), (match) => match.groups!.path!);

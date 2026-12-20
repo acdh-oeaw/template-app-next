@@ -146,6 +146,6 @@ export const features = {
 			storybook: "storybook dev --port 6006",
 			"storybook:build": "storybook build",
 		},
-		steps: [],
+		steps: ["Run `bun run storybook:build`, and commit the `.storybook/storybook.lock` that it creates."],
 	},
 } satisfies Record<string, Feature>;
