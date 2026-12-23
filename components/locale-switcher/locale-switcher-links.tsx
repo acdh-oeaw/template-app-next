@@ -2,7 +2,7 @@
 
 import { useLocale, useExtracted as useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { Fragment, type ReactNode, Suspense, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, type RefObject, Suspense, useEffect, useRef, useState } from "react";
 
 import { Link } from "#/components/link.tsx";
 import { getLanguage, type Locale, locales } from "#/lib/i18n/locales.ts";
@@ -44,6 +44,22 @@ function useRestoreFocus(currentLocale: Locale) {
 	return ref;
 }
 
+/**
+ * Next.js prerenders the not-found page for all urls, with the pathname `/_not-found`. React keeps the attributes of
+ * the prerendered html when hydrating, so the links to that pathname need to be replaced.
+ */
+function useNotFoundLinksKey(ref: RefObject<HTMLAnchorElement | null>): string {
+	const [key, setKey] = useState<"prerendered" | "replaced">("prerendered");
+
+	useEffect(() => {
+		if (ref.current?.pathname.endsWith("/_not-found") === true) {
+			setKey("replaced");
+		}
+	}, [ref]);
+
+	return key;
+}
+
 interface LocaleLinksProps {
 	glosses: Glosses;
 	href: Href;
@@ -55,10 +71,11 @@ function LocaleLinks(props: Readonly<LocaleLinksProps>): ReactNode {
 	const t = useTranslations();
 	const currentLocale = useLocale();
 	const currentLinkRef = useRestoreFocus(currentLocale);
+	const key = useNotFoundLinksKey(currentLinkRef);
 
 	return (
 		<nav aria-label={t("Language")}>
-			<ul className="flex gap-2">
+			<ul key={key} className="flex gap-2">
 				{locales.map((locale) => {
 					const gloss = glosses[locale];
 					const isCurrent = locale === currentLocale;
