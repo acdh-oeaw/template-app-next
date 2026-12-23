@@ -143,6 +143,33 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
+  # `bun run test:e2e` builds without the `Dockerfile`, so this finds files that it, or `.dockerignore`, miss. pushes
+  # build the image to deploy it.
+  image:
+    name: Build image
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: *runner-image
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      # `e2e`, so that the build does not depend on services of the ACDH.
+      - run: |
+          printf "%s\n" \
+            "BUILD_TARGET='e2e'" \
+            "NEXT_PUBLIC_APP_BASE_URL='http://localhost:3000'" \
+            "SERVICE_ID='21966'" \
+            > "$RUNNER_TEMP/build.env"
+
+      - uses: ./.github/actions/build-image
+        with:
+          dotenv-file: ${{ runner.temp }}/build.env
+          push: "false"
+
   build-deploy:
     name: Build and deploy
     if: ${{ github.event_name == 'push' }}

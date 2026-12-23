@@ -1,17 +1,20 @@
 name: Build image
-description: Build the Docker image, and push it to the GitHub container registry.
+description: Build the Docker image, and push it to the GitHub container registry, unless `push` is `false`.
 
 inputs:
   dotenv-file:
     description: File with the public and build-time environment variables.
     required: true
   github-token:
-    description: Token with permission to write packages.
-    required: true
+    description: Token with permission to write packages, only needed to push.
+    default: ""
+  push:
+    description: Whether to push the image. Set `false` to only check that it builds.
+    default: "true"
 
 outputs:
   image:
-    description: Image reference with the digest.
+    description: Image reference with the digest, when it was pushed.
     value: ${{ steps.config.outputs.name }}@${{ steps.build.outputs.digest }}
 
 runs:
@@ -35,7 +38,8 @@ runs:
 
     - uses: docker/setup-buildx-action@v4
 
-    - uses: docker/login-action@v4
+    - if: ${{ inputs.push == 'true' }}
+      uses: docker/login-action@v4
       with:
         registry: ghcr.io
         username: ${{ github.actor }}
@@ -45,7 +49,7 @@ runs:
       uses: docker/build-push-action@v7
       with:
         context: .
-        push: true
+        push: ${{ inputs.push }}
         # environments build different images of the same commit, so the commit is not a unique tag.
         tags: ${{ steps.config.outputs.name }}:${{ steps.config.outputs.deployment-id }}
         labels: |
