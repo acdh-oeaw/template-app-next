@@ -1,6 +1,6 @@
 import type { unstable_extractMessages } from "next-intl/extractor";
 
-import { defaultLocale, getLanguage, locales } from "#/lib/i18n/locales.ts";
+import { getLanguage, locales } from "#/lib/i18n/locales.ts";
 
 type ExtractorConfigInput = Parameters<typeof unstable_extractMessages>[0];
 
@@ -10,7 +10,11 @@ export const extractorConfig = {
 		format: "po",
 		locales: Array.from(new Set(locales.map((locale) => getLanguage(locale)))),
 		path: "./messages",
-		sourceLocale: getLanguage(defaultLocale),
+		/**
+		 * The language of the messages in the code, not of the default locale: extracting overwrites the translations of
+		 * the source locale with the messages in the code.
+		 */
+		sourceLocale: "en",
 	},
 	srcPath: ["./app", "./components", "./lib"],
 } satisfies ExtractorConfigInput;
