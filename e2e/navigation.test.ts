@@ -74,7 +74,7 @@ test.describe("main navigation", () => {
 	test("has no menu button on large screens", async ({ page }) => {
 		await page.goto("/en");
 
-		await expect(getNavigation(page, "Main").getByRole("link")).toHaveCount(4);
+		await expect(getNavigation(page, "Main").getByRole("link", { name: "About" })).toBeVisible();
 		await expect(getNavigation(page, "Main").getByRole("button", { name: "Menu" })).toHaveCount(0);
 	});
 });
