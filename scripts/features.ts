@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
@@ -18,6 +18,11 @@ const usage = `Usage: bun run feature <command> <name>
   ci-env            Print the variables of the \`e2e\` job in \`.github/workflows/validate.yaml\`, for \`$GITHUB_ENV\`.
 
 After resolving the conflicts of a patch, run \`apply\` or \`edit\` again with --continue.`;
+
+const templateUrl = "https://github.com/acdh-oeaw/template-app-next.git";
+
+/** Independent of the git config of the user, like `diff.mnemonicPrefix`. */
+const diffOptions = ["--binary", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/"];
 
 class FeatureError extends Error {
 	override readonly name = "FeatureError";
@@ -42,15 +47,87 @@ async function assertCleanWorkingTree(): Promise<void> {
 	}
 }
 
-async function applyPatch(name: string, mode: "3way" | "exact"): Promise<void> {
-	const result = await $`git apply --index ${mode === "3way" ? "--3way" : []} ${getPatchPath(name)}`.nothrow();
+async function applyExact(name: string): Promise<void> {
+	const result = await $`git apply --index ${getPatchPath(name)}`.nothrow();
 
 	if (result.exitCode !== 0) {
-		throw new FeatureError(
-			mode === "3way"
-				? "Resolve the conflicts, then run the command again with --continue."
-				: "The patch does not apply cleanly. Update it with `bun run feature edit`.",
-		);
+		throw new FeatureError("The patch does not apply cleanly. Update it with `bun run feature edit`.");
+	}
+}
+
+/** `unapplied` when git changed nothing, like when the repository does not have the files that the patch was made from. */
+type MergeResult = "applied" | "conflicts" | "unapplied";
+
+async function mergePatch(path: string): Promise<MergeResult> {
+	const result = await $`git apply --index --3way ${path}`.nothrow();
+
+	if (result.exitCode === 0) {
+		return "applied";
+	}
+
+	return (await $`git ls-files --unmerged`.text()).trim() === "" ? "unapplied" : "conflicts";
+}
+
+/**
+ * Merging needs the files that the patch was made from, which an app only has from the version of the template that it
+ * was created from. Fetches the current template, where the patch applies exactly, and makes the patch from its files.
+ */
+async function mergePatchWithTemplate(name: string): Promise<MergeResult> {
+	console.log(`Fetching ${templateUrl}, to merge the patch.`);
+
+	const directory = await mkdtemp(join(tmpdir(), "feature-"));
+	const index = join(directory, "index");
+	const patchPath = join(directory, "feature.patch");
+
+	try {
+		if ((await $`git fetch --quiet --no-tags ${templateUrl} main`.nothrow()).exitCode !== 0) {
+			throw new FeatureError(`The patch was not applied, because fetching ${templateUrl} failed.`);
+		}
+
+		const base = (await $`git rev-parse FETCH_HEAD`.text()).trim();
+		await $`GIT_INDEX_FILE=${index} git read-tree ${base}`;
+
+		if ((await $`GIT_INDEX_FILE=${index} git apply --cached ${getPatchPath(name)}`.nothrow()).exitCode !== 0) {
+			throw new FeatureError(
+				`The patch was not applied, because it is not the current one of the template. Copy \`features/${name}.patch\` from ${templateUrl} again.`,
+			);
+		}
+
+		const tree = (await $`GIT_INDEX_FILE=${index} git write-tree`.text()).trim();
+		await writeFile(patchPath, await $`git diff ${diffOptions} --full-index ${base} ${tree}`.text());
+
+		return await mergePatch(patchPath);
+	} finally {
+		await rm(directory, { recursive: true });
+	}
+}
+
+async function applyMerging(name: string): Promise<void> {
+	let result = await mergePatch(getPatchPath(name));
+
+	if (result === "unapplied") {
+		result = await mergePatchWithTemplate(name);
+	}
+
+	switch (result) {
+		case "applied": {
+			return;
+		}
+		case "conflicts": {
+			throw new FeatureError("Resolve the conflicts, then run the command again with --continue.");
+		}
+		case "unapplied": {
+			throw new FeatureError("The patch could not be merged, and nothing was changed. See the errors of git above.");
+		}
+	}
+}
+
+/** The patch turns the feature into an opt-out feature, so `--continue` would otherwise only install dependencies. */
+function assertPatchIsApplied(name: string): void {
+	const available: Record<string, Feature> = features;
+
+	if (available[name]?.kind !== "opt-out") {
+		throw new FeatureError("The patch is not applied. Run the command again without --continue.");
 	}
 }
 
@@ -82,9 +159,11 @@ async function removeFromMatrix(name: string): Promise<void> {
 async function apply(name: string, options: { isContinue: boolean; isExact: boolean }): Promise<void> {
 	const feature = getOptInFeature(name, await getCommittedFeatures());
 
-	if (!options.isContinue) {
+	if (options.isContinue) {
+		assertPatchIsApplied(name);
+	} else {
 		await assertCleanWorkingTree();
-		await applyPatch(name, options.isExact ? "exact" : "3way");
+		await (options.isExact ? applyExact(name) : applyMerging(name));
 	}
 
 	await install(feature);
@@ -101,11 +180,13 @@ async function apply(name: string, options: { isContinue: boolean; isExact: bool
 async function edit(name: string, options: { isContinue: boolean }): Promise<void> {
 	const feature = getOptInFeature(name, await getCommittedFeatures());
 
-	if (!options.isContinue) {
+	if (options.isContinue) {
+		assertPatchIsApplied(name);
+	} else {
 		await assertCleanWorkingTree();
 		/** A new feature has no patch yet, until it is saved. */
 		if (await Bun.file(getPatchPath(name)).exists()) {
-			await applyPatch(name, "3way");
+			await applyMerging(name);
 		}
 	}
 
@@ -160,9 +241,7 @@ async function save(name: string): Promise<void> {
 	await $`git reset --quiet`;
 	await $`git add --intent-to-add -- . ${exclude}`;
 
-	/** Independent of the git config of the user, like `diff.mnemonicPrefix`. */
-	const options = ["--binary", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/"];
-	const patch = await $`git diff HEAD ${options} -- . ${exclude}`.text();
+	const patch = await $`git diff HEAD ${diffOptions} -- . ${exclude}`.text();
 
 	if (patch.trim() === "") {
 		throw new FeatureError("There are no changes to save.");
