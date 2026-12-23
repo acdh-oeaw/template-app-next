@@ -189,16 +189,19 @@ index 0000000..3ab1049
 +	},
 +});
 diff --git a/AGENTS.md b/AGENTS.md
-index ba2a0ef..d0160d9 100644
+index ba2a0ef..126e32b 100644
 --- a/AGENTS.md
 +++ b/AGENTS.md
-@@ -65,6 +65,10 @@ Pages that only the end-to-end tests need, like one that uses a convention no pa
+@@ -65,6 +65,13 @@ Pages that only the end-to-end tests need, like one that uses a convention no pa
  - Fixtures are pages like any other, so `bun check` type checks them and their routes are in the route types. Don't add them to the sitemap or the navigation, or give them metadata, which Next.js resolves even for a page that calls `notFound()`
  - Use plain strings, not `t()`, so that they don't need translations, and next-intl doesn't extract them into `messages/*.po`
  
 +## Storybook
 +
 +Use `bun run storybook` to develop components in isolation. Put a story in a `*.stories.tsx` file next to its component, with CSF Factories: import `preview` from `#/.storybook/preview.tsx`, and create stories with `preview.meta()` and `meta.story()`, without a default export. The toolbar switches the locale, so don't add a story for each locale.
++
++- Update Storybook with `bun update`. When a major version needs migrations, run `bunx storybook upgrade`, and decline the agent skills
++- Don't install Storybook's agent skills, or its section in this file, unless asked: their workflow competes with the conventions here. Print a skill without installing it with `bunx storybook skills <id>`
 +
  ## Type checking
  
@@ -296,10 +299,10 @@ index 4763902..4863224 100644
  				"import/no-default-export": "off",
  			},
 diff --git a/readme.md b/readme.md
-index df5d9fd..c168006 100644
+index df5d9fd..ba09b50 100644
 --- a/readme.md
 +++ b/readme.md
-@@ -461,6 +461,25 @@ the routes as they are, and the navigation functions wrap Next.js instead of nex
+@@ -461,6 +461,30 @@ the routes as they are, and the navigation functions wrap Next.js instead of nex
      prefixes. This includes the tests for invalid and internal locales in `e2e/errors.test.ts`, whose `test.fail()`
      cases pass without i18n routing, and the test for reciprocal alternates in `e2e/seo.test.ts`
  
@@ -321,6 +324,11 @@ index df5d9fd..c168006 100644
 +bun run storybook        # http://localhost:6006
 +bun run storybook:build  # into storybook-static/
 +```
++
++Storybook does not show the props of components in the controls yet, and warns that "React docgen is unavailable". It
++reads them with the sync api of TypeScript 7.1, which does not work in Bun until
++[oven-sh/bun#39747](https://github.com/oven-sh/bun/issues/39747) is fixed. Stories render and build without it. Remove
++this note once the warning is gone.
 +
  ## End-to-end tests
  
