@@ -45,12 +45,16 @@ describe("selectDeployEnv", () => {
 		expect(env.runtime).not.toContainAnyKeys(["NEXT_PUBLIC_APP_BASE_URL", "NEXT_SERVER_ACTIONS_ENCRYPTION_KEY"]);
 	});
 
+	/** Only optional features have such variables, so there are none when an app removes them. */
 	test("selects values that only jobs need, not for the build or the container of the app", () => {
-		const env = select({ ...required, TYPESENSE_INDEX_API_KEY: "index" }, { NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: key });
+		const jobKeys = Object.entries(serverEnvSchema.entries)
+			.filter(([, entry]) => getAnnotations(entry).phases?.join() === "job")
+			.map(([key]) => key);
+		const jobValues = Object.fromEntries(jobKeys.map((key) => [key, "1"]));
+		const env = select({ ...required, ...jobValues });
 
-		expect(env.job).toStrictEqual({ TYPESENSE_INDEX_API_KEY: "index" });
-		expect(env.runtime).not.toContainKey("TYPESENSE_INDEX_API_KEY");
-		expect(env.build).not.toContainKey("TYPESENSE_INDEX_API_KEY");
+		expect(env.job).toStrictEqual(jobValues);
+		expect(Object.keys({ ...env.build, ...env.runtime }).filter((key) => jobKeys.includes(key))).toStrictEqual([]);
 	});
 
 	test("ignores values that are not in the schemas", () => {

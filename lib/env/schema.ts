@@ -74,7 +74,9 @@ export const serverEnvSchema = v.object({
 	SERVICE_ID: v.pipe(
 		v.string(),
 		v.digits(),
-		v.description("Redmine service id of the app, used to fetch the imprint from the ACDH imprint service."),
+		v.description(
+			"Redmine service id of the app, which labels its resources in the cluster, and identifies it to services of the ACDH.",
+		),
 		v.metadata({ dev: "21966", phases: ["build", "runtime"] }),
 	),
 	...loggingEnvEntries,

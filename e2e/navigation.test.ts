@@ -48,7 +48,7 @@ test.describe("main navigation", () => {
 	});
 
 	test("marks no link on pages outside the navigation", async ({ page }) => {
-		await page.goto("/en/imprint");
+		await page.goto("/en/accessibility");
 
 		const navigation = getNavigation(page, "Main");
 
@@ -91,20 +91,23 @@ test.describe("navigation menu", () => {
 		await page.goto("/en");
 
 		const button = await getMoreButton(page);
-		const imprint = getNavigation(page, "Main").getByRole("link", { name: "Imprint" });
+		const links = getNavigation(page, "Main")
+			.getByRole("listitem")
+			.filter({ has: page.getByRole("button", { name: "More" }) })
+			.getByRole("link");
 
 		await expect(button).toHaveAttribute("aria-expanded", "false");
-		await expect(imprint).toHaveCount(0);
+		await expect(links).toHaveCount(0);
 
 		await button.focus();
 		await page.keyboard.press("Enter");
 
 		await expect(button).toHaveAttribute("aria-expanded", "true");
-		await expect(imprint).toBeVisible();
+		await expect(links.first()).toBeVisible();
 
 		/** The links follow the button in the document, which the pattern relies on, so they must not be in a portal. */
 		await page.keyboard.press("Tab");
-		await expect(imprint).toBeFocused();
+		await expect(links.first()).toBeFocused();
 	});
 
 	test("closes with Escape and focuses the button", async ({ page }) => {
@@ -112,7 +115,7 @@ test.describe("navigation menu", () => {
 
 		const button = await getMoreButton(page);
 		await button.click();
-		await getNavigation(page, "Main").getByRole("link", { name: "Imprint" }).focus();
+		await getNavigation(page, "Main").getByRole("link", { name: "Accessibility statement" }).focus();
 		await page.keyboard.press("Escape");
 
 		await expect(button).toHaveAttribute("aria-expanded", "false");
@@ -145,10 +148,10 @@ test.describe("navigation menu", () => {
 
 		const button = await getMoreButton(page);
 		await button.click();
-		await getNavigation(page, "Main").getByRole("link", { name: "Imprint" }).focus();
+		await getNavigation(page, "Main").getByRole("link", { name: "Accessibility statement" }).focus();
 		await page.keyboard.press("Enter");
 
-		await expect(page.getByRole("heading", { level: 1, name: "Imprint" })).toBeVisible();
+		await expect(page.getByRole("heading", { level: 1, name: "Accessibility statement" })).toBeVisible();
 		await expect(button).toHaveAttribute("aria-expanded", "false");
 		await expect(button).toBeFocused();
 	});
@@ -173,7 +176,7 @@ test.describe("navigation menu", () => {
 			await page.goto("/en");
 
 			await expect(getNavigation(page, "Main").getByText("More").filter({ visible: true })).toBeVisible();
-			await expect(getNavigation(page, "Main").getByRole("link", { name: "Imprint" })).toBeVisible();
+			await expect(getNavigation(page, "Main").getByRole("link", { name: "Accessibility statement" })).toBeVisible();
 			await expect(getNavigation(page, "Main").getByRole("button")).toHaveCount(0);
 		});
 	});
@@ -188,7 +191,7 @@ test.describe("navigation menu", () => {
 			await menuButton.click();
 			const button = await getMoreButton(page);
 			await button.click();
-			await getNavigation(page, "Main").getByRole("link", { name: "Imprint" }).focus();
+			await getNavigation(page, "Main").getByRole("link", { name: "Accessibility statement" }).focus();
 
 			await page.keyboard.press("Escape");
 			await expect(button).toHaveAttribute("aria-expanded", "false");
@@ -206,10 +209,10 @@ test.describe("navigation menu", () => {
 			const menuButton = await getMenuButton(page);
 			await menuButton.click();
 			await (await getMoreButton(page)).click();
-			await getNavigation(page, "Main").getByRole("link", { name: "Imprint" }).focus();
+			await getNavigation(page, "Main").getByRole("link", { name: "Accessibility statement" }).focus();
 			await page.keyboard.press("Enter");
 
-			await expect(page.getByRole("heading", { level: 1, name: "Imprint" })).toBeVisible();
+			await expect(page.getByRole("heading", { level: 1, name: "Accessibility statement" })).toBeVisible();
 			await expect(menuButton).toHaveAttribute("aria-expanded", "false");
 			await expect(menuButton).toBeFocused();
 

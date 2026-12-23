@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const pathnames = ["/en", "/en/imprint", "/de", "/de/imprint"];
+const pathnames = ["/en", "/en/accessibility", "/de", "/de/accessibility"];
 
 function getPathname(url: string | null | undefined, baseURL: string | undefined): string | null {
 	return url != null ? new URL(url, baseURL).pathname : null;
@@ -20,10 +20,10 @@ test.describe("canonical urls", () => {
 
 	const redirects = [
 		{ from: "/", to: "/en" },
-		{ from: "/imprint", to: "/en/imprint" },
+		{ from: "/accessibility", to: "/en/accessibility" },
 		{ from: "/en-GB", to: "/en/en-GB" },
-		{ from: "/en-GB/imprint", to: "/en/en-GB/imprint" },
-		{ from: "/de-AT/imprint", to: "/en/de-AT/imprint" },
+		{ from: "/en-GB/accessibility", to: "/en/en-GB/accessibility" },
+		{ from: "/de-AT/accessibility", to: "/en/de-AT/accessibility" },
 	];
 
 	for (const { from, to } of redirects) {
@@ -35,19 +35,19 @@ test.describe("canonical urls", () => {
 	}
 
 	test("redirects to the preferred language", async ({ baseURL, request }) => {
-		const response = await request.get("/imprint", { headers: { "Accept-Language": "de" }, maxRedirects: 0 });
+		const response = await request.get("/accessibility", { headers: { "Accept-Language": "de" }, maxRedirects: 0 });
 		expect(response.status()).toBe(307);
-		expect(getPathname(response.headers().location, baseURL)).toBe("/de/imprint");
+		expect(getPathname(response.headers().location, baseURL)).toBe("/de/accessibility");
 	});
 
 	test("internal locale redirects for rsc requests", async ({ baseURL, request }) => {
-		const response = await request.get("/en-GB/imprint", { headers: { RSC: "1" }, maxRedirects: 0 });
+		const response = await request.get("/en-GB/accessibility", { headers: { RSC: "1" }, maxRedirects: 0 });
 		expect(response.status()).toBe(307);
-		expect(getPathname(response.headers().location, baseURL)).toBe("/en/en-GB/imprint");
+		expect(getPathname(response.headers().location, baseURL)).toBe("/en/en-GB/accessibility");
 	});
 
 	test("internal locale is not reachable", async ({ page }) => {
-		const response = await page.goto("/en-GB/imprint");
+		const response = await page.goto("/en-GB/accessibility");
 		expect(response?.status()).toBe(404);
 	});
 });

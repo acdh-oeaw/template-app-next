@@ -100,6 +100,18 @@ describe.skipIf(Bun.which("helm") == null && process.env.CI == null)("chart", ()
 		}
 	});
 
+	test.each(Object.keys(deployments) as Array<keyof typeof deployments>)("%s only references its secrets", (key) => {
+		const resources = render(getChartValues(deployments[key], "1"), { A: "1" }, { B: "1" });
+		const secrets = new Set(resources.filter(({ kind }) => kind === "Secret").map(({ metadata }) => metadata.name));
+		const references = Array.from(
+			JSON.stringify(resources).matchAll(/"secretRef":\{"name":"(?<name>[^"]*)"/g),
+			(match) => match.groups!.name!,
+		);
+
+		expect(references).not.toBeEmpty();
+		expect(references.filter((name) => !secrets.has(name))).toStrictEqual([]);
+	});
+
 	test("names the secret after its values", () => {
 		const [first, second] = [render(base, { A: "1" }), render(base, { A: "2" })].map((resources) => {
 			const secret = findSecret(resources, "frontend-env-");
@@ -184,15 +196,26 @@ describe.skipIf(Bun.which("helm") == null && process.env.CI == null)("chart", ()
 	});
 
 	test("gives the variables of jobs only to the resources that reference their secret", () => {
-		const resources = render(base, { SERVICE_ID: "1" }, { TYPESENSE_INDEX_API_KEY: "index" });
+		const job = {
+			apiVersion: "batch/v1",
+			kind: "Job",
+			metadata: { name: "{{ .Values.name }}-job" },
+			spec: {
+				envFrom: [
+					{ secretRef: { name: '{{ include "app.envSecretName" . }}' } },
+					{ secretRef: { name: '{{ include "app.jobEnvSecretName" . }}' } },
+				],
+			},
+		};
+		const resources = render({ ...base, extraResources: [job] }, { SERVICE_ID: "1" }, { JOB_KEY: "key" });
 		const jobSecret = findSecret(resources, "frontend-job-env-");
 		const appSecret = findSecret(resources, "frontend-env-");
 
-		expect(jobSecret.data).toContainKey("TYPESENSE_INDEX_API_KEY");
-		expect(appSecret.data).not.toContainKey("TYPESENSE_INDEX_API_KEY");
+		expect(jobSecret.data).toContainKey("JOB_KEY");
+		expect(appSecret.data).not.toContainKey("JOB_KEY");
 		expect(JSON.stringify(find(resources, "Deployment"))).not.toContain(jobSecret.metadata.name);
-		expect(JSON.stringify(find(resources, "CronJob"))).toContain(`"name":"${jobSecret.metadata.name}"`);
-		expect(JSON.stringify(find(resources, "CronJob"))).toContain(`"name":"${appSecret.metadata.name}"`);
+		expect(JSON.stringify(find(resources, "Job"))).toContain(`"name":"${jobSecret.metadata.name}"`);
+		expect(JSON.stringify(find(resources, "Job"))).toContain(`"name":"${appSecret.metadata.name}"`);
 	});
 
 	/** Kubernetes rejects longer names of cronjobs, whose jobs add a suffix. */

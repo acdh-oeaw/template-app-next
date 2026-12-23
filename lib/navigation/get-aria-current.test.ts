@@ -25,7 +25,7 @@ describe("getAriaCurrent", () => {
 	});
 
 	test("does not mark links to other pages", () => {
-		expect(check("/about", "/imprint")).toBeUndefined();
+		expect(check("/about", "/accessibility")).toBeUndefined();
 		expect(check("/postscript", "/posts")).toBeUndefined();
 	});
 });

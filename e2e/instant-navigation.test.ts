@@ -13,11 +13,11 @@ test.describe("instant navigation", () => {
 		await instant(
 			page,
 			async () => {
-				await page.goto("/en/imprint");
+				await page.goto("/en/accessibility");
 
 				await expect(page.getByRole("banner")).toBeVisible();
 				await expect(getLocaleLink(page, "Deutsch (German)")).toBeVisible();
-				await expect(page.getByRole("heading", { level: 1, name: "Imprint" })).toBeVisible();
+				await expect(page.getByRole("heading", { level: 1, name: "Accessibility statement" })).toBeVisible();
 				await expect(page.getByRole("contentinfo")).toBeVisible();
 			},
 			{ baseURL },
@@ -28,21 +28,21 @@ test.describe("instant navigation", () => {
 		await page.goto("/en");
 
 		await instant(page, async () => {
-			await page.getByRole("contentinfo").getByRole("link", { name: "Imprint" }).click();
-			await page.waitForURL((url) => url.pathname === "/en/imprint");
+			await page.getByRole("contentinfo").getByRole("link", { name: "Accessibility statement" }).click();
+			await page.waitForURL((url) => url.pathname === "/en/accessibility");
 
-			await expect(page.getByRole("heading", { level: 1, name: "Imprint" })).toBeVisible();
+			await expect(page.getByRole("heading", { level: 1, name: "Accessibility statement" })).toBeVisible();
 		});
 	});
 
 	test("switching the locale shows the destination page", async ({ page }) => {
-		await page.goto("/en/imprint");
+		await page.goto("/en/accessibility");
 
 		await instant(page, async () => {
 			await getLocaleLink(page, "Deutsch (German)").click();
-			await page.waitForURL((url) => url.pathname === "/de/imprint");
+			await page.waitForURL((url) => url.pathname === "/de/accessibility");
 
-			await expect(page.getByRole("heading", { level: 1, name: "Impressum" })).toBeVisible();
+			await expect(page.getByRole("heading", { level: 1, name: "Erklärung zur Barrierefreiheit" })).toBeVisible();
 		});
 	});
 });

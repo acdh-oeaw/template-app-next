@@ -4,15 +4,22 @@ import de from "#/content/de/metadata.json";
 import en from "#/content/en/metadata.json";
 
 const locales = [
-	{ prefix: "/en", lang: "en-GB", og: "en_GB", alternate: "de_AT", meta: en, imprint: "Imprint" },
-	{ prefix: "/de", lang: "de-AT", og: "de_AT", alternate: "en_GB", meta: de, imprint: "Impressum" },
+	{ prefix: "/en", lang: "en-GB", og: "en_GB", alternate: "de_AT", meta: en, accessibility: "Accessibility statement" },
+	{
+		prefix: "/de",
+		lang: "de-AT",
+		og: "de_AT",
+		alternate: "en_GB",
+		meta: de,
+		accessibility: "Erklärung zur Barrierefreiheit",
+	},
 ];
 
 function getMeta(page: Page, key: string) {
 	return page.locator(`head meta[name="${key}"], head meta[property="${key}"]`);
 }
 
-for (const { prefix, lang, og, alternate, meta, imprint } of locales) {
+for (const { prefix, lang, og, alternate, meta, accessibility } of locales) {
 	test.describe(`metadata for ${lang}`, () => {
 		test("index page uses the site title", async ({ page }) => {
 			await page.goto(prefix);
@@ -21,14 +28,14 @@ for (const { prefix, lang, og, alternate, meta, imprint } of locales) {
 			await expect(getMeta(page, "og:title")).toHaveAttribute("content", meta.title);
 		});
 
-		test("imprint page uses the title template", async ({ page }) => {
-			await page.goto(`${prefix}/imprint`);
+		test("accessibility page uses the title template", async ({ page }) => {
+			await page.goto(`${prefix}/accessibility`);
 
-			await expect(page).toHaveTitle(`${imprint} | ${meta.title}`);
-			await expect(getMeta(page, "og:title")).toHaveAttribute("content", imprint);
+			await expect(page).toHaveTitle(`${accessibility} | ${meta.title}`);
+			await expect(getMeta(page, "og:title")).toHaveAttribute("content", accessibility);
 		});
 
-		for (const pathname of [prefix, `${prefix}/imprint`]) {
+		for (const pathname of [prefix, `${prefix}/accessibility`]) {
 			test(`${pathname} is localized`, async ({ baseURL, page }) => {
 				await page.goto(pathname);
 
@@ -47,8 +54,8 @@ for (const { prefix, lang, og, alternate, meta, imprint } of locales) {
 		}
 
 		test("links a localized OpenGraph image", async ({ baseURL, page, request }) => {
-			/** The imprint page sets its own `openGraph`, which replaces that of the layout. */
-			for (const pathname of [prefix, `${prefix}/imprint`]) {
+			/** The accessibility page sets its own `openGraph`, which replaces that of the layout. */
+			for (const pathname of [prefix, `${prefix}/accessibility`]) {
 				await page.goto(pathname);
 
 				const url = await getMeta(page, "og:image").getAttribute("content");
@@ -66,7 +73,7 @@ for (const { prefix, lang, og, alternate, meta, imprint } of locales) {
 		});
 
 		test("describes the website with JSON-LD", async ({ baseURL, page }) => {
-			await page.goto(`${prefix}/imprint`);
+			await page.goto(`${prefix}/accessibility`);
 
 			const script = page.locator('script[type="application/ld+json"]');
 			await expect(script).toHaveCount(1);

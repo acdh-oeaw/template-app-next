@@ -69,22 +69,18 @@ export const features = {
 			"Remove the contact form section from `readme.md`.",
 		],
 	},
-	"i18n-routing": {
+	imprint: {
 		kind: "opt-out",
 		description:
-			"A url per language, like `/en/about`, with a locale switcher. Remove it for an app in one language, which keeps next-intl for its messages.",
-		paths: [
-			"components/locale-switcher/",
-			"e2e/i18n.test.ts",
-			"e2e/locale-switcher.test.ts",
-			"lib/i18n/routing.ts",
-			"proxy.ts",
-		],
+			"Imprint page with the text of the ACDH imprint service, for the Redmine service id of the app. Websites need an imprint, so without it, link to one that applies to the app, or write a page.",
+		paths: ["app/[locale]/imprint/", "e2e/imprint.test.ts", "lib/imprint/"],
 		dependencies: [],
 		composeServices: [],
 		steps: [
-			'Ask which locale to keep, then follow "One language, without i18n routing" in `readme.md`, which also moves `app/[locale]/` to `app/`, and removes the other locales.',
-			'Remove the "Localized urls" section from `readme.md`, whose options no longer apply.',
+			"Remove the imprint link from the expected links in `e2e/navigation.test.ts`.",
+			"Remove the imprint section from `readme.md`.",
+			"Keep `SERVICE_ID`, which also labels the resources of deployments.",
+			"Tell the user that the app has no imprint anymore, and ask what to link to instead.",
 		],
 	},
 	opentelemetry: {
@@ -126,6 +122,8 @@ export const features = {
 			"Remove the `search:index` script from `package.json`, and `scripts/search-index.ts` from the overrides in `configs/oxlint.config.ts`.",
 			"Remove the search link from the expected links in `e2e/navigation.test.ts`, and the `/en/search` pages from `e2e/accessibility.test.ts`.",
 			"Remove the `typesense` volume from `docker/compose.yaml`.",
+			"Remove `createSearchIndexCronJob()`, and the `extraResources` that use it, from `configs/deployments.ts`.",
+			"Remove `scripts/search-index.ts` from `Dockerfile` and `.dockerignore`. Also remove the `COPY` of `jobs/` from `Dockerfile`, unless another script is bundled into it.",
 			"Remove the search section from `readme.md`.",
 		],
 	},

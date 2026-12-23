@@ -19,10 +19,10 @@ async function gotoHydrated(page: Page, pathname: string): Promise<void> {
 
 test.describe("locale switcher", () => {
 	test("links to the current page in every locale", async ({ page }) => {
-		await page.goto("/en/imprint");
+		await page.goto("/en/accessibility");
 
-		await expect(getLink(page, "English")).toHaveAttribute("href", "/en/imprint");
-		await expect(getLink(page, "Deutsch (German)")).toHaveAttribute("href", "/de/imprint");
+		await expect(getLink(page, "English")).toHaveAttribute("href", "/en/accessibility");
+		await expect(getLink(page, "Deutsch (German)")).toHaveAttribute("href", "/de/accessibility");
 	});
 
 	test("marks the current locale", async ({ page }) => {
@@ -44,13 +44,13 @@ test.describe("locale switcher", () => {
 	});
 
 	test("switches the locale", async ({ page }) => {
-		await page.goto("/en/imprint");
+		await page.goto("/en/accessibility");
 
 		await getLink(page, "Deutsch (German)").click();
 
-		await expect(page).toHaveURL(/\/de\/imprint$/);
+		await expect(page).toHaveURL(/\/de\/accessibility$/);
 		await expect(page.locator("html")).toHaveAttribute("lang", "de-AT");
-		await expect(page.getByRole("heading", { level: 1, name: "Impressum" })).toBeVisible();
+		await expect(page.getByRole("heading", { level: 1, name: "Erklärung zur Barrierefreiheit" })).toBeVisible();
 	});
 
 	/** The strings are in the browser bundle, because the inline script of `LocalizedStringProvider` cannot change. */
@@ -68,12 +68,12 @@ test.describe("locale switcher", () => {
 	});
 
 	test("keeps focus on the switcher", async ({ page }) => {
-		await gotoHydrated(page, "/en/imprint");
+		await gotoHydrated(page, "/en/accessibility");
 
 		await getLink(page, "Deutsch (German)").focus();
 		await page.keyboard.press("Enter");
 
-		await expect(page.getByRole("heading", { level: 1, name: "Impressum" })).toBeVisible();
+		await expect(page.getByRole("heading", { level: 1, name: "Erklärung zur Barrierefreiheit" })).toBeVisible();
 		await expect(getLink(page, "Deutsch")).toBeFocused();
 
 		await page.keyboard.press("Shift+Tab");
@@ -81,14 +81,14 @@ test.describe("locale switcher", () => {
 	});
 
 	test("announces the new page", async ({ page }) => {
-		await gotoHydrated(page, "/en/imprint");
+		await gotoHydrated(page, "/en/accessibility");
 
 		await getLink(page, "Deutsch (German)").focus();
 		await page.keyboard.press("Enter");
 
 		await expect(page.locator("html")).toHaveAttribute("lang", "de-AT");
 		/** The route announcer of Next.js, in a shadow root. */
-		await expect(page.getByRole("alert")).toHaveText("Impressum");
+		await expect(page.getByRole("alert")).toHaveText("Erklärung zur Barrierefreiheit");
 	});
 
 	test("does not move focus on later navigations", async ({ page }) => {
@@ -97,11 +97,13 @@ test.describe("locale switcher", () => {
 		await getLink(page, "Deutsch (German)").click();
 		await expect(page).toHaveURL(/\/de\?hydrated=?$/);
 
-		await page.getByRole("contentinfo").getByRole("link", { name: "Impressum" }).focus();
+		await page.getByRole("contentinfo").getByRole("link", { name: "Erklärung zur Barrierefreiheit" }).focus();
 		await page.keyboard.press("Enter");
 
-		await expect(page.getByRole("heading", { level: 1, name: "Impressum" })).toBeVisible();
-		await expect(page.getByRole("contentinfo").getByRole("link", { name: "Impressum" })).toBeFocused();
+		await expect(page.getByRole("heading", { level: 1, name: "Erklärung zur Barrierefreiheit" })).toBeVisible();
+		await expect(
+			page.getByRole("contentinfo").getByRole("link", { name: "Erklärung zur Barrierefreiheit" }),
+		).toBeFocused();
 	});
 
 	test("remembers the selected locale", async ({ page }) => {
@@ -115,15 +117,15 @@ test.describe("locale switcher", () => {
 	});
 
 	test("keeps search params from the initial url", async ({ page }) => {
-		await page.goto("/en/imprint?tag=a&tag=b&q=x%26y");
+		await page.goto("/en/accessibility?tag=a&tag=b&q=x%26y");
 
 		const search = "?tag=a&tag=b&q=x%26y";
-		await expect(getLink(page, "Deutsch (German)")).toHaveAttribute("href", `/de/imprint${search}`);
+		await expect(getLink(page, "Deutsch (German)")).toHaveAttribute("href", `/de/accessibility${search}`);
 
 		await getLink(page, "Deutsch (German)").click();
 
-		await expect(page).toHaveURL(new RegExp(`/de/imprint\\${search}$`));
-		await expect(page.getByRole("heading", { level: 1, name: "Impressum" })).toBeVisible();
+		await expect(page).toHaveURL(new RegExp(`/de/accessibility\\${search}$`));
+		await expect(page.getByRole("heading", { level: 1, name: "Erklärung zur Barrierefreiheit" })).toBeVisible();
 	});
 
 	test("keeps search params on the index page", async ({ page }) => {
@@ -160,8 +162,8 @@ test.describe("locale switcher", () => {
 			errors.push(error.message);
 		});
 
-		await page.goto("/en/imprint?q=1");
-		await expect(getLink(page, "Deutsch (German)")).toHaveAttribute("href", "/de/imprint?q=1");
+		await page.goto("/en/accessibility?q=1");
+		await expect(getLink(page, "Deutsch (German)")).toHaveAttribute("href", "/de/accessibility?q=1");
 
 		expect(errors).toStrictEqual([]);
 	});
@@ -170,20 +172,20 @@ test.describe("locale switcher", () => {
 		test.use({ javaScriptEnabled: false });
 
 		test("switches the locale without client-side javascript", async ({ page }) => {
-			await page.goto("/en/imprint");
+			await page.goto("/en/accessibility");
 
 			await getLink(page, "Deutsch (German)").click();
 
-			await expect(page).toHaveURL(/\/de\/imprint$/);
-			await expect(page.getByRole("heading", { level: 1, name: "Impressum" })).toBeVisible();
+			await expect(page).toHaveURL(/\/de\/accessibility$/);
+			await expect(page.getByRole("heading", { level: 1, name: "Erklärung zur Barrierefreiheit" })).toBeVisible();
 		});
 	});
 
 	test("is part of the prerendered html, without request-time data", async ({ request }) => {
-		const response = await request.get("/en/imprint?q=1");
+		const response = await request.get("/en/accessibility?q=1");
 
 		const html = await response.text();
-		expect(html).toContain('href="/de/imprint"');
-		expect(html).not.toContain('href="/de/imprint?q=1"');
+		expect(html).toContain('href="/de/accessibility"');
+		expect(html).not.toContain('href="/de/accessibility?q=1"');
 	});
 });

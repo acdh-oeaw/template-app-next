@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import de from "#/content/de/metadata.json";
 
 test.describe("app shell", () => {
-	for (const pathname of ["/en", "/en/imprint", "/en/does-not-exist", "/de", "/de/imprint"]) {
+	for (const pathname of ["/en", "/en/accessibility", "/en/does-not-exist", "/de", "/de/accessibility"]) {
 		test(`${pathname} has a header and footer`, async ({ page }) => {
 			await page.goto(pathname);
 
@@ -25,9 +25,9 @@ test.describe("app shell", () => {
 	test("links navigate within the current locale", async ({ page }) => {
 		await page.goto("/de");
 
-		await page.getByRole("contentinfo").getByRole("link", { name: "Impressum" }).click();
-		await expect(page).toHaveURL(/\/de\/imprint$/);
-		await expect(page.getByRole("heading", { level: 1, name: "Impressum" })).toBeVisible();
+		await page.getByRole("contentinfo").getByRole("link", { name: "Erklärung zur Barrierefreiheit" }).click();
+		await expect(page).toHaveURL(/\/de\/accessibility$/);
+		await expect(page.getByRole("heading", { level: 1, name: "Erklärung zur Barrierefreiheit" })).toBeVisible();
 
 		await page.getByRole("banner").getByRole("link", { name: "ACDH-App" }).click();
 		await expect(page).toHaveURL(/\/de$/);
@@ -39,9 +39,9 @@ test.describe("app shell", () => {
 		 */
 		await expect(page.getByRole("contentinfo")).toBeVisible();
 
-		await page.getByRole("contentinfo").getByRole("link", { name: "Erklärung zur Barrierefreiheit" }).click();
-		await expect(page).toHaveURL(/\/de\/accessibility$/);
-		await expect(page.getByRole("heading", { level: 1, name: "Erklärung zur Barrierefreiheit" })).toBeVisible();
+		await page.getByRole("banner").getByRole("link", { name: "Über uns" }).click();
+		await expect(page).toHaveURL(/\/de\/about$/);
+		await expect(page.getByRole("heading", { level: 1, name: "Über uns" })).toBeVisible();
 	});
 
 	test("footer links to the social media profiles", async ({ page }) => {

@@ -65,8 +65,8 @@ test.describe("skip link", () => {
 	test("targets the visible page after client-side navigation", async ({ page }) => {
 		await page.goto("/en");
 
-		await page.getByRole("contentinfo").getByRole("link", { name: "Imprint" }).click();
-		await expect(page.getByRole("heading", { level: 1, name: "Imprint" })).toBeVisible();
+		await page.getByRole("contentinfo").getByRole("link", { name: "Accessibility statement" }).click();
+		await expect(page.getByRole("heading", { level: 1, name: "Accessibility statement" })).toBeVisible();
 		await activateSkipLink(page);
 		await expect(page.getByRole("main")).toBeFocused();
 

@@ -89,6 +89,13 @@ build time, like every public variable.
 The end-to-end tests build the app with a stand-in for the Matomo server, [`e2e/matomo-server.ts`](e2e/matomo-server.ts),
 which listens on the port after `PORT`, so that they never send page views to a real one.
 
+## Imprint
+
+[`app/[locale]/imprint/`](app/[locale]/imprint/) shows the text of the
+[ACDH imprint service](https://github.com/acdh-oeaw/imprint-service) for the Redmine service id of the app, in
+`SERVICE_ID`. The page is prerendered, so the service must be available when building. In development, it is the default
+imprint, and the end-to-end tests use a placeholder. Apps without it need another imprint to link to.
+
 ## Contact form
 
 [`app/[locale]/contact/`](app/[locale]/contact/) is an example of the [layering in `AGENTS.md`](AGENTS.md#services): the
@@ -343,7 +350,7 @@ app/[locale]/
   (default)/
     layout.tsx          current shell: min-h-full, header, footer
     (index)/page.tsx
-    imprint/page.tsx
+    about/page.tsx
     not-found.tsx
   (fullscreen)/
     layout.tsx          h-full shell, different footer
@@ -397,7 +404,9 @@ language of the app. Apps with many languages can leave them out, with `locales:
 
 Pages are in `app/[locale]/`, and every url starts with a language prefix, like `/en/about`. Routes in `href()` leave
 out the `[locale]` segment, and `<Link>`, `redirect()` and `getPathname()` from `lib/navigation/navigation.ts` add the
-prefix back. Apps that don't need a url per language have three options.
+prefix back. Apps that don't need a url per language have three options. For an app in one language, prefer
+[a prefix later](#one-language-with-a-prefix-later), which keeps the routes and the code that apps share with the
+template. Removing i18n routing moves every page, and is hard to undo.
 
 ### Locale from a cookie
 
@@ -415,11 +424,15 @@ a cookie, and for one locale per domain. Because urls are no longer unique per l
 
 ### One language, with a prefix later
 
-Keep one locale in `lib/i18n/locales.ts`, delete the other message files, like `messages/de.po`, and set
+Keep one locale in `lib/i18n/locales.ts`, delete the message files and content of the others, and set
 `localePrefix: { mode: "as-needed", prefixes }` in `lib/i18n/routing.ts`. The default locale has no prefix, so no url
-has one, and `/en/about` redirects to `/about`. `href()` and its routes are unchanged, and adding a language later only
-adds urls with its prefix. next-intl does not document this case, and the proxy still runs for every page.
+has one, and a url with its prefix, like `/en/about`, redirects to `/about`. `href()` and its routes are unchanged, and
+adding a language later only adds urls with its prefix. next-intl does not document this case, and the proxy still runs for every page.
 
+- Always keep `messages/en.po`, also when the app is not in English: messages in the code are in English, which is the
+  `sourceLocale` in `lib/i18n/extractor-config.ts`
+- Use `/og-image` as the url of the Open Graph image in `lib/metadata/create-page-metadata.ts`, instead of `prefixes`,
+  so that it does not redirect
 - Delete `components/locale-switcher/` and `e2e/locale-switcher.test.ts`, and remove `<LocaleSwitcher />` from
   `components/header.tsx`
 - Replace the removed locale in `lib/navigation/navigation.test-d.tsx`
@@ -438,8 +451,9 @@ the routes as they are, and the navigation functions wrap Next.js instead of nex
    delete it
 2. In `app/layout.tsx` and `app/og-image/route.tsx`, remove `generateStaticParams()`, the `params` and the
    `hasLocale()` checks, and use `defaultLocale`
-3. Keep one locale in `lib/i18n/locales.ts`, delete the other message files and content, like `messages/de.po` and
-   `content/de/`, and return `defaultLocale` from `lib/i18n/request.ts`, instead of reading `next/root-params`
+3. Keep one locale in `lib/i18n/locales.ts`, delete the message files and content of the others, except
+   `messages/en.po`, which has the messages in the code, and return `defaultLocale` from `lib/i18n/request.ts`, instead
+   of reading `next/root-params`
 4. Delete `proxy.ts`, `lib/i18n/routing.ts` and `components/locale-switcher/`, and remove `<LocaleSwitcher />` from
    `components/header.tsx`
 5. In `lib/navigation/href.ts`, change the root param of `Routes` from `"locale"` to `never`
@@ -494,8 +508,9 @@ To download the snapshots of a run that has already finished, for example after 
 ## Continuous integration
 
 [`.github/workflows/validate.yaml`](.github/workflows/validate.yaml) runs static checks and end-to-end tests on pull
-requests and pushes to `main` and `development`. [`.github/actions/setup`](.github/actions/setup/action.yaml) installs dependencies, and
-the Bun version from `devEngines` in `package.json`.
+requests and pushes to `main` and `development`. Pull requests also build the Docker image, without pushing it, because
+the end-to-end tests don't use the `Dockerfile`. [`.github/actions/setup`](.github/actions/setup/action.yaml) installs
+dependencies, and the Bun version from `devEngines` in `package.json`.
 
 `bun run env:sync` does nothing in CI, so add variables that are required for the build to the `env` of the `e2e` job.
 When a test fails, the Playwright report is uploaded as a workflow artifact.
