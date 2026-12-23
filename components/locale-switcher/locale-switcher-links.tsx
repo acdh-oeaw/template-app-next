@@ -2,7 +2,7 @@
 
 import { useLocale, useExtracted as useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { Fragment, type ReactNode, Suspense, useEffect, useRef } from "react";
+import { Fragment, type ReactNode, Suspense, useEffect, useRef, useState } from "react";
 
 import { Link } from "#/components/link.tsx";
 import { getLanguage, type Locale, locales } from "#/lib/i18n/locales.ts";
@@ -88,32 +88,45 @@ function LocaleLinks(props: Readonly<LocaleLinksProps>): ReactNode {
 	);
 }
 
-interface LocaleLinksWithSearchParamsProps {
-	glosses: Glosses;
-	pathname: Href;
+interface SearchParamsObserverProps {
+	onChange: (searchParams: URLSearchParams) => void;
 }
 
-function LocaleLinksWithSearchParams(props: Readonly<LocaleLinksWithSearchParamsProps>): ReactNode {
-	const { glosses, pathname } = props;
+function SearchParamsObserver(props: Readonly<SearchParamsObserverProps>): ReactNode {
+	const { onChange } = props;
 
 	const searchParams = useSearchParams();
 
-	return <LocaleLinks glosses={glosses} href={withSearchParams(pathname, searchParams)} />;
+	useEffect(() => {
+		onChange(searchParams);
+	}, [onChange, searchParams]);
+
+	return null;
 }
+
+const emptySearchParams = new URLSearchParams();
 
 interface LocaleLinksWithPathnameProps {
 	glosses: Glosses;
 }
 
+/**
+ * Only the observer suspends, not the links. As the fallback of a boundary, the prerendered links would be replaced
+ * when hydrating, and a click that starts before and ends after that is lost.
+ */
 function LocaleLinksWithPathname(props: Readonly<LocaleLinksWithPathnameProps>): ReactNode {
 	const { glosses } = props;
 
 	const pathname = usePathname();
+	const [searchParams, setSearchParams] = useState<URLSearchParams>(emptySearchParams);
 
 	return (
-		<Suspense fallback={<LocaleLinks glosses={glosses} href={pathname} />}>
-			<LocaleLinksWithSearchParams glosses={glosses} pathname={pathname} />
-		</Suspense>
+		<Fragment>
+			<LocaleLinks glosses={glosses} href={withSearchParams(pathname, searchParams)} />
+			<Suspense fallback={null}>
+				<SearchParamsObserver onChange={setSearchParams} />
+			</Suspense>
+		</Fragment>
 	);
 }
 
@@ -126,7 +139,7 @@ interface LocaleSwitcherLinksProps {
  * params are added in the browser. This keeps pages static, and the links work before hydration.
  *
  * The pathname is known when prerendering, except for dynamic params missing from `generateStaticParams`. These need
- * their own boundary, because `usePathname` would suspend in the fallback of the inner boundary, and fail the build.
+ * their own boundary, because `usePathname` suspends, which would fail the build.
  */
 export function LocaleSwitcherLinks(props: Readonly<LocaleSwitcherLinksProps>): ReactNode {
 	const { glosses } = props;

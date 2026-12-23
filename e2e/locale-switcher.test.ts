@@ -168,6 +168,26 @@ test.describe("locale switcher", () => {
 		expect(errors).toStrictEqual([]);
 	});
 
+	/** A browser only fires a click when the element that was pressed still exists when the button is released. */
+	test("switches the locale when the link is pressed before hydration", async ({ page }) => {
+		const { promise: scriptsReleased, resolve: releaseScripts } = Promise.withResolvers<undefined>();
+		await page.route("**/_next/static/chunks/*.js", async (route) => {
+			await scriptsReleased;
+			await route.continue();
+		});
+
+		await page.goto("/en/accessibility?hydrated", { waitUntil: "commit" });
+		await expect(getLink(page, "Deutsch (German)")).toBeVisible();
+		await getLink(page, "Deutsch (German)").hover();
+		await page.mouse.down();
+
+		releaseScripts(undefined);
+		await expect(getLink(page, "Deutsch (German)")).toHaveAttribute("href", /\?hydrated=?$/);
+		await page.mouse.up();
+
+		await expect(page).toHaveURL(/\/de\/accessibility\?hydrated=?$/);
+	});
+
 	test.describe("in the static shell", () => {
 		test.use({ javaScriptEnabled: false });
 
