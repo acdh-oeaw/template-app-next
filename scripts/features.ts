@@ -8,6 +8,7 @@ import { $ } from "bun";
 import { excludedPaths, getMatrix, getPatchPath, setMatrix, workflowPath } from "#/configs/feature-patches.ts";
 import { type Feature, features, type OptInFeature } from "#/configs/features.ts";
 import { fromRoot } from "#/configs/paths.ts";
+import template from "#/configs/template.json";
 
 const usage = `Usage: bun run feature <command> <name>
 
@@ -19,7 +20,7 @@ const usage = `Usage: bun run feature <command> <name>
 
 After resolving the conflicts of a patch, run \`apply\` or \`edit\` again with --continue.`;
 
-const templateUrl = "https://github.com/acdh-oeaw/template-app-next.git";
+const templateUrl = template.repository;
 
 /** Independent of the git config of the user, like `diff.mnemonicPrefix`. */
 const diffOptions = ["--binary", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/"];

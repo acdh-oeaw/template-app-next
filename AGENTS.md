@@ -166,7 +166,7 @@ Return expected outcomes, which the caller decides how to handle, as a discrimin
 
 ## Optional features
 
-`configs/features.ts` lists the optional features. Opt-out features are in the template, and apps remove those they don't need: follow `.claude/skills/remove-feature/SKILL.md`. Opt-in features are patches in `features/`, and apps add those they need: follow `.claude/skills/add-feature/SKILL.md`. To set up a new app from the template, which adds and removes features, follow `.claude/skills/template-setup/SKILL.md`.
+`configs/features.ts` lists the optional features. Opt-out features are in the template, and apps remove those they don't need: follow `.claude/skills/remove-feature/SKILL.md`. Opt-in features are patches in `features/`, and apps add those they need: follow `.claude/skills/add-feature/SKILL.md`. To set up a new app from the template, which adds and removes features, follow `.claude/skills/template-setup/SKILL.md`. To update an app with later changes of the template, follow `.claude/skills/update-template/SKILL.md`.
 
 Make a feature opt-out when most apps keep it, and opt-in otherwise, like one that needs infrastructure that few apps use.
 

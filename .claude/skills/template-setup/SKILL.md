@@ -7,7 +7,7 @@ description: Set up a new app created from this template, by choosing which opti
 
 Run this once, in a new repository created from the template. It adds and removes features, so ask before anything else, and change nothing until the user has answered.
 
-1. Check that this is a fresh copy: the `name` in `package.json` is `@acdh-oeaw/template-app-next`. Otherwise ask whether to continue.
+1. Check that this is a fresh copy: the `name` in `package.json` is `@acdh-oeaw/template-app-next`. Otherwise ask whether to continue. Find the commit of the template that the app was created from, as described in step 2 and 3 of the `update-template` skill, and set it as `commit` in `configs/template.json`, once the user has answered the questions below.
 2. Ask in one round:
    - Which opt-out features to keep, as a multiple choice of the features with `kind: "opt-out"` in `configs/features.ts`, with their descriptions
    - Which opt-in features to add, as a multiple choice of the features with `kind: "opt-in"`, with their descriptions

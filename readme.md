@@ -76,6 +76,15 @@ bun run feature edit <name>   # applies the patch, merging when it doesn't apply
 bun run feature save <name>   # writes the patch, and reverts the changes
 ```
 
+## Updates from the template
+
+Apps are copies of the template, so they don't get its later changes by themselves. Ask an agent to update the app, which
+follows the [`update-template` skill](.claude/skills/update-template/SKILL.md): it lists what changed in the template
+since the `commit` in [`configs/template.json`](configs/template.json), and picks the changes that concern the app. The
+setup sets this commit, and each update moves it.
+
+Every commit on `main` of the template is therefore one logical change, which apps can pick or skip.
+
 ## Analytics
 
 [`components/analytics.tsx`](components/analytics.tsx) tracks page views with [Matomo](https://matomo.org), also
@@ -514,6 +523,24 @@ dependencies, and the Bun version from `devEngines` in `package.json`.
 
 `bun run env:sync` does nothing in CI, so add variables that are required for the build to the `env` of the `e2e` job.
 When a test fails, the Playwright report is uploaded as a workflow artifact.
+
+Actions are pinned to a commit, because the workflows handle secrets, and a tag can be moved. To update one, replace the
+hash and the version in the comment with those of the new release:
+
+```sh
+git ls-remote --tags https://github.com/actions/checkout.git "v7*"
+```
+
+An annotated tag is listed twice. Use the hash of the line that ends with `^{}`.
+
+## Security headers
+
+[`next.config.ts`](next.config.ts) sets `x-content-type-options`, `referrer-policy`, and a `content-security-policy` that
+only lets the app itself embed its pages. To allow another site to embed them, add it to `frame-ancestors`. Traefik sets
+`strict-transport-security`, see [Ingress](#ingress).
+
+The policy does not limit scripts, so it does not protect from cross-site scripting. That needs a nonce for the inline
+scripts of Next.js, which prerendered pages cannot have, because it must be new for each request.
 
 ## Docker
 
