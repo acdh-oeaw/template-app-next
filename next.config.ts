@@ -64,21 +64,31 @@ export default function createConfig(phase: string): NextConfig {
 			define,
 		},
 		/**
-		 * Disallowing crawling in `robots.txt` does not prevent indexing: crawlers can still list linked urls, because they
-		 * never see a `noindex`. The header also covers static files and error responses.
-		 *
-		 * @see {@link https://developers.google.com/search/docs/crawling-indexing/block-indexing}
+		 * Also for static files and error responses. Traefik sets `strict-transport-security`. The policy leaves out
+		 * scripts and styles: allowing Next.js's inline scripts needs a nonce, which prerendered pages cannot have.
 		 */
 		headers() {
-			const headers =
-				env.SEARCH_ENGINE_INDEXING === "allowed"
-					? []
-					: [{ source: "/:path*", headers: [{ key: "x-robots-tag", value: "noindex, nofollow" }] }];
+			const headers = [
+				{ key: "content-security-policy", value: "base-uri 'self'; frame-ancestors 'self'; object-src 'none'" },
+				{ key: "referrer-policy", value: "strict-origin-when-cross-origin" },
+				{ key: "x-content-type-options", value: "nosniff" },
+			];
 
-			return Promise.resolve(headers);
+			/**
+			 * Disallowing crawling in `robots.txt` does not prevent indexing: crawlers can still list linked urls, because
+			 * they never see a `noindex`.
+			 *
+			 * @see {@link https://developers.google.com/search/docs/crawling-indexing/block-indexing}
+			 */
+			if (env.SEARCH_ENGINE_INDEXING !== "allowed") {
+				headers.push({ key: "x-robots-tag", value: "noindex, nofollow" });
+			}
+
+			return Promise.resolve([{ source: "/:path*", headers }]);
 		},
 		output: env.BUILD_MODE,
 		partialPrefetching: true,
+		poweredByHeader: false,
 		reactCompiler: true,
 		turbopack: {
 			rules: {
