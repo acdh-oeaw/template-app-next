@@ -774,8 +774,9 @@ are removed.
   don't delete them either
 - A deployment that mounts a `ReadWriteOnce` volume needs the `Recreate` strategy, because the new pod may not be able to
   mount the volume while the old pod runs
-- Run database migrations in an init container. When it fails, the deployment rolls back, but not the database, so
-  migrations must be compatible with the previous version of the app
+- The deploy action does not run database migrations yet. Run them in a job before the rollout, not in an init container,
+  which runs in every pod, so that a failed migration stops the deployment before the app changes. A rollback does not
+  cover the database, so migrations must be compatible with the previous version of the app
 - The image only contains the Next.js server. A script needs to be bundled with `bun build` in the `Dockerfile`, and
   listed in `.dockerignore`, like `scripts/search-index.ts`
 - The root filesystem of the container is read-only. The app can write to `/tmp` and `.next/cache`, which are emptied
