@@ -64,7 +64,7 @@ export const features = {
 		dependencies: ["nodemailer"],
 		composeServices: ["mailpit"],
 		steps: [
-			"Remove the variables of the contact form and mail, and the `mailpit` service, from the `e2e` job in `.github/workflows/validate.yaml`.",
+			"Remove the variables of the contact form and mail from the `e2e` job in `.github/workflows/validate.yaml`.",
 			"Remove the contact link from the expected links in `e2e/navigation.test.ts`.",
 			"Remove the contact form section from `readme.md`.",
 		],
@@ -118,7 +118,7 @@ export const features = {
 		dependencies: [],
 		composeServices: ["typesense"],
 		steps: [
-			"Remove the Typesense variables, and the `typesense` service, from the `e2e` job in `.github/workflows/validate.yaml`.",
+			"Remove the Typesense variables from the `e2e` job in `.github/workflows/validate.yaml`.",
 			"Remove the `search:index` script from `package.json`, and `scripts/search-index.ts` from the overrides in `configs/oxlint.config.ts`.",
 			"Remove the search link from the expected links in `e2e/navigation.test.ts`, and the `/en/search` pages from `e2e/accessibility.test.ts`.",
 			"Remove the `typesense` volume from `docker/compose.yaml`.",

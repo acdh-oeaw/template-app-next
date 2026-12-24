@@ -70,21 +70,6 @@ jobs:
       matrix:
         # `none`, and each opt-in feature in `configs/features.ts`, which `bun test` checks.
         feature: [none, storybook]
-    # the services of `docker/compose.yaml` that the tests need.
-    services:
-      mailpit:
-        image: axllent/mailpit:v1.29.7
-        ports:
-          - 1025:1025
-          - 8025:8025
-      typesense:
-        image: typesense/typesense:30.2
-        # service containers cannot set the command, and the image has no `/data`.
-        env:
-          TYPESENSE_API_KEY: e2e
-          TYPESENSE_DATA_DIR: /tmp
-        ports:
-          - 8108:8108
     env:
       # `bun run env:sync` does not create `.env.local` in CI.
       NEXT_PUBLIC_APP_BASE_URL: http://localhost:3000
@@ -112,6 +97,10 @@ jobs:
           bun run --silent feature ci-env >> "$GITHUB_ENV"
         env:
           FEATURE: ${{ matrix.feature }}
+
+      # not service containers, which start before the patch of a feature can add one.
+      - if: ${{ hashFiles('docker/compose.yaml') != '' }}
+        run: docker compose --file docker/compose.yaml up --detach --wait
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

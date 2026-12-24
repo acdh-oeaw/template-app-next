@@ -1,7 +1,7 @@
 import { type APIRequestContext, expect } from "@playwright/test";
 import * as v from "valibot";
 
-/** The port of Mailpit's web ui and api in `docker/compose.yaml`, and in the `e2e` job in ci. */
+/** The port of Mailpit's web ui and api in `docker/compose.yaml`. */
 const mailpitUrl = "http://localhost:8025";
 
 const AddressSchema = v.object({ Name: v.string(), Address: v.string() });
