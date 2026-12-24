@@ -107,6 +107,21 @@
 - [ ] Remove `lib/browser/defer-message-port-messages-in-bfcache.ts` once Firefox fixes
       https://bugzilla.mozilla.org/show_bug.cgi?id=2077455. Playwright cannot test bfcache restores, so check manually in
       a production build: leave the site with a mouse click on a React Aria link, go back, then follow a client link
+- [ ] Opt-in feature: content managed with [`@acdh-oeaw/cms`](https://github.com/acdh-oeaw/cms), in a pull request of its
+      own, once the package supports translated content
+  - [ ] Point to the notes for agents that the package ships, as its readme recommends, in a section of `AGENTS.md`:
+        "Before changing content, its schema, or code which reads it, read `node_modules/@acdh-oeaw/cms/agents.md`"
+  - [ ] The admin at `app/(admin)/admin/`, with its own root layout next to `app/[locale]/`, and the route handlers
+  - [ ] `proxy.ts` runs the proxies of next-intl and the cms, and skips `/media`. The one of the cms must run for all
+        pages, because it ends previews for users who lost access. `next.config.ts` wraps the config with `withCms()`
+  - [ ] Sample content: a news list and a detail page, without `generateStaticParams`, as `AGENTS.md` describes
+  - [ ] Keep the content in the repository of the app, so that publishing, which commits to `main`, also deploys.
+        Otherwise a restarted container shows prerendered pages from the build again, like lists. The build reads the
+        content from its checkout, so it needs no secrets. The cms must be allowed to push to a protected `main`
+  - [ ] Decide: images in the repository, or in S3 with imgproxy. Sign-in with GitHub, which every editor then needs an
+        account for, or a provider for ÖAW accounts in the package. Access to GitHub with a GitHub App, or a token
+  - [ ] End-to-end test that publishes a change, and checks that the first request shows it. The development sign-in is
+        refused in production builds, so create a session with `cms.getAuth().setSession()` instead
 
 ## Missing
 
