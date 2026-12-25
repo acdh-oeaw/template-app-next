@@ -1,6 +1,5 @@
+import type { HighlightSegment } from "@acdh-oeaw/typesense-lib";
 import { Fragment, type ReactNode } from "react";
-
-import type { HighlightSegment } from "#/lib/typesense/highlight.ts";
 
 interface HighlightedTextProps {
 	/** The highlight of a field, which search results leave out when the field does not match. */

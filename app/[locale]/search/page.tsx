@@ -14,6 +14,7 @@ import { href } from "#/lib/navigation/href.ts";
 import { getPathname } from "#/lib/navigation/navigation.ts";
 import { encodeSearchParams, parseSearchParams } from "#/lib/navigation/search-params.ts";
 import { getTypesenseSearchClient } from "#/lib/typesense/get-typesense-search-client.ts";
+import { documentsCollection } from "#/services/search/collection.ts";
 import { searchDocuments } from "#/services/search/search-documents.ts";
 
 interface SearchPageProps extends PageProps<"/[locale]/search"> {}
@@ -75,7 +76,7 @@ async function SearchResults(props: Readonly<SearchResultsProps>): Promise<React
 	const t = await getTranslations();
 	const result = await searchDocuments(
 		{ query: q, page },
-		{ client: getTypesenseSearchClient(), collection: env.TYPESENSE_COLLECTION },
+		{ collection: getTypesenseSearchClient().collection(documentsCollection, { name: env.TYPESENSE_COLLECTION }) },
 	);
 
 	switch (result.status) {

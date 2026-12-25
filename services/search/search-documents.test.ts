@@ -1,13 +1,15 @@
 import { describe, expect, test } from "bun:test";
 
-import { CollectionNotFoundError } from "#/lib/typesense/errors.ts";
-import type { TypesenseSearchClient } from "#/lib/typesense/search-client.ts";
+import { CollectionNotFoundError, type CollectionSearch } from "@acdh-oeaw/typesense-lib";
+
+import type { documentsCollection } from "#/services/search/collection.ts";
 import { searchDocuments } from "#/services/search/search-documents.ts";
 
-const collection = "test";
-
-function createFakeClient(search: () => Promise<unknown>): Pick<TypesenseSearchClient, "search"> {
-	return { search: search as TypesenseSearchClient["search"] };
+function createFakeCollection(
+	search: () => Promise<unknown>,
+): Pick<CollectionSearch<typeof documentsCollection>, "search"> {
+	/** The type of the results depends on the params of each search. */
+	return { search: search as () => Promise<never> };
 }
 
 describe("searchDocuments", () => {
@@ -18,27 +20,29 @@ describe("searchDocuments", () => {
 			distances: {},
 			isCurated: false,
 		};
-		const client = createFakeClient(() => Promise.resolve({ found: 41, outOf: 50, page: 2, hits: [hit], facets: {} }));
+		const collection = createFakeCollection(() =>
+			Promise.resolve({ found: 41, outOf: 50, page: 2, hits: [hit], facets: {} }),
+		);
 
-		const result = await searchDocuments({ query: "vienna", page: 2 }, { client, collection });
+		const result = await searchDocuments({ query: "vienna", page: 2 }, { collection });
 
 		expect(result).toStrictEqual({ status: "found", hits: [hit], total: 41, page: 2, pageCount: 3 });
 	});
 
 	test("reports a missing collection as not indexed", async () => {
-		const error = new CollectionNotFoundError(collection, { cause: null });
-		const client = createFakeClient(() => Promise.reject(error));
+		const error = new CollectionNotFoundError("test", { cause: null });
+		const collection = createFakeCollection(() => Promise.reject(error));
 
-		const result = await searchDocuments({ query: "vienna", page: 1 }, { client, collection });
+		const result = await searchDocuments({ query: "vienna", page: 1 }, { collection });
 
 		expect(result).toStrictEqual({ status: "not-indexed" });
 	});
 
 	test("throws other errors", async () => {
 		const error = new Error("Connection refused");
-		const client = createFakeClient(() => Promise.reject(error));
+		const collection = createFakeCollection(() => Promise.reject(error));
 
-		const reason: unknown = await searchDocuments({ query: "vienna", page: 1 }, { client, collection }).catch(
+		const reason: unknown = await searchDocuments({ query: "vienna", page: 1 }, { collection }).catch(
 			(error: unknown) => error,
 		);
 

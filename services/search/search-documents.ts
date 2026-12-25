@@ -1,6 +1,6 @@
-import { CollectionNotFoundError } from "#/lib/typesense/errors.ts";
-import type { SearchHit, TypesenseSearchClient } from "#/lib/typesense/search-client.ts";
-import { documentsCollection } from "#/services/search/collection.ts";
+import { CollectionNotFoundError, type CollectionSearch, type SearchHit } from "@acdh-oeaw/typesense-lib";
+
+import type { documentsCollection } from "#/services/search/collection.ts";
 
 const perPage = 20;
 
@@ -11,9 +11,7 @@ interface SearchDocumentsInput {
 }
 
 interface SearchDocumentsDependencies {
-	client: Pick<TypesenseSearchClient, "search">;
-	/** Alias of the collection. */
-	collection: string;
+	collection: Pick<CollectionSearch<typeof documentsCollection>, "search">;
 }
 
 export type SearchDocumentsHit = SearchHit<typeof documentsCollection, "body" | "title">;
@@ -27,10 +25,10 @@ export async function searchDocuments(
 	input: SearchDocumentsInput,
 	dependencies: SearchDocumentsDependencies,
 ): Promise<SearchDocumentsResult> {
-	const { client, collection } = dependencies;
+	const { collection } = dependencies;
 
 	try {
-		const result = await client.search(documentsCollection, collection, {
+		const result = await collection.search({
 			q: input.query,
 			queryBy: ["title", "body"],
 			highlightFields: ["title", "body"],

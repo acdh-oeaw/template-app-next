@@ -42,7 +42,7 @@
       path. Behind a reverse proxy that sets `x-forwarded-proto: https`, it responds with 500 instead. The Docker image
       binds `0.0.0.0` and is not affected. Remove the comment in the `Dockerfile` once
       https://github.com/vercel/next.js/issues/94745 is fixed
-- [ ] Search: iterate on the Typesense skeleton in `services/search/` and `lib/typesense/`
+- [ ] Search: iterate on the Typesense skeleton in `services/search/`
   - [x] Index in deployments with a cronjob, in `extraResources` of `configs/deployments.ts`, with the script bundled in the `Dockerfile`, and
         `TYPESENSE_INDEX_API_KEY` only for the cronjob
   - [ ] Index the app's data instead of sample documents
@@ -57,18 +57,9 @@
   - [ ] Decide on joins with Typesense references. Postponed: a reference points to the collection behind an alias when
         documents are indexed, so switching aliases needs the referencing collections indexed again, in order, and the
         shape of joined documents depends on the query. viecpro-frontend and thomas-bernhard-online only use joins to
-        shape results, which copied fields, grouped searches and searches by id cover, as `readme.md` describes.
+        shape results, which copied fields, grouped searches and searches by id cover, as the readme of the package describes.
         Revisit when an app has large shared records that change often
-  - [ ] Extract the Typesense client in `lib/typesense/` into its own package and repository, once the template is
-        finished. It is framework-agnostic, and apps without the template could use it, like viecpro-frontend,
-        dariah-campus and thomas-bernhard-online. Its tests could run against several Typesense versions in CI
-    - The template keeps what needs Next.js, React or its env: `get-typesense-search-client.ts`,
-      `<HighlightedText>`, `services/search/`, the indexing script and the end-to-end tests
-    - Decide where it lives, and how apps install it: npm or a GitHub dependency. The template installs only versions
-      that are at least a day old, so each release waits a day, unless the package is excluded
-    - Decide on `request()` and its error classes, which the client uses: a copy in the package, or a package of their
-      own, which the template and other packages share. This affects apps beyond search, because callers narrow errors
-      with `instanceof`
+  - [x] Extract the Typesense client into its own package, `@acdh-oeaw/typesense-lib`
   - [ ] Facets and filters with `client.facetedSearch()` in an example app with sample letters, in the repository of
         the extracted client: `sender` and `language` in `or` mode, `year` with ranges, `tags` in `and` mode, as search
         params validated with the field lists of the collection, like `v.picklist(collection.sortFields)`. Generate the

@@ -165,6 +165,10 @@ Return expected outcomes, which the caller decides how to handle, as a discrimin
 - Don't add a Result type library. Failures reach an error boundary or `createServerAction()`, which handle them generically, so only the outcomes that callers branch on belong in the return type
 - Don't catch a failure to return it as an outcome, unless callers handle it differently from other failures
 
+## Typesense
+
+The search uses `@acdh-oeaw/typesense-lib`, not the official `typesense` client. Before changing a collection, or code that searches or indexes it, read `node_modules/@acdh-oeaw/typesense-lib/AGENTS.md`, which matches the installed version.
+
 ## Optional features
 
 `configs/features.ts` lists the optional features. Opt-out features are in the template, and apps remove those they don't need: follow `.claude/skills/remove-feature/SKILL.md`. Opt-in features are patches in `features/`, and apps add those they need: follow `.claude/skills/add-feature/SKILL.md`. To set up a new app from the template, which adds and removes features, follow `.claude/skills/template-setup/SKILL.md`. To update an app with later changes of the template, follow `.claude/skills/update-template/SKILL.md`.

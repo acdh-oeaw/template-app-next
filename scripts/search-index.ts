@@ -1,7 +1,7 @@
+import { createTypesenseIndexClient, indexDocuments } from "@acdh-oeaw/typesense-lib";
+
 import { createServerEnv } from "#/lib/env/parse.ts";
-import { createTypesenseIndexClient } from "#/lib/typesense/index-client.ts";
-import type { SearchDocument } from "#/services/search/collection.ts";
-import { indexDocuments } from "#/services/search/index-documents.ts";
+import { documentsCollection, type SearchDocument } from "#/services/search/collection.ts";
 
 /** Sample documents. Replace them with the app's data, like records from a database or a cms. */
 const documents: Array<SearchDocument> = [
@@ -17,10 +17,9 @@ if (env.TYPESENSE_INDEX_API_KEY == null) {
 	throw new Error("Missing `TYPESENSE_INDEX_API_KEY`.");
 }
 
-await indexDocuments(documents, {
+await indexDocuments(documentsCollection, documents, {
+	name: env.TYPESENSE_COLLECTION,
 	client: createTypesenseIndexClient({ url: env.TYPESENSE_URL, apiKey: env.TYPESENSE_INDEX_API_KEY }),
-	collection: env.TYPESENSE_COLLECTION,
-	now: Date.now(),
 });
 
 console.log(`Indexed ${String(documents.length)} documents.`);

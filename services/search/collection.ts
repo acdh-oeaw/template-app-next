@@ -1,8 +1,9 @@
+import { defineCollection, type DocumentInputOf } from "@acdh-oeaw/typesense-lib";
 import * as v from "valibot";
 
-import { defineCollection, type DocumentInputOf } from "#/lib/typesense/collection.ts";
-
 export const documentsCollection = defineCollection({
+	/** The app passes the name of its alias instead, which differs between environments. */
+	name: "documents",
 	documentSchema: v.object({
 		id: v.string(),
 		title: v.string(),

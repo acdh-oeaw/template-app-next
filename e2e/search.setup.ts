@@ -1,10 +1,14 @@
+import {
+	createTypesenseIndexClient,
+	indexDocuments,
+	isTypesenseHealthy,
+	type TypesenseIndexClient,
+} from "@acdh-oeaw/typesense-lib";
 import { expect, test as setup } from "@playwright/test";
 
 import { env } from "#/e2e/env.ts";
 import { searchCollection, searchDocuments } from "#/e2e/search.ts";
-import { isTypesenseHealthy } from "#/lib/typesense/admin-client.ts";
-import { createTypesenseIndexClient, type TypesenseIndexClient } from "#/lib/typesense/index-client.ts";
-import { indexDocuments } from "#/services/search/index-documents.ts";
+import { documentsCollection } from "#/services/search/collection.ts";
 
 function getIndexClient(): TypesenseIndexClient {
 	if (env.TYPESENSE_INDEX_API_KEY == null) {
@@ -24,6 +28,6 @@ setup.describe("search", () => {
 			})
 			.toBe(true);
 
-		await indexDocuments(searchDocuments, { client, collection: searchCollection, now: Date.now() });
+		await indexDocuments(documentsCollection, searchDocuments, { client, name: searchCollection });
 	});
 });

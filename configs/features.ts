@@ -115,7 +115,7 @@ export const features = {
 			"scripts/search-index.ts",
 			"services/search/",
 		],
-		dependencies: [],
+		dependencies: ["@acdh-oeaw/typesense-lib"],
 		composeServices: ["typesense"],
 		steps: [
 			"Remove the Typesense variables from the `e2e` job in `.github/workflows/validate.yaml`.",
@@ -123,6 +123,7 @@ export const features = {
 			"Remove the search link from the expected links in `e2e/navigation.test.ts`, and the `/en/search` pages from `e2e/accessibility.test.ts`.",
 			"Remove the `typesense` volume from `docker/compose.yaml`.",
 			"Remove `createSearchIndexCronJob()`, and the `extraResources` that use it, from `configs/deployments.ts`.",
+			"Remove the Typesense section from `AGENTS.md`.",
 			"Remove `scripts/search-index.ts` from `Dockerfile` and `.dockerignore`. Also remove the `COPY` of `jobs/` from `Dockerfile`, unless another script is bundled into it.",
 			"Remove the search section from `readme.md`.",
 		],
