@@ -1,19 +1,6 @@
 {
-	"$schema": "https://json.schemastore.org/tsconfig",
-	"extends": "@acdh-oeaw/tsconfig",
-	"compilerOptions": {
-		"paths": {
-			"@/*": ["./*"]
-		},
-		"plugins": [{ "name": "next" }]
-	},
-	"include": [
-		"./next-env.d.ts",
-		"./**/*.js",
-		"./**/*.ts",
-		"./**/*.tsx",
-		"./types/**/*.d.ts",
-		".next/types/**/*.ts"
-	],
-	"exclude": [".next", "content", "node_modules", "out", "public"]
+	"$schema": "https://www.schemastore.org/tsconfig.json",
+	"extends": "./configs/typescript.config.json",
+	"include": ["**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
+	"exclude": ["node_modules", "out", "public"]
 }

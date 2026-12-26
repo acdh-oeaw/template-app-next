@@ -1,0 +1,241 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @eloqnt/format-po\n"
+"X-Message-Key: msgctxt\n"
+
+#: app/[locale]/(index)/page.tsx
+msgctxt "N015Sp"
+msgid "Hello, World!"
+msgstr "Hello, World!"
+
+#: app/[locale]/about/page.tsx
+#: lib/navigation/main-navigation.ts
+msgctxt "g5pX-a"
+msgid "About"
+msgstr "About"
+
+#: app/[locale]/accessibility/page.tsx
+#: components/footer.tsx
+#: lib/navigation/main-navigation.ts
+msgctxt "U6oP-U"
+msgid "Accessibility statement"
+msgstr "Accessibility statement"
+
+#: app/[locale]/contact/actions.ts
+msgctxt "Fh7omD"
+msgid "Enter your name."
+msgstr "Enter your name."
+
+#: app/[locale]/contact/actions.ts
+msgctxt "eSg221"
+msgid "Enter your email address."
+msgstr "Enter your email address."
+
+#: app/[locale]/contact/actions.ts
+msgctxt "TBZNYA"
+msgid "Enter a valid email address."
+msgstr "Enter a valid email address."
+
+#: app/[locale]/contact/actions.ts
+msgctxt "qNEWu-"
+msgid "Enter a message."
+msgstr "Enter a message."
+
+#: app/[locale]/contact/contact-form.tsx
+msgctxt "HAlOn1"
+msgid "Name"
+msgstr "Name"
+
+#: app/[locale]/contact/contact-form.tsx
+msgctxt "hJZwTS"
+msgid "Email address"
+msgstr "Email address"
+
+#: app/[locale]/contact/contact-form.tsx
+msgctxt "T7Ry38"
+msgid "Message"
+msgstr "Message"
+
+#: app/[locale]/contact/contact-form.tsx
+msgctxt "YU1Nt9"
+msgid "Thank you, your message has been sent."
+msgstr "Thank you, your message has been sent."
+
+#: app/[locale]/contact/contact-form.tsx
+msgctxt "9WRlF4"
+msgid "Send"
+msgstr "Send"
+
+#: app/[locale]/contact/page.tsx
+#: lib/navigation/main-navigation.ts
+msgctxt "zFegDD"
+msgid "Contact"
+msgstr "Contact"
+
+#: app/[locale]/error.tsx
+#: app/global-error.tsx
+msgctxt "JqiqNj"
+msgid "Something went wrong"
+msgstr "Something went wrong"
+
+#: app/[locale]/imprint/page.tsx
+#: components/footer.tsx
+#: lib/navigation/main-navigation.ts
+msgctxt "xYJkOZ"
+msgid "Imprint"
+msgstr "Imprint"
+
+#: app/[locale]/not-found.tsx
+#: app/global-not-found.tsx
+msgctxt "QRccCM"
+msgid "Page not found"
+msgstr "Page not found"
+
+#: app/[locale]/search/page.tsx
+#: lib/navigation/main-navigation.ts
+msgctxt "xmcVZ0"
+msgid "Search"
+msgstr "Search"
+
+#: app/[locale]/search/page.tsx
+msgctxt "UD_BhG"
+msgid "Search term"
+msgstr "Search term"
+
+#: app/[locale]/search/page.tsx
+msgctxt "trnwe9"
+msgid "The search index is not available yet."
+msgstr "The search index is not available yet."
+
+#: app/[locale]/search/page.tsx
+msgctxt "DcxYpw"
+msgid "{count, plural, =0 {No results} =1 {1 result} other {# results}}"
+msgstr "{count, plural, =0 {No results} =1 {1 result} other {# results}}"
+
+#: app/[locale]/search/page.tsx
+msgctxt "ZATT08"
+msgid "Pagination"
+msgstr "Pagination"
+
+#: app/[locale]/search/page.tsx
+msgctxt "k9hDFZ"
+msgid "Previous page"
+msgstr "Previous page"
+
+#: app/[locale]/search/page.tsx
+msgctxt "rBj9Ib"
+msgid "Next page"
+msgstr "Next page"
+
+#: components/color-scheme/color-scheme-switcher.tsx
+msgctxt "-CwN9C"
+msgid "System"
+msgstr "System"
+
+#: components/color-scheme/color-scheme-switcher.tsx
+msgctxt "3cc4Ct"
+msgid "Light"
+msgstr "Light"
+
+#: components/color-scheme/color-scheme-switcher.tsx
+msgctxt "tOdNiY"
+msgid "Dark"
+msgstr "Dark"
+
+#: components/color-scheme/color-scheme-switcher.tsx
+msgctxt "DxgBSX"
+msgid "Color scheme"
+msgstr "Color scheme"
+
+#: components/error/error-fallback.tsx
+msgctxt "Xkdnen"
+msgid "An unexpected error occurred."
+msgstr "An unexpected error occurred."
+
+#: components/error/error-fallback.tsx
+msgctxt "iOyeN1"
+msgid "Error reference: {digest}"
+msgstr "Error reference: {digest}"
+
+#: components/error/error-fallback.tsx
+msgctxt "FazwRl"
+msgid "Try again"
+msgstr "Try again"
+
+#: components/footer.tsx
+msgctxt "sy-pv5"
+msgid "Email"
+msgstr "Email"
+
+#: components/footer.tsx
+msgctxt "x_zuFu"
+msgid "RSS feed"
+msgstr "RSS feed"
+
+#: components/footer.tsx
+msgctxt "JkLHGw"
+msgid "Website"
+msgstr "Website"
+
+#: components/footer.tsx
+msgctxt "ZEEVQX"
+msgid "Social media"
+msgstr "Social media"
+
+#: components/locale-switcher/locale-switcher-links.tsx
+msgctxt "y1Z3or"
+msgid "Language"
+msgstr "Language"
+
+#: components/navigation/main-navigation.tsx
+msgctxt "EFTSMc"
+msgid "Main"
+msgstr "Main"
+
+#: components/navigation/mobile-menu.tsx
+msgctxt "tKMlOc"
+msgid "Menu"
+msgstr "Menu"
+
+#: components/skip-link.tsx
+msgctxt "2sRCsy"
+msgid "Skip to main content"
+msgstr "Skip to main content"
+
+#: lib/navigation/main-navigation.ts
+msgctxt "ejEGdx"
+msgid "Home"
+msgstr "Home"
+
+#: lib/navigation/main-navigation.ts
+msgctxt "I5NMJ8"
+msgid "More"
+msgstr "More"
+
+#: lib/server-actions/create-server-action.ts
+msgctxt "B4bUh5"
+msgid "Enter a valid value."
+msgstr "Enter a valid value."
+
+#: lib/server-actions/create-server-action.ts
+msgctxt "-Ybav6"
+msgid "Please correct the highlighted fields."
+msgstr "Please correct the highlighted fields."
+
+#: lib/server-actions/create-server-action.ts
+msgctxt "xB2nNC"
+msgid "The service is not available. Please try again later."
+msgstr "The service is not available. Please try again later."
+
+#: lib/server-actions/create-server-action.ts
+msgctxt "IULR3V"
+msgid "An unexpected error occurred. Please try again."
+msgstr "An unexpected error occurred. Please try again."
+
+#: lib/server-actions/rate-limit.ts
+msgctxt "l8JQZP"
+msgid "Too many attempts. Please try again later."
+msgstr "Too many attempts. Please try again later."

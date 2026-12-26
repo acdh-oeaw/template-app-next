@@ -1,0 +1,150 @@
+/**
+ * Optional features of the template. Apps remove opt-out features they don't need, with the `remove-feature` skill or
+ * by hand, and add opt-in features with the `add-feature` skill.
+ */
+export type Feature = OptOutFeature | OptInFeature;
+
+/**
+ * A feature in the template, which apps can remove. Deleting `paths` leaves type errors at the remaining references, so
+ * only list what `bun check` cannot find.
+ */
+export interface OptOutFeature {
+	kind: "opt-out";
+	description: string;
+	/** Files and folders that only this feature uses. */
+	paths: ReadonlyArray<string>;
+	/** Packages in `package.json` that only this feature uses. */
+	dependencies: ReadonlyArray<string>;
+	/** Services in `docker/compose.yaml` that only this feature uses. */
+	composeServices: ReadonlyArray<string>;
+	/** Changes that neither `bun check` nor the fields above find. */
+	steps: ReadonlyArray<string>;
+}
+
+/**
+ * A feature that apps can add, as a patch in `features/<name>.patch`, which `bun run feature apply <name>` applies. The
+ * patch replaces this entry with an opt-out entry, so that apps can remove the feature again.
+ */
+export interface OptInFeature {
+	kind: "opt-in";
+	description: string;
+	/** Installed with `bun add`, because the patch leaves out `package.json` and `bun.lock`, which change too often. */
+	dependencies: ReadonlyArray<string>;
+	/** Installed with `bun add --dev`. */
+	devDependencies: ReadonlyArray<string>;
+	/** Added to `package.json`, which the patch leaves out. */
+	scripts?: Readonly<Record<string, string>>;
+	/** Changes that the patch cannot make, like setting a GitHub secret. */
+	steps: ReadonlyArray<string>;
+}
+
+export const features = {
+	analytics: {
+		kind: "opt-out",
+		description:
+			"Page views tracked with Matomo, without cookies, on the server of the ACDH, once a deployment sets its site id.",
+		paths: [
+			"components/analytics.tsx",
+			"e2e/analytics.test.ts",
+			"e2e/analytics.ts",
+			"e2e/matomo-server.ts",
+			"lib/analytics/",
+		],
+		dependencies: [],
+		composeServices: [],
+		steps: [
+			"Remove the Matomo server from `webServer` in `configs/playwright.config.ts`, and the `NEXT_PUBLIC_MATOMO_*` variables from the `env` of the app server there.",
+			"Remove the analytics section from `readme.md`.",
+		],
+	},
+	contact: {
+		kind: "opt-out",
+		description: "Contact form that sends mail over smtp, with Mailpit in local development.",
+		paths: ["app/[locale]/contact/", "e2e/contact.test.ts", "e2e/mailpit.ts", "lib/mail/", "services/contact/"],
+		dependencies: ["nodemailer"],
+		composeServices: ["mailpit"],
+		steps: [
+			"Remove the variables of the contact form and mail from the `e2e` job in `.github/workflows/validate.yaml`.",
+			"Remove the contact link from the expected links in `e2e/navigation.test.ts`.",
+			"Remove the contact form section from `readme.md`.",
+		],
+	},
+	imprint: {
+		kind: "opt-out",
+		description:
+			"Imprint page with the text of the ACDH imprint service, for the Redmine service id of the app. Websites need an imprint, so without it, link to one that applies to the app, or write a page.",
+		paths: ["app/[locale]/imprint/", "e2e/imprint.test.ts", "lib/imprint/"],
+		dependencies: [],
+		composeServices: [],
+		steps: [
+			"Remove the imprint link from the expected links in `e2e/navigation.test.ts`.",
+			"Remove the imprint section from `readme.md`.",
+			"Keep `SERVICE_ID`, which also labels the resources of deployments.",
+			"Tell the user that the app has no imprint anymore, and ask what to link to instead.",
+		],
+	},
+	opentelemetry: {
+		kind: "opt-out",
+		description:
+			"Traces of requests with OpenTelemetry, sent to the collector of the ACDH cluster, with Jaeger in local development.",
+		paths: ["lib/telemetry/"],
+		dependencies: [
+			"@opentelemetry/api",
+			"@opentelemetry/context-async-hooks",
+			"@opentelemetry/core",
+			"@opentelemetry/exporter-trace-otlp-proto",
+			"@opentelemetry/resources",
+			"@opentelemetry/sdk-trace",
+		],
+		composeServices: ["jaeger"],
+		steps: [
+			"Remove the OpenTelemetry variables from the `env` of the `e2e` job in `.github/workflows/validate.yaml`.",
+			"Remove the OpenTelemetry section from `readme.md`.",
+		],
+	},
+	search: {
+		kind: "opt-out",
+		description:
+			"Full-text search page with Typesense, with a Typesense server in local development. A skeleton to build on.",
+		paths: [
+			"app/[locale]/search/",
+			"e2e/search.setup.ts",
+			"e2e/search.test.ts",
+			"e2e/search.ts",
+			"lib/typesense/",
+			"scripts/search-index.ts",
+			"services/search/",
+		],
+		dependencies: ["@acdh-oeaw/typesense-lib"],
+		composeServices: ["typesense"],
+		steps: [
+			"Remove the Typesense variables from the `e2e` job in `.github/workflows/validate.yaml`.",
+			"Remove the `search:index` script from `package.json`, and `scripts/search-index.ts` from the overrides in `configs/oxlint.config.ts`.",
+			"Remove the search link from the expected links in `e2e/navigation.test.ts`, and the `/en/search` pages from `e2e/accessibility.test.ts`.",
+			"Remove the `typesense` volume from `docker/compose.yaml`.",
+			"Remove `createSearchIndexCronJob()`, and the `extraResources` that use it, from `configs/deployments.ts`.",
+			"Remove the Typesense section from `AGENTS.md`.",
+			"Remove `scripts/search-index.ts` from `Dockerfile` and `.dockerignore`. Also remove the `COPY` of `jobs/` from `Dockerfile`, unless another script is bundled into it.",
+			"Remove the search section from `readme.md`.",
+		],
+	},
+	storybook: {
+		kind: "opt-in",
+		description:
+			"Storybook with Vite, to develop and document components in isolation, in each locale of the app with storybook-next-intl.",
+		dependencies: [],
+		devDependencies: [
+			"@storybook/addon-a11y",
+			"@storybook/nextjs-vite",
+			"@tailwindcss/vite",
+			"storybook",
+			"storybook-next-intl",
+			"vite",
+		],
+		scripts: {
+			storybook: "storybook dev --port 6006",
+			"storybook:build": "storybook build",
+		},
+		steps: ["Run `bun run storybook:build`, and commit the `.storybook/storybook.lock` that it creates."],
+	},
+} satisfies Record<string, Feature>;

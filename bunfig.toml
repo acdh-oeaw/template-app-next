@@ -1,0 +1,30 @@
+#:schema https://www.schemastore.org/bunfig.json
+
+[fmt]
+config = "./configs/oxfmt.config.ts"
+# Generated, served as they are, vendored, or Helm templates, which are not yaml. In the oxfmt config, patterns can only
+# match files inside `configs/`.
+ignorePatterns = [
+	".claude/skills/next-bundle-optimizer/",
+	".claude/skills/next-cache-components-optimizer/",
+	".claude/skills/next-partial-prefetching-optimizer/",
+	".claude/skills/next-performance/",
+	".claude/skills/playwright-cli/",
+	".claude/skills/playwright-trace/",
+	".claude/skills/react-aria/",
+	".github/actions/deploy/chart/templates/",
+	"e2e/snapshots/",
+	"public/",
+]
+
+[install]
+minimumReleaseAge = "1d"
+
+[lint]
+config = "./configs/oxlint.config.ts"
+
+[run]
+bun = true
+
+[test]
+pathIgnorePatterns = ["e2e/**"]

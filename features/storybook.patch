@@ -1,0 +1,354 @@
+diff --git a/.github/workflows/validate.yaml b/.github/workflows/validate.yaml
+index 689d411..c16ab7b 100644
+--- a/.github/workflows/validate.yaml
++++ b/.github/workflows/validate.yaml
+@@ -60,6 +60,10 @@ jobs:
+           - run: bun run styles:check
+           - run: bun run types:check
+           - run: bun run test:unit
++          - run: bun run storybook:build
++            env:
++              # `bun run env:sync` does not create `.env.local` in CI.
++              NEXT_PUBLIC_APP_BASE_URL: http://localhost:3000
+ 
+   e2e:
+     name: End-to-end tests (${{ matrix.feature }})
+diff --git a/.gitignore b/.gitignore
+index 754dfcf..aaf7fe2 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -38,6 +38,9 @@ test-results/
+ **/playwright/.auth/
+ **/playwright/.cache/
+ 
++# storybook
++storybook-static/
++
+ # misc
+ .DS_Store
+ .idea/
+diff --git a/.storybook/main.ts b/.storybook/main.ts
+new file mode 100644
+index 0000000..242ff5e
+--- /dev/null
++++ b/.storybook/main.ts
+@@ -0,0 +1,24 @@
++import { defineMain } from "@storybook/nextjs-vite/node";
++import tailwindcss from "@tailwindcss/vite";
++import { mergeConfig } from "vite";
++
++import { nextIntl } from "#/.storybook/next-intl.ts";
++import { assertPublicEnv } from "#/lib/env/parse.ts";
++
++export default defineMain({
++	framework: "@storybook/nextjs-vite",
++	stories: ["../components/**/*.stories.tsx"],
++	addons: ["@storybook/addon-a11y", "storybook-next-intl"],
++	core: {
++		disableTelemetry: true,
++	},
++	viteFinal(config) {
++		return mergeConfig(config, {
++			define: {
++				/** Next.js inlines the value as a string literal, Vite as an expression. */
++				__PUBLIC_ENV__: JSON.stringify(JSON.stringify(assertPublicEnv())),
++			},
++			plugins: [nextIntl(), tailwindcss()],
++		});
++	},
++});
+diff --git a/.storybook/next-intl.ts b/.storybook/next-intl.ts
+new file mode 100644
+index 0000000..750d0fe
+--- /dev/null
++++ b/.storybook/next-intl.ts
+@@ -0,0 +1,69 @@
++import { resolve } from "node:path";
++
++import catalogLoader from "next-intl/extractor/catalogLoader";
++import extractionLoader from "next-intl/extractor/extractionLoader";
++import type { Plugin } from "vite";
++
++import { extractorConfig } from "#/lib/i18n/extractor-config.ts";
++
++type Loader = typeof catalogLoader | typeof extractionLoader;
++
++interface LoaderResult {
++	code: string;
++	map?: string | null;
++}
++
++/** Calls a webpack loader of next-intl with the parts of the loader context that it reads. */
++function runLoader(loader: Loader, options: object, resourcePath: string, source: string): Promise<LoaderResult> {
++	const { promise, reject, resolve: resolvePromise } = Promise.withResolvers<LoaderResult>();
++
++	const context = {
++		async() {
++			return (error: Error | null, code: string, map?: object) => {
++				if (error != null) {
++					reject(error);
++				} else {
++					resolvePromise({ code, map: map != null ? JSON.stringify(map) : null });
++				}
++			};
++		},
++		getOptions() {
++			return options;
++		},
++		resourcePath,
++		rootContext: resolve(import.meta.dirname, ".."),
++		sourceMap: true,
++	};
++
++	loader.call(context as unknown as ThisParameterType<Loader>, source);
++
++	return promise;
++}
++
++/**
++ * Compiles `useExtracted()` to message ids, and loads the `.po` catalogs, like the next-intl plugin does for Next.js.
++ * Without it, `useExtracted()` falls back to the messages in the source code, which don't change with the locale.
++ */
++export function nextIntl(): Plugin {
++	return {
++		name: "next-intl",
++		enforce: "pre",
++		async transform(code, id) {
++			const [path = id] = id.split("?");
++
++			if (path.endsWith(".po")) {
++				return runLoader(catalogLoader, { messages: extractorConfig.messages }, path, code);
++			}
++
++			if (
++				/\.[cm]?[jt]sx?$/.test(path) &&
++				!path.includes("/node_modules/") &&
++				(code.includes("useExtracted") || code.includes("getExtracted"))
++			) {
++				return runLoader(extractionLoader, extractorConfig, path, code);
++			}
++
++			return null;
++		},
++	};
++}
+diff --git a/.storybook/preview.tsx b/.storybook/preview.tsx
+new file mode 100644
+index 0000000..3ab1049
+--- /dev/null
++++ b/.storybook/preview.tsx
+@@ -0,0 +1,50 @@
++import "#/styles/index.css";
++
++import a11y from "@storybook/addon-a11y";
++import { definePreview } from "@storybook/nextjs-vite";
++import nextIntl from "storybook-next-intl";
++
++import { I18nProvider } from "#/components/i18n-provider.tsx";
++import { defaultLocale, getLanguage, type Locale, locales, timeZone } from "#/lib/i18n/locales.ts";
++import { getMessages } from "#/lib/i18n/messages.ts";
++import { firaCode, notoSans } from "#/styles/fonts.ts";
++
++const messagesByLocale = Object.fromEntries(
++	// oxlint-disable-next-line node/no-top-level-await -- storybook-next-intl reads the messages synchronously
++	await Promise.all(locales.map(async (locale) => [locale, await getMessages(locale)] as const)),
++);
++
++/** Only for the toolbar, so casing like in a sentence, which `Intl.DisplayNames` uses for some languages, is fine. */
++const localeLabels = Object.fromEntries(
++	locales.map((locale) => [locale, new Intl.DisplayNames(locale, { type: "language" }).of(getLanguage(locale))]),
++);
++
++document.documentElement.classList.add(notoSans.variable, firaCode.variable);
++
++export default definePreview({
++	addons: [a11y(), nextIntl()],
++	decorators: [
++		(Story, context) => (
++			<I18nProvider locale={context.globals["locale"] as Locale}>
++				<Story />
++			</I18nProvider>
++		),
++	],
++	beforeEach(context) {
++		document.documentElement.lang = context.globals["locale"] as Locale;
++	},
++	initialGlobals: {
++		locale: defaultLocale,
++		locales: localeLabels,
++	},
++	parameters: {
++		nextjs: {
++			appDirectory: true,
++		},
++		nextIntl: {
++			defaultLocale,
++			messagesByLocale,
++			timeZone,
++		},
++	},
++});
+diff --git a/AGENTS.md b/AGENTS.md
+index ba2a0ef..126e32b 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -65,6 +65,13 @@ Pages that only the end-to-end tests need, like one that uses a convention no pa
+ - Fixtures are pages like any other, so `bun check` type checks them and their routes are in the route types. Don't add them to the sitemap or the navigation, or give them metadata, which Next.js resolves even for a page that calls `notFound()`
+ - Use plain strings, not `t()`, so that they don't need translations, and next-intl doesn't extract them into `messages/*.po`
+ 
++## Storybook
++
++Use `bun run storybook` to develop components in isolation. Put a story in a `*.stories.tsx` file next to its component, with CSF Factories: import `preview` from `#/.storybook/preview.tsx`, and create stories with `preview.meta()` and `meta.story()`, without a default export. The toolbar switches the locale, so don't add a story for each locale.
++
++- Update Storybook with `bun update`. When a major version needs migrations, run `bunx storybook upgrade`, and decline the agent skills
++- Don't install Storybook's agent skills, or its section in this file, unless asked: their workflow competes with the conventions here. Print a skill without installing it with `bunx storybook skills <id>`
++
+ ## Type checking
+ 
+ Use `bun check` to type check the project. It reads `tsconfig.json` and reports the same errors as `tsc`.
+diff --git a/components/color-scheme/color-scheme-switcher.stories.tsx b/components/color-scheme/color-scheme-switcher.stories.tsx
+new file mode 100644
+index 0000000..a9af6d5
+--- /dev/null
++++ b/components/color-scheme/color-scheme-switcher.stories.tsx
+@@ -0,0 +1,8 @@
++import preview from "#/.storybook/preview.tsx";
++import { ColorSchemeSwitcher } from "#/components/color-scheme/color-scheme-switcher.tsx";
++
++const meta = preview.meta({
++	component: ColorSchemeSwitcher,
++});
++
++export const Default = meta.story();
+diff --git a/components/locale-switcher/locale-switcher.stories.tsx b/components/locale-switcher/locale-switcher.stories.tsx
+new file mode 100644
+index 0000000..f1f4695
+--- /dev/null
++++ b/components/locale-switcher/locale-switcher.stories.tsx
+@@ -0,0 +1,8 @@
++import preview from "#/.storybook/preview.tsx";
++import { LocaleSwitcher } from "#/components/locale-switcher/locale-switcher.tsx";
++
++const meta = preview.meta({
++	component: LocaleSwitcher,
++});
++
++export const Default = meta.story();
+diff --git a/configs/features.ts b/configs/features.ts
+index 495c545..15485ae 100644
+--- a/configs/features.ts
++++ b/configs/features.ts
+@@ -130,11 +130,11 @@ export const features = {
+ 		],
+ 	},
+ 	storybook: {
+-		kind: "opt-in",
++		kind: "opt-out",
+ 		description:
+ 			"Storybook with Vite, to develop and document components in isolation, in each locale of the app with storybook-next-intl.",
+-		dependencies: [],
+-		devDependencies: [
++		paths: [".storybook/"],
++		dependencies: [
+ 			"@storybook/addon-a11y",
+ 			"@storybook/nextjs-vite",
+ 			"@tailwindcss/vite",
+@@ -142,10 +142,12 @@ export const features = {
+ 			"storybook-next-intl",
+ 			"vite",
+ 		],
+-		scripts: {
+-			storybook: "storybook dev --port 6006",
+-			"storybook:build": "storybook build",
+-		},
+-		steps: ["Run `bun run storybook:build`, and commit the `.storybook/storybook.lock` that it creates."],
++		composeServices: [],
++		steps: [
++			"Remove the `storybook` and `storybook:build` scripts from `package.json`.",
++			"Remove `.storybook/` from `include` in `tsconfig.json`, and from the overrides in `configs/oxlint.config.ts`.",
++			"Remove the Storybook build from the `check` job in `.github/workflows/validate.yaml`, and `storybook-static/` from `.gitignore`.",
++			"Remove the Storybook sections from `readme.md` and `AGENTS.md`.",
++		],
+ 	},
+ } satisfies Record<string, Feature>;
+diff --git a/configs/oxlint.config.ts b/configs/oxlint.config.ts
+index 4763902..4863224 100644
+--- a/configs/oxlint.config.ts
++++ b/configs/oxlint.config.ts
+@@ -178,6 +178,7 @@ const config = {
+ 			files: [
+ 				fromRoot("next.config.ts"),
+ 				fromRoot("instrumentation.ts"),
++				fromRoot(".storybook/main.ts"),
+ 				fromRoot("e2e/env.ts"),
+ 				fromRoot("lib/env/**"),
+ 				fromRoot("scripts/env-deploy.ts"),
+@@ -202,7 +203,13 @@ const config = {
+ 		},
+ 		{
+ 			/** A glob without a slash matches the file name in any directory. */
+-			files: ["*.config.ts", fromRoot(".eloqnt/config.ts"), fromRoot("lib/i18n/request.ts")],
++			files: [
++				"*.config.ts",
++				fromRoot(".eloqnt/config.ts"),
++				fromRoot(".storybook/main.ts"),
++				fromRoot(".storybook/preview.tsx"),
++				fromRoot("lib/i18n/request.ts"),
++			],
+ 			rules: {
+ 				"import/no-default-export": "off",
+ 			},
+diff --git a/readme.md b/readme.md
+index df5d9fd..ba09b50 100644
+--- a/readme.md
++++ b/readme.md
+@@ -461,6 +461,30 @@ the routes as they are, and the navigation functions wrap Next.js instead of nex
+     prefixes. This includes the tests for invalid and internal locales in `e2e/errors.test.ts`, whose `test.fail()`
+     cases pass without i18n routing, and the test for reciprocal alternates in `e2e/seo.test.ts`
+ 
++## Storybook
++
++[Storybook](https://storybook.js.org) renders the stories in `*.stories.tsx` files next to their components, like
++[`components/locale-switcher/locale-switcher.stories.tsx`](components/locale-switcher/locale-switcher.stories.tsx),
++with the styles of the app, and with the `@storybook/nextjs-vite` mocks of the Next.js router. Stories use
++[CSF Factories](https://storybook.js.org/docs/api/csf/csf-next): they import `preview` from `.storybook/preview.tsx`,
++and create stories with `preview.meta()`, without a default export.
++
++The globe in the toolbar switches the locale, with [storybook-next-intl](https://github.com/stevensacks/storybook-next-intl).
++Storybook builds with Vite, without the next-intl plugin of `next.config.ts`, so
++[`.storybook/next-intl.ts`](.storybook/next-intl.ts) runs its loaders in a Vite plugin: they compile `useExtracted()`
++to message ids, and load `messages/*.po`. Storybook renders in the browser, so components that need the server, like with
++`getExtracted()`, have no stories.
++
++```sh
++bun run storybook        # http://localhost:6006
++bun run storybook:build  # into storybook-static/
++```
++
++Storybook does not show the props of components in the controls yet, and warns that "React docgen is unavailable". It
++reads them with the sync api of TypeScript 7.1, which does not work in Bun until
++[oven-sh/bun#39747](https://github.com/oven-sh/bun/issues/39747) is fixed. Stories render and build without it. Remove
++this note once the warning is gone.
++
+ ## End-to-end tests
+ 
+ End-to-end tests live in `e2e/` and run with Playwright in Chromium, Firefox and WebKit, against a production build
+diff --git a/tsconfig.json b/tsconfig.json
+index 513c104..93dedae 100644
+--- a/tsconfig.json
++++ b/tsconfig.json
+@@ -1,6 +1,13 @@
+ {
+ 	"$schema": "https://www.schemastore.org/tsconfig.json",
+ 	"extends": "./configs/typescript.config.json",
+-	"include": ["**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
++	"include": [
++		"**/*.ts",
++		"**/*.tsx",
++		".storybook/**/*.ts",
++		".storybook/**/*.tsx",
++		".next/types/**/*.ts",
++		".next/dev/types/**/*.ts"
++	],
+ 	"exclude": ["node_modules", "out", "public"]
+ }

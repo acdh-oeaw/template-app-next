@@ -1,0 +1,64 @@
+name: Build image
+description: Build the Docker image, and push it to the GitHub container registry, unless `push` is `false`.
+
+inputs:
+  dotenv-file:
+    description: File with the public and build-time environment variables.
+    required: true
+  github-token:
+    description: Token with permission to write packages, only needed to push.
+    default: ""
+  push:
+    description: Whether to push the image. Set `false` to only check that it builds.
+    default: "true"
+
+outputs:
+  image:
+    description: Image reference with the digest, when it was pushed.
+    value: ${{ steps.config.outputs.name }}@${{ steps.build.outputs.digest }}
+
+runs:
+  using: composite
+  steps:
+    - id: config
+      shell: bash
+      env:
+        DOTENV_FILE: ${{ inputs.dotenv-file }}
+      run: |
+        # image tags are exact versions or `canary`, so a range is resolved to the newest matching release.
+        bun_version="$(jq -r '.devEngines.runtime.version' package.json)"
+        [ "$bun_version" = canary ] || bun_version="$(bun pm view "bun@$bun_version" version)"
+        hash="$(sha256sum "$DOTENV_FILE" | cut -d " " -f 1)"
+        {
+          echo "bun-version=$bun_version"
+          echo "dotenv-hash=$hash"
+          echo "deployment-id=$GITHUB_SHA-${hash:0:12}"
+          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}"
+        } >> "$GITHUB_OUTPUT"
+
+    - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+    - if: ${{ inputs.push == 'true' }}
+      uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ inputs.github-token }}
+
+    - id: build
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: .
+        push: ${{ inputs.push }}
+        # environments build different images of the same commit, so the commit is not a unique tag.
+        tags: ${{ steps.config.outputs.name }}:${{ steps.config.outputs.deployment-id }}
+        labels: |
+          org.opencontainers.image.revision=${{ github.sha }}
+          org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+        secret-files: dotenv=${{ inputs.dotenv-file }}
+        build-args: |
+          BUN_VERSION=${{ steps.config.outputs.bun-version }}
+          DOTENV_HASH=${{ steps.config.outputs.dotenv-hash }}
+          NEXT_DEPLOYMENT_ID=${{ steps.config.outputs.deployment-id }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max

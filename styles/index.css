@@ -1,7 +1,69 @@
-@import "./tailwind.css";
-@import "./breakpoints.css";
-@import "./theme.css";
-@import "./base.css";
-@import "./interactions.css";
-@import "./layout.css";
-@import "./typography.css";
+@import "tailwindcss";
+
+@plugin "tailwindcss-react-aria-components";
+
+/** Follows `data-color-scheme` on `<html>`, and the system preference without it. */
+@custom-variant dark {
+	&:where([data-color-scheme="dark"], [data-color-scheme="dark"] *) {
+		@slot;
+	}
+
+	@media (prefers-color-scheme: dark) {
+		&:where(:root:not([data-color-scheme]), :root:not([data-color-scheme]) *) {
+			@slot;
+		}
+	}
+}
+
+@theme {
+	--font-body: var(--font-noto-sans), var(--font-sans);
+	--font-heading: var(--font-noto-sans), var(--font-sans);
+	--font-code: var(--font-fira-code), var(--font-mono);
+	--default-font-family: var(--font-body);
+	--default-mono-font-family: var(--font-code);
+
+	--color-canvas: light-dark(var(--color-white), var(--color-neutral-950));
+	--color-canvas-text: light-dark(var(--color-neutral-950), var(--color-neutral-50));
+}
+
+/**
+ * Enlarges the hit area of a small control to at least 44px, the size of WCAG's enhanced target size, without changing
+ * its layout. The element must be positioned, like with `relative`.
+ */
+@utility touch-area {
+	&::before {
+		content: "";
+		position: absolute;
+		inset-block-start: 50%;
+		/* stylelint-disable-next-line property-layout-mappings -- with `translate`, which is physical, it centers in both directions */
+		left: 50%;
+		inline-size: max(100%, 44px);
+		block-size: max(100%, 44px);
+		translate: -50% -50%;
+	}
+}
+
+@layer base {
+	:root {
+		color-scheme: light dark;
+		block-size: 100%;
+	}
+
+	:root[data-color-scheme="light"] {
+		color-scheme: light;
+	}
+
+	:root[data-color-scheme="dark"] {
+		color-scheme: dark;
+	}
+
+	body {
+		block-size: 100%;
+		color: var(--color-canvas-text);
+		background-color: var(--color-canvas);
+	}
+
+	:where(h1, h2, h3, h4, h5, h6) {
+		font-family: var(--font-heading);
+	}
+}

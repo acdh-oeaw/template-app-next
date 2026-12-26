@@ -1,56 +1,27 @@
 import { createNavigation } from "next-intl/navigation";
-import type { ComponentPropsWithRef, FC } from "react";
 
-import { routing } from "@/lib/i18n/routing";
+import type { Locale } from "#/lib/i18n/locales.ts";
+import { routing } from "#/lib/i18n/routing.ts";
+import type { Href } from "#/lib/navigation/href.ts";
 
-const {
-	Link,
-	getPathname,
-	redirect: _redirect,
-	usePathname,
-	useRouter,
-} = createNavigation(routing);
+const navigation = createNavigation(routing);
 
-/** FIXME: @see https://github.com/amannn/next-intl/issues/823 */
-const redirect: typeof _redirect = _redirect;
+/** Use `<Link>` from `components/link.tsx`, which requires an href created with `href()` or `externalHref()`. */
+export const { Link } = navigation;
 
-export { getPathname, redirect, usePathname, useRouter };
-
-// eslint-disable-next-line no-restricted-imports
-export { useSearchParams } from "next/navigation";
-
-export type LocaleLinkProps = Omit<ComponentPropsWithRef<typeof Link>, "href"> & {
-	href: string | undefined;
-};
-
-export const LocaleLink = Link as FC<LocaleLinkProps>;
-
-export interface NavigationAction {
-	type: "action";
-	onAction: () => void;
-	label: string;
+interface NavigationParams {
+	href: Href;
+	locale: Locale;
 }
 
-export interface NavigationLink {
-	type: "link";
-	href: string;
-	label: string;
+export function getPathname(params: Readonly<NavigationParams>): string {
+	return navigation.getPathname(params);
 }
 
-export interface NavigationSeparator {
-	type: "separator";
+export function redirect(params: Readonly<NavigationParams>): never {
+	return navigation.redirect(params);
 }
 
-export type NavigationMenuItem = NavigationLink | NavigationSeparator | NavigationAction;
-
-export interface NavigationMenu {
-	type: "menu";
-	label: string;
-	children: Record<string, NavigationMenuItem>;
+export function permanentRedirect(params: Readonly<NavigationParams>): never {
+	return navigation.permanentRedirect(params);
 }
-
-export type NavigationItem =
-	| NavigationAction
-	| NavigationLink
-	| NavigationSeparator
-	| NavigationMenu;

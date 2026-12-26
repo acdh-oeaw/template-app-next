@@ -1,95 +1,55 @@
 "use client";
 
-import { filterDOMProps, mergeRefs } from "@react-aria/utils";
-import { type ElementType, type ReactNode, type Ref, useMemo, useRef } from "react";
-import {
-	mergeProps,
-	useFocusable,
-	useFocusRing,
-	useHover,
-	useObjectRef,
-	usePress,
-} from "react-aria";
-import { type LinkProps as AriaLinkProps, useRenderProps } from "react-aria-components";
+import type { ComponentProps, ReactNode, Ref } from "react";
+import { Link as AriaLink, type LinkProps as AriaLinkProps } from "react-aria-components/Link";
 
-import { LocaleLink, type LocaleLinkProps } from "@/lib/navigation/navigation";
+import type { AnyHref, Href } from "#/lib/navigation/href.ts";
+import { Link as LocaleLink } from "#/lib/navigation/navigation.ts";
 
-/**
- * Not using `Link` from `react-aria-components` directly, because we want `next/link`'s built-in
- * prefetch behavior.
- *
- * @see https://github.com/vercel/next.js/discussions/73381
- *
- * @see https://github.com/adobe/react-spectrum/blob/main/packages/react-aria-components/src/Link.tsx
- * @see https://github.com/adobe/react-spectrum/blob/main/packages/%40react-aria/link/src/useLink.ts
- */
+type LocaleLinkProps = ComponentProps<typeof LocaleLink>;
 
-interface LinkProps
-	extends
-		Pick<
-			LocaleLinkProps,
-			"aria-current" | "href" | "id" | "locale" | "prefetch" | "replace" | "scroll" | "shallow"
-		>,
-		Omit<AriaLinkProps, "elementType" | "href" | "routerOptions" | "slot"> {
-	ref?: Ref<HTMLAnchorElement | HTMLSpanElement> | undefined;
+/** Resolves to a message for plain strings, which reads as the type error. */
+type CheckedHref<THref extends string> = THref extends AnyHref
+	? THref
+	: "Create the href with href() or externalHref() from #/lib/navigation/href.ts";
+
+interface LinkProps<THref extends string>
+	extends Omit<AriaLinkProps, "href" | "render">, Pick<LocaleLinkProps, "prefetch" | "replace" | "scroll"> {
+	href: CheckedHref<THref>;
+	/** Only pages can be localized, `next-intl` keeps other hrefs as they are. Otherwise resolves to a message. */
+	locale?: [THref] extends [Href]
+		? LocaleLinkProps["locale"]
+		: "Only hrefs of pages, created with href({ pathname }), can have a locale";
+	ref?: Ref<HTMLAnchorElement>;
 }
 
-export function Link(props: Readonly<LinkProps>): ReactNode {
-	/** Ensure `className` is passed to `mergProps` only once to avoid duplication. */
-	const { className: _, ref: forwardedRef, ...interactionProps } = props;
-
-	const ref = useRef<HTMLAnchorElement | HTMLSpanElement>(null);
-	const linkRef = useObjectRef(
-		useMemo(() => {
-			// eslint-disable-next-line react-hooks/refs
-			return mergeRefs(forwardedRef, ref);
-		}, [forwardedRef, ref]),
-	);
-
-	const isDisabled = interactionProps.isDisabled === true;
-	const isCurrent = Boolean(interactionProps["aria-current"]);
-	const isLinkElement = Boolean(interactionProps.href) && !isDisabled;
-	const ElementType: ElementType = isLinkElement ? LocaleLink : "span";
-
-	const { focusableProps } = useFocusable(interactionProps, linkRef);
-	const { pressProps, isPressed } = usePress({ ...interactionProps, ref: linkRef });
-	const { hoverProps, isHovered } = useHover(interactionProps);
-	const { focusProps, isFocused, isFocusVisible } = useFocusRing();
-
-	const renderProps = useRenderProps({
-		...props,
-		values: {
-			isCurrent,
-			isDisabled,
-			isPressed,
-			isHovered,
-			isFocused,
-			isFocusVisible,
-		},
-	});
+/**
+ * React Aria provides interaction states (like `data-focus-visible` and `data-pressed`) and link context for compound
+ * components, the `next-intl` link adds the locale prefix, and Next.js handles client navigation and prefetching.
+ *
+ * Without a `RouterProvider`, React Aria leaves clicks to the browser, so they reach the Next.js link.
+ *
+ * External urls need no special handling: `next-intl` only prefixes pathnames, and Next.js leaves clicks on
+ * cross-origin urls to the browser, and does not prefetch them.
+ */
+export function Link<THref extends string>(props: Readonly<LinkProps<THref>>): ReactNode {
+	const { href, locale: localeProp, prefetch, replace, scroll, ...rest } = props;
+	/** The message type of the `locale` prop only exists for type errors. */
+	const locale = localeProp as LocaleLinkProps["locale"];
 
 	return (
-		<ElementType
-			ref={linkRef}
-			{...mergeProps(
-				renderProps,
-				filterDOMProps(props, { labelable: true, isLink: isLinkElement }),
-				focusableProps,
-				pressProps,
-				hoverProps,
-				focusProps,
-			)}
-			aria-disabled={isDisabled || undefined}
-			data-current={isCurrent || undefined}
-			data-disabled={isDisabled || undefined}
-			data-focus-visible={isFocusVisible || undefined}
-			data-focused={isFocused || undefined}
-			data-hovered={isHovered || undefined}
-			data-pressed={isPressed || undefined}
-			data-rac=""
-			role={!isLinkElement ? "link" : undefined}
-		>
-			{renderProps.children}
-		</ElementType>
+		<AriaLink
+			{...rest}
+			href={href}
+			render={(domProps) => {
+				if (!("href" in domProps)) {
+					return <span {...domProps} />;
+				}
+
+				return (
+					<LocaleLink {...domProps} href={href} locale={locale} prefetch={prefetch} replace={replace} scroll={scroll} />
+				);
+			}}
+		/>
 	);
 }

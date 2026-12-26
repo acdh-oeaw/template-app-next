@@ -1,25 +1,18 @@
-import { createUrl } from "@acdh-oeaw/lib";
 import type { MetadataRoute } from "next";
 
-import { env } from "@/config/env.config";
+import { env as publicEnv } from "#/lib/env/public.ts";
+import { env } from "#/lib/env/server.ts";
 
+/** Allows crawling also when indexing is disallowed, so that crawlers see the `x-robots-tag` header. */
 export default function robots(): MetadataRoute.Robots {
-	if (env.NEXT_PUBLIC_BOTS !== "enabled") {
-		return {
-			host: env.NEXT_PUBLIC_APP_BASE_URL,
-			rules: {
-				disallow: "/",
-				userAgent: "*",
-			},
-		};
-	}
-
 	return {
-		host: env.NEXT_PUBLIC_APP_BASE_URL,
 		rules: {
-			allow: "/",
 			userAgent: "*",
+			allow: "/",
 		},
-		sitemap: String(createUrl({ baseUrl: env.NEXT_PUBLIC_APP_BASE_URL, pathname: "sitemap.xml" })),
+		sitemap:
+			env.SEARCH_ENGINE_INDEXING === "allowed"
+				? new URL("/sitemap.xml", publicEnv.NEXT_PUBLIC_APP_BASE_URL).href
+				: undefined,
 	};
 }

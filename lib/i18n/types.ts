@@ -1,11 +1,7 @@
-import type { IntlFormats } from "@/lib/i18n/formats";
-import type { IntlLocale } from "@/lib/i18n/locales";
-import type { IntlMessages } from "@/lib/i18n/messages";
+import type { Locale } from "#/lib/i18n/locales.ts";
 
 declare module "next-intl" {
 	interface AppConfig {
-		Formats: IntlFormats;
-		Locale: IntlLocale;
-		Messages: IntlMessages;
+		Locale: Locale;
 	}
 }
