@@ -1,5 +1,5 @@
 diff --git a/.github/workflows/validate.yaml b/.github/workflows/validate.yaml
-index 689d411..c16ab7b 100644
+index 1f95934..1ce5a77 100644
 --- a/.github/workflows/validate.yaml
 +++ b/.github/workflows/validate.yaml
 @@ -60,6 +60,10 @@ jobs:
@@ -189,7 +189,7 @@ index 0000000..3ab1049
 +	},
 +});
 diff --git a/AGENTS.md b/AGENTS.md
-index ba2a0ef..126e32b 100644
+index 454f343..b9b58af 100644
 --- a/AGENTS.md
 +++ b/AGENTS.md
 @@ -65,6 +65,13 @@ Pages that only the end-to-end tests need, like one that uses a convention no pa
@@ -235,10 +235,10 @@ index 0000000..f1f4695
 +
 +export const Default = meta.story();
 diff --git a/configs/features.ts b/configs/features.ts
-index 495c545..15485ae 100644
+index 4fd449a..5c47c3c 100644
 --- a/configs/features.ts
 +++ b/configs/features.ts
-@@ -130,11 +130,11 @@ export const features = {
+@@ -131,11 +131,11 @@ export const features = {
  		],
  	},
  	storybook: {
@@ -248,12 +248,12 @@ index 495c545..15485ae 100644
  			"Storybook with Vite, to develop and document components in isolation, in each locale of the app with storybook-next-intl.",
 -		dependencies: [],
 -		devDependencies: [
-+		paths: [".storybook/"],
++		paths: ["docs/features/storybook.md", ".storybook/"],
 +		dependencies: [
  			"@storybook/addon-a11y",
  			"@storybook/nextjs-vite",
  			"@tailwindcss/vite",
-@@ -142,10 +142,12 @@ export const features = {
+@@ -143,10 +143,12 @@ export const features = {
  			"storybook-next-intl",
  			"vite",
  		],
@@ -267,7 +267,7 @@ index 495c545..15485ae 100644
 +			"Remove the `storybook` and `storybook:build` scripts from `package.json`.",
 +			"Remove `.storybook/` from `include` in `tsconfig.json`, and from the overrides in `configs/oxlint.config.ts`.",
 +			"Remove the Storybook build from the `check` job in `.github/workflows/validate.yaml`, and `storybook-static/` from `.gitignore`.",
-+			"Remove the Storybook sections from `readme.md` and `AGENTS.md`.",
++			"Remove the Storybook section from `AGENTS.md`.",
 +		],
  	},
  } satisfies Record<string, Feature>;
@@ -298,25 +298,23 @@ index 4763902..4863224 100644
  			rules: {
  				"import/no-default-export": "off",
  			},
-diff --git a/readme.md b/readme.md
-index df5d9fd..ba09b50 100644
---- a/readme.md
-+++ b/readme.md
-@@ -461,6 +461,30 @@ the routes as they are, and the navigation functions wrap Next.js instead of nex
-     prefixes. This includes the tests for invalid and internal locales in `e2e/errors.test.ts`, whose `test.fail()`
-     cases pass without i18n routing, and the test for reciprocal alternates in `e2e/seo.test.ts`
- 
-+## Storybook
+diff --git a/docs/features/storybook.md b/docs/features/storybook.md
+new file mode 100644
+index 0000000..9193b55
+--- /dev/null
++++ b/docs/features/storybook.md
+@@ -0,0 +1,23 @@
++# Storybook
 +
 +[Storybook](https://storybook.js.org) renders the stories in `*.stories.tsx` files next to their components, like
-+[`components/locale-switcher/locale-switcher.stories.tsx`](components/locale-switcher/locale-switcher.stories.tsx),
++[`components/locale-switcher/locale-switcher.stories.tsx`](../../components/locale-switcher/locale-switcher.stories.tsx),
 +with the styles of the app, and with the `@storybook/nextjs-vite` mocks of the Next.js router. Stories use
 +[CSF Factories](https://storybook.js.org/docs/api/csf/csf-next): they import `preview` from `.storybook/preview.tsx`,
 +and create stories with `preview.meta()`, without a default export.
 +
 +The globe in the toolbar switches the locale, with [storybook-next-intl](https://github.com/stevensacks/storybook-next-intl).
 +Storybook builds with Vite, without the next-intl plugin of `next.config.ts`, so
-+[`.storybook/next-intl.ts`](.storybook/next-intl.ts) runs its loaders in a Vite plugin: they compile `useExtracted()`
++[`.storybook/next-intl.ts`](../../.storybook/next-intl.ts) runs its loaders in a Vite plugin: they compile `useExtracted()`
 +to message ids, and load `messages/*.po`. Storybook renders in the browser, so components that need the server, like with
 +`getExtracted()`, have no stories.
 +
@@ -329,10 +327,6 @@ index df5d9fd..ba09b50 100644
 +reads them with the sync api of TypeScript 7.1, which does not work in Bun until
 +[oven-sh/bun#39747](https://github.com/oven-sh/bun/issues/39747) is fixed. Stories render and build without it. Remove
 +this note once the warning is gone.
-+
- ## End-to-end tests
- 
- End-to-end tests live in `e2e/` and run with Playwright in Chromium, Firefox and WebKit, against a production build
 diff --git a/tsconfig.json b/tsconfig.json
 index 513c104..93dedae 100644
 --- a/tsconfig.json
