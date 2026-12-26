@@ -1,6 +1,7 @@
 name: Deploy
 description: >-
-  Render the Helm chart, apply it with kubectl, roll back when the app does not become ready, delete removed resources,
+  Render the Helm chart, run the jobs with the annotation `acdh.oeaw.ac.at/run-before-rollout: "true"`, like database
+  migrations, apply the chart with kubectl, roll back when the app does not become ready, delete removed resources,
   run the cronjobs with the annotation `acdh.oeaw.ac.at/run-after-deploy: "true"` once, and check the public url.
 
 inputs:
