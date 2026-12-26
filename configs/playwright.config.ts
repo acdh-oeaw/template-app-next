@@ -23,7 +23,7 @@ export default defineConfig({
 	updateSnapshots: "none",
 
 	fullyParallel: true,
-	workers: isCI ? 1 : undefined,
+	workers: isCI ? 2 : undefined,
 	retries: isCI ? 2 : 0,
 	forbidOnly: isCI,
 	reporter: isCI ? [["github"], ["html", { open: "never", outputFolder: "../playwright-report" }]] : "list",
