@@ -45,6 +45,7 @@ export const features = {
 			"Page views tracked with Matomo, without cookies, on the server of the ACDH, once a deployment sets its site id.",
 		paths: [
 			"components/analytics.tsx",
+			"docs/features/analytics.md",
 			"e2e/analytics.test.ts",
 			"e2e/analytics.ts",
 			"e2e/matomo-server.ts",
@@ -54,31 +55,35 @@ export const features = {
 		composeServices: [],
 		steps: [
 			"Remove the Matomo server from `webServer` in `configs/playwright.config.ts`, and the `NEXT_PUBLIC_MATOMO_*` variables from the `env` of the app server there.",
-			"Remove the analytics section from `readme.md`.",
 		],
 	},
 	contact: {
 		kind: "opt-out",
 		description: "Contact form that sends mail over smtp, with Mailpit in local development.",
-		paths: ["app/[locale]/contact/", "e2e/contact.test.ts", "e2e/mailpit.ts", "lib/mail/", "services/contact/"],
+		paths: [
+			"app/[locale]/contact/",
+			"docs/features/contact-form.md",
+			"e2e/contact.test.ts",
+			"e2e/mailpit.ts",
+			"lib/mail/",
+			"services/contact/",
+		],
 		dependencies: ["nodemailer"],
 		composeServices: ["mailpit"],
 		steps: [
 			"Remove the variables of the contact form and mail from the `e2e` job in `.github/workflows/validate.yaml`.",
 			"Remove the contact link from the expected links in `e2e/navigation.test.ts`.",
-			"Remove the contact form section from `readme.md`.",
 		],
 	},
 	imprint: {
 		kind: "opt-out",
 		description:
 			"Imprint page with the text of the ACDH imprint service, for the Redmine service id of the app. Websites need an imprint, so without it, link to one that applies to the app, or write a page.",
-		paths: ["app/[locale]/imprint/", "e2e/imprint.test.ts", "lib/imprint/"],
+		paths: ["app/[locale]/imprint/", "docs/features/imprint.md", "e2e/imprint.test.ts", "lib/imprint/"],
 		dependencies: [],
 		composeServices: [],
 		steps: [
 			"Remove the imprint link from the expected links in `e2e/navigation.test.ts`.",
-			"Remove the imprint section from `readme.md`.",
 			"Keep `SERVICE_ID`, which also labels the resources of deployments.",
 			"Tell the user that the app has no imprint anymore, and ask what to link to instead.",
 		],
@@ -87,7 +92,7 @@ export const features = {
 		kind: "opt-out",
 		description:
 			"Traces of requests with OpenTelemetry, sent to the collector of the ACDH cluster, with Jaeger in local development.",
-		paths: ["lib/telemetry/"],
+		paths: ["docs/features/opentelemetry.md", "lib/telemetry/"],
 		dependencies: [
 			"@opentelemetry/api",
 			"@opentelemetry/context-async-hooks",
@@ -97,10 +102,7 @@ export const features = {
 			"@opentelemetry/sdk-trace",
 		],
 		composeServices: ["jaeger"],
-		steps: [
-			"Remove the OpenTelemetry variables from the `env` of the `e2e` job in `.github/workflows/validate.yaml`.",
-			"Remove the OpenTelemetry section from `readme.md`.",
-		],
+		steps: ["Remove the OpenTelemetry variables from the `env` of the `e2e` job in `.github/workflows/validate.yaml`."],
 	},
 	search: {
 		kind: "opt-out",
@@ -108,6 +110,7 @@ export const features = {
 			"Full-text search page with Typesense, with a Typesense server in local development. A skeleton to build on.",
 		paths: [
 			"app/[locale]/search/",
+			"docs/features/search.md",
 			"e2e/search.setup.ts",
 			"e2e/search.test.ts",
 			"e2e/search.ts",
@@ -125,7 +128,6 @@ export const features = {
 			"Remove `createSearchIndexCronJob()`, and the `extraResources` that use it, from `configs/deployments.ts`.",
 			"Remove the Typesense section from `AGENTS.md`.",
 			"Remove `scripts/search-index.ts` from `Dockerfile` and `.dockerignore`. Also remove the `COPY` of `jobs/` from `Dockerfile`, unless another script is bundled into it.",
-			"Remove the search section from `readme.md`.",
 		],
 	},
 	storybook: {

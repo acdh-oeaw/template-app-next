@@ -7,7 +7,7 @@ Use Bun instead of Node.js, npm, pnpm or yarn.
 - Use `bun check` instead of `tsc --noEmit`
 - Use `bun lint` and `bun fmt` instead of `eslint` and `prettier`
 - Environment variables from `.env` files are loaded automatically, so don't use `dotenv`
-- The `dev` script sets `BUN_OPTIONS=--no-env-file`, so `next dev` loads `.env` files itself and reloads them on change (see https://github.com/oven-sh/bun/issues/47916). After upgrading Next.js, follow the checks in `readme.md`
+- The `dev` script sets `BUN_OPTIONS=--no-env-file`, so `next dev` loads `.env` files itself and reloads them on change (see https://github.com/oven-sh/bun/issues/47916). After upgrading Next.js, follow the checks in `docs/upgrading.md`
 
 ## Translations
 
@@ -22,14 +22,14 @@ Some dependencies are patched via `patchedDependencies` in `package.json`, with 
 
 ## Local services
 
-Define containers for third-party services in local development, like a Typesense server, in `docker/compose.yaml`, not in the `Dockerfile`, which builds the production image. See `readme.md`.
+Define containers for third-party services in local development, like a Typesense server, in `docker/compose.yaml`, not in the `Dockerfile`, which builds the production image. See `docs/development.md`.
 
 - Services read variables from `.env.local`: run them with `docker compose --env-file .env.local --file docker/compose.yaml up --detach`
 - Define variables that a service shares with the app in `lib/env/schema.ts`, or in the `env-schema.ts` of the feature that `lib/env/schema.ts` spreads, so `bun run env:sync` generates them, and reference them as `${NAME:?}`
 
 ## Deployment
 
-`.github/workflows/build-deploy.yaml` builds the image, and deploys it with `.github/actions/deploy`, which renders its Helm chart with `helm template` and applies it with `kubectl`, without a Helm release. See `readme.md`.
+`.github/workflows/build-deploy.yaml` builds the image, and deploys it with `.github/actions/deploy`, which renders its Helm chart with `helm template` and applies it with `kubectl`, without a Helm release. See `docs/deployment.md`.
 
 - `bun run env:deploy` provides the variables in `lib/env/schema.ts`, so don't list them in the workflow. Set values that differ between deployments, and are not secret, in `configs/deployments.ts`, and others in GitHub. Set `phases` in the metadata of a server variable that is read while prerendering, like `v.metadata({ phases: ["build", "runtime"] })`. The image is public, so the build must not need secrets
 - `configs/deployments.ts` is the only configuration of each deployment, including the values of the chart. Add resources that only this app needs, like a cronjob, to `extraResources` there, not to the chart
@@ -129,14 +129,14 @@ Throw errors for failures. Only server actions return them, as state, and servic
 
 ## Logging
 
-Log in server code with `logger` from `lib/logging/logger.ts`, not with `console`. See `readme.md`.
+Log in server code with `logger` from `lib/logging/logger.ts`, not with `console`. See `docs/logging.md`.
 
 - Log values as fields, not in the message, like `logger.warn({ id }, "Record not found")`, so the log collector can filter by them. Log errors as `err`, which includes their `cause`
 - Services receive the logger in their dependencies parameter, like other clients
 - When adding a secret that could end up in a log record, like a field or header with a token, add its name to `redactedNames` in `lib/logging/sanitize.ts`. It matches whole names, in any case and at any depth, so `token` doesn't cover `accessToken`
 - Urls are logged with their search params, like in `onRequestError`. When adding a link with a secret, like an invite or a password reset, redact that search param in `instrumentation.ts`, and make the secret expire or valid only once
 - Don't log an error that you rethrow, or that reaches Next.js: `onRequestError` in `instrumentation.ts` logs it. Log an unexpected error that you catch without rethrowing, like `createServerAction()` does, so that no failure goes unlogged
-- To investigate a failure in a deployment, query its logs and traces in SigNoz with `SIGNOZ_API_KEY`, see `readme.md`. Ask the user for the key when it is not set, and never write it to a file of the repository
+- To investigate a failure in a deployment, query its logs and traces in SigNoz with `SIGNOZ_API_KEY`, see `docs/deployment.md`. Ask the user for the key when it is not set, and never write it to a file of the repository
 
 ## Server actions
 
@@ -199,6 +199,8 @@ Make a feature opt-out when most apps keep it, and opt-in otherwise, like one th
 - In the description, explain what the change does and why: what a reviewer can't see in the diff, like the motivation for a design decision or the alternatives considered. Leave out anything not relevant to the change itself
 
 ## Documentation
+
+`docs/` describes how the app works, and how to set it up. Read the page of what you change, and update it with the change. An optional feature has its page in `docs/features/`, which is one of its paths in `configs/features.ts`. Rules for code belong in this file, and `readme.md` stays short. `bun test` checks the links.
 
 For more information, read the Bun docs in `node_modules/bun-types/docs/**.mdx`.
 

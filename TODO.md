@@ -69,7 +69,7 @@
         indexing, like thomas-bernhard-online. Typesense only lists indexed fields, and not what valibot checks, like
         integers or picklists, so the draft needs editing. Once such an app moves to the template
   - [ ] `bun run search:keys`, which creates the api keys of an environment with the admin client, instead of the
-        `curl` commands in `readme.md`
+        `curl` commands in `docs/features/search.md`
   - [x] End-to-end test with Typesense as a service container in the `e2e` job, like for Mailpit
   - [ ] Generate larger collections for the end-to-end tests with faker, once tests need one, like for facets, filters,
         highlighting or sorting. Fix the seed, so that the documents are the same in every run, and keep a few
