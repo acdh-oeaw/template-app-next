@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 
-# using alpine base image to avoid `sharp` memory leaks.
+# using alpine base image to avoid `sharp` memory leaks. on a debian image, like `slim`, which some packages need, install
+# `libjemalloc2` in the `serve` stage, and set `LD_PRELOAD=libjemalloc.so.2` instead.
 # @see https://sharp.pixelplumbing.com/install#linux-memory-allocator
 
 # no default, so that `devEngines` in `package.json` stays the single source of truth for the version.
