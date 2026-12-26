@@ -21,8 +21,9 @@ gh workflow run build-deploy.yaml --ref main
    container registry. Kubernetes pulls without credentials, so the package must be public, and so is everything that
    the build reads. `bun run env:deploy` therefore rejects GitHub secrets that the build needs. The exception is
    `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`: Next.js stores a key in the build output anyway, also a generated one.
-3. [`.github/actions/deploy`](../.github/actions/deploy/action.yaml) renders its Helm chart with `helm template`, applies it
-   with `kubectl`, and waits until the new pods are ready. Then it deletes resources that are no longer in the chart,
+3. [`.github/actions/deploy`](../.github/actions/deploy/action.yaml) renders its Helm chart with `helm template`, runs the
+   jobs with the annotation `acdh.oeaw.ac.at/run-before-rollout: "true"`, like [database migrations](#database-migrations),
+   applies the chart with `kubectl`, and waits until the new pods are ready. Then it deletes resources that are no longer in the chart,
    runs the cronjobs with the annotation `acdh.oeaw.ac.at/run-after-deploy: "true"` once, unless one of their jobs is
    running, and requests the public url. Otherwise it prints the logs of the pods, rolls the deployment back, and fails.
 
@@ -187,13 +188,43 @@ are removed.
   don't delete them either
 - A deployment that mounts a `ReadWriteOnce` volume needs the `Recreate` strategy, because the new pod may not be able to
   mount the volume while the old pod runs
-- The deploy action does not run database migrations yet. Run them in a job before the rollout, not in an init container,
-  which runs in every pod, so that a failed migration stops the deployment before the app changes. A rollback does not
-  cover the database, so migrations must be compatible with the previous version of the app
 - The image only contains the Next.js server. A script needs to be bundled with `bun build` in the `Dockerfile`, and
   listed in `.dockerignore`, like `scripts/search-index.ts`
 - The root filesystem of the container is read-only. The app can write to `/tmp` and `.next/cache`, which are emptied
   when the pod restarts
+
+### Database migrations
+
+A `Job` with the annotation `acdh.oeaw.ac.at/run-before-rollout: "true"` runs in each deployment, with the new image,
+before anything else changes. When it fails, the deployment stops, and the previous version of the app keeps running. An
+init container would run in every pod instead. Several jobs run one after the other, in their order in `extraResources`.
+
+```ts
+const migrationJob: KubernetesResource = {
+	apiVersion: "batch/v1",
+	kind: "Job",
+	metadata: {
+		name: "{{ .Values.name }}-migrate",
+		labels: { "app.kubernetes.io/name": "migrate" },
+		annotations: { "acdh.oeaw.ac.at/run-before-rollout": "true" },
+	},
+	spec: createJobTemplate({
+		name: "migrate",
+		command: ["bun", "jobs/migrate.js"],
+		backoffLimit: 0,
+		activeDeadlineSeconds: 10 * 60,
+		resources: { requests: { cpu: "50m", memory: "128Mi" }, limits: { memory: "512Mi" } },
+	}).spec,
+};
+```
+
+- Bundle the script in the `Dockerfile`, and copy the migrations into the image
+- Give the connection string of a user that may change the schema the phase `job` in its metadata, so that the app
+  doesn't get it
+- The deployment waits until `activeDeadlineSeconds`, which is required, so keep it well below the `timeout-minutes` of
+  the workflow
+- The previous version of the app runs while the job does, and again after a rollback, which does not revert the database.
+  So migrations must work with it, like by removing a column only after the version that no longer uses it is deployed
 
 To change what all deployments render, change the chart in
 [`.github/actions/deploy/chart/`](../.github/actions/deploy/chart/), and its schema with it.

@@ -25,9 +25,30 @@ kubectl config set-context --current --namespace "$namespace" > /dev/null
 jq --null-input --slurpfile env "$ENV_FILE" --slurpfile job_env "${JOB_ENV_FILE:-/dev/null}" \
   '{ env: $env[0], jobEnv: ($job_env[0] // {}) }' > "$directory/env.json"
 
-manifests="$directory/manifests.yaml"
+rendered="$directory/rendered.yaml"
 helm template "$name" "$action_path/chart" --namespace "$namespace" --values "$VALUES_FILE" \
-  --values "$directory/env.json" --set-string "image=$IMAGE,managedBy=$managed_by" > "$manifests"
+  --values "$directory/env.json" --set-string "image=$IMAGE,managedBy=$managed_by" > "$rendered"
+
+# jobs that run before the rollout, like database migrations. with a new name for each deployment, because the image of
+# a job cannot change.
+run_before_rollout="acdh.oeaw.ac.at/run-before-rollout"
+manifests="$directory/manifests.json"
+jobs="$directory/jobs.json"
+secrets="$directory/secrets.json"
+
+kubectl create --filename "$rendered" --dry-run=client --output json |
+  jq --slurp 'map(if .kind == "List" then .items[] else . end)' > "$directory/resources.json"
+
+select_resources() {
+  jq --arg annotation "$run_before_rollout" --arg suffix "$(date +%s)" "$1 | { apiVersion: \"v1\", kind: \"List\", items: . }" \
+    "$directory/resources.json"
+}
+
+select_resources 'map(select(.metadata.annotations[$annotation] != "true"))' > "$manifests"
+select_resources 'map(select(.metadata.annotations[$annotation] == "true") | .metadata.name += "-" + $suffix)' > "$jobs"
+select_resources 'map(select(.kind == "Secret"))' > "$secrets"
+
+job_names="$(jq --raw-output '.items[].metadata.name' "$jobs")"
 
 # server-side, because client-side apply stores the values of the secret in an annotation. conflicts are with changes
 # from outside of the repository, like a rollback.
@@ -37,6 +58,55 @@ apply() {
 
 # rejects all changes when the cluster does not accept one of them.
 applied="$(apply --filename "$manifests" --dry-run=server --output name | sort --unique)"
+
+if [ -n "$job_names" ]; then
+  kubectl create --filename "$jobs" --dry-run=server > /dev/null
+  # the jobs read their variables from them.
+  apply --filename "$secrets"
+fi
+
+# while the job runs, because Kubernetes deletes its pods, with their logs, at the deadline.
+save_job_logs() {
+  if kubectl logs --selector "batch.kubernetes.io/job-name=$1" --all-containers --ignore-errors --prefix --tail 200 \
+    > "$2.new" 2> /dev/null && [ -s "$2.new" ]; then
+    mv "$2.new" "$2"
+  fi
+}
+
+get_job_result() {
+  kubectl get job "$1" --output json |
+    jq --raw-output '
+      first(.status.conditions[]? | select((.type == "Complete" or .type == "Failed") and .status == "True") | .type) // ""
+    '
+}
+
+# one after the other, in the order of the chart. the previous version of the app keeps running, also when a job fails.
+for job in $job_names; do
+  job_file="$directory/job.json"
+  job_logs="$directory/$job.log"
+  : > "$job_logs"
+  jq --arg name "$job" '.items[] | select(.metadata.name == $name)' "$jobs" > "$job_file"
+  kubectl create --filename "$job_file"
+
+  # more than the deadline, because Kubernetes takes a moment to stop the job.
+  end=$((SECONDS + $(jq '.spec.activeDeadlineSeconds' "$job_file") + 60))
+  result=""
+  while [ -z "$result" ] && [ "$SECONDS" -lt "$end" ]; do
+    sleep 2
+    result="$(get_job_result "$job" || true)"
+    save_job_logs "$job" "$job_logs"
+  done
+
+  echo "::group::Logs of job/$job"
+  cat "$job_logs"
+  echo "::endgroup::"
+
+  if [ "$result" != Complete ]; then
+    kubectl describe job "$job" || true
+    echo "::error::job/$job did not complete, so the app was not deployed"
+    exit 1
+  fi
+done
 
 # the resources that deployments applied, so that those removed from the chart are deleted, of any kind. listing each
 # kind by label would need permissions for each, and fail for api groups that the cluster does not serve. without
