@@ -703,7 +703,7 @@ index 0000000..5f9cc63
 +});
 diff --git a/e2e/github-server.ts b/e2e/github-server.ts
 new file mode 100644
-index 0000000..60348b9
+index 0000000..9a80caa
 --- /dev/null
 +++ b/e2e/github-server.ts
 @@ -0,0 +1,41 @@
@@ -737,10 +737,10 @@ index 0000000..60348b9
 +				return Response.json({ access_token: "e2e" });
 +			}
 +			case "/api/v3/user": {
-+				return Response.json({ id: 1, login: editor.login, name: editor.name, email: null, avatar_url: "" });
++				return Response.json({ id: editor.id, login: editor.login, name: editor.name, email: null, avatar_url: "" });
 +			}
 +			case `/api/v3/repos/${githubEnv.CMS_GITHUB_REPOSITORY}/collaborators/${editor.login}/permission`: {
-+				return Response.json({ permission: "admin", role_name: "admin" });
++				return Response.json({ permission: "admin", role_name: "admin", user: { id: editor.id } });
 +			}
 +			default: {
 +				return new Response("Not found", { status: 404 });
@@ -750,12 +750,12 @@ index 0000000..60348b9
 +});
 diff --git a/e2e/github.ts b/e2e/github.ts
 new file mode 100644
-index 0000000..73e5c8c
+index 0000000..f25c92f
 --- /dev/null
 +++ b/e2e/github.ts
 @@ -0,0 +1,11 @@
 +/** Signed in by `e2e/github-server.ts`. */
-+export const editor = { login: "e2e-editor", name: "E2E Editor" };
++export const editor = { id: 1, login: "e2e-editor", name: "E2E Editor" };
 +
 +/** For the build that Playwright starts. */
 +export const githubEnv = {
