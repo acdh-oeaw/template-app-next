@@ -41,14 +41,14 @@ In CI, the `e2e` job starts the same services before the end-to-end tests, with 
 ## End-to-end tests
 
 End-to-end tests live in `e2e/` and run with Playwright in Chromium, Firefox and WebKit, against a production build
-started by Playwright, or an already running server on port 3000. Set `PORT` to use a different port. Playwright
-builds the standalone output and serves it with `server.js`, like the `Dockerfile`, because `next start` runs from the
+started by Playwright on a free port. To reuse a test server that is already running, set `E2E_PORT` to its port, which
+should be different in every app. Playwright builds the standalone output and serves it with `server.js`, like the `Dockerfile`, because `next start` runs from the
 project folder, not from `.next/standalone`.
 
 The `instant()` helper from `@next/playwright` asserts what is visible immediately on a page load or client navigation,
 before request-time content streams in. It needs the testing API, which `next dev` includes, and `next build` only with
 `BUILD_TARGET=e2e`. Playwright sets this for the build it starts, so an already running production server must be
-built with it too. The same goes for test fixtures, pages in `app/[locale]/e2e/` that respond with 404 unless built with
+built with it too, and with the other variables in [`configs/playwright.config.ts`](../configs/playwright.config.ts). The same goes for test fixtures, pages in `app/[locale]/e2e/` that respond with 404 unless built with
 `BUILD_TARGET=e2e`.
 
 ```sh

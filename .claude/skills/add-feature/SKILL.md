@@ -12,5 +12,5 @@ Opt-in features are patches in `features/`, with an entry in `configs/features.t
 3. Run `bun run feature apply <name>`, with a clean working tree. When the patch doesn't apply cleanly, it merges, like `git merge`, and fetches the template when the app doesn't have the files that the patch was made from. When it reports conflicts, resolve them, keeping the changes of the app, then run `bun run feature apply <name> --continue`. When it reports that the patch was not applied, nothing has changed, so fix the reason and run it again without `--continue`.
 4. Do each of the steps that it prints, which are the `steps` of the feature.
 5. Run `bun run env:sync`, and tell the user about new variables in `.env.local` that need values, and about new services in `docker/compose.yaml`.
-6. Run `bun lint`, `bun check`, `bun test`, `bun run build` and `bun run test:e2e`, with an unused `PORT`, because Playwright reuses a server that is already listening there.
+6. Run `bun lint`, `bun check`, `bun test`, `bun run build` and `bun run test:e2e`.
 7. Commit the feature as one commit, like `add Storybook`, and tell the user what is left for deployment, like the variables on the page of the feature in `docs/features/`.

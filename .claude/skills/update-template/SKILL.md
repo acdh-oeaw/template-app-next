@@ -37,5 +37,5 @@ description: Update an app with the changes that its template made since the app
    A commit can also apply without conflicts, and still add files, links or steps of a feature that the app removed. Check each picked commit for them, and remove them.
 
 7. Set `commit` in `configs/template.json` to the hash, also when commits were skipped, so that the next update starts there, and commit it, like `update to the template at <short hash>`. List the skipped commits with their reasons in the commit message.
-8. Run `bun install`, `bun run env:sync`, `bun run i18n:extract`, `bun lint`, `bun check`, `bun test`, `bun run build`, and `bun run test:e2e` with an unused `PORT`, because Playwright reuses a server that is already listening there. Translate new messages.
+8. Run `bun install`, `bun run env:sync`, `bun run i18n:extract`, `bun lint`, `bun check`, `bun test`, `bun run build`, and `bun run test:e2e`. Translate new messages.
 9. Tell the user what changed, what was skipped, and what is left to do by hand, like new variables, secrets or cluster settings. Suggest merging the branch without squashing it, or keeping the hashes in the message, so that `git log` still shows what was picked.
