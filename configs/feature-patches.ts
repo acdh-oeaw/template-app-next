@@ -38,3 +38,22 @@ export function getMatrix(workflow: string, job: (typeof matrixJobs)[number]): A
 export function setMatrix(workflow: string, features: ReadonlyArray<string>): string {
 	return workflow.replaceAll(/^(?<key>\s+feature: )\[[^\]\n]*\]$/gm, `$<key>[${[noFeature, ...features].join(", ")}]`);
 }
+
+/** An entry of a `.po` file, except for the header, whose message is empty. Messages are not wrapped. */
+const poEntry = /^msgid (?<message>"[^\n]+")\nmsgstr (?<translation>"[^\n]*")$/gm;
+
+/** The messages in a `.po` file, in the source language. */
+export function getMessages(po: string): Array<string> {
+	return Array.from(po.matchAll(poEntry), (match) => JSON.parse(match.groups!.message!) as string).filter(
+		(message) => message !== "",
+	);
+}
+
+/** Adds translations to a `.po` file, but keeps existing ones. */
+export function fillTranslations(po: string, translations: Readonly<Record<string, string>>): string {
+	return po.replaceAll(poEntry, (entry, message: string, translation: string) => {
+		const added = translations[JSON.parse(message) as string];
+
+		return added != null && translation === '""' ? `msgid ${message}\nmsgstr ${JSON.stringify(added)}` : entry;
+	});
+}

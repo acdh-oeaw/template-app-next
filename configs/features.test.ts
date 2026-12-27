@@ -2,7 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 
 import {
+	fillTranslations,
 	getMatrix,
+	getMessages,
 	getPatchedPaths,
 	getPatchPath,
 	isExcluded,
@@ -75,4 +77,29 @@ test.each(matrixJobs)("the `%s` job runs once without and once with each opt-in 
 	expect(first).toBe(noFeature);
 	expect(rest.filter((name) => !Object.hasOwn(features, name))).toStrictEqual([]);
 	expect(optIn.map(([name]) => name).filter((name) => !rest.includes(name))).toStrictEqual([]);
+});
+
+describe("messages of a feature", () => {
+	const po = String.raw`msgid ""
+msgstr ""
+"Language: de\n"
+
+msgctxt "a"
+msgid "Say \"hi\""
+msgstr ""
+
+msgctxt "b"
+msgid "Home"
+msgstr "Startseite"
+`;
+
+	test("are read without the header", () => {
+		expect(getMessages(po)).toStrictEqual(['Say "hi"', "Home"]);
+	});
+
+	test("are translated, except for those that already are", () => {
+		expect(fillTranslations(po, { 'Say "hi"': 'Sag "hallo"', Home: "Start" })).toBe(
+			po.replace(String.raw`"Say \"hi\""${"\n"}msgstr ""`, String.raw`"Say \"hi\""${"\n"}msgstr "Sag \"hallo\""`),
+		);
+	});
 });

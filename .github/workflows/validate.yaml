@@ -34,7 +34,7 @@ jobs:
       fail-fast: false
       matrix:
         # `none`, and each opt-in feature in `configs/features.ts`, which `bun test` checks.
-        feature: [none, storybook]
+        feature: [none, cms, storybook]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -69,7 +69,7 @@ jobs:
       fail-fast: false
       matrix:
         # `none`, and each opt-in feature in `configs/features.ts`, which `bun test` checks.
-        feature: [none, storybook]
+        feature: [none, cms, storybook]
     env:
       # `bun run env:sync` does not create `.env.local` in CI.
       NEXT_PUBLIC_APP_BASE_URL: http://localhost:3000
