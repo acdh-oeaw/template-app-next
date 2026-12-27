@@ -182,6 +182,7 @@ const config = {
 				fromRoot("lib/env/**"),
 				fromRoot("scripts/env-deploy.ts"),
 				fromRoot("scripts/env-sync.ts"),
+				fromRoot("scripts/search-delete.ts"),
 				fromRoot("scripts/search-index.ts"),
 			],
 			rules: {

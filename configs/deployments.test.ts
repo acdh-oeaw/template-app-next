@@ -3,11 +3,17 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { type Deployment, deployments, getChartValues } from "#/configs/deployments.ts";
+import {
+	createPreviewDeployment,
+	type Deployment,
+	deployments,
+	getChartValues,
+	previews,
+} from "#/configs/deployments.ts";
 import { createJobTemplate } from "#/configs/jobs.ts";
 import { fromRoot } from "#/configs/paths.ts";
 
-const all: Array<Deployment> = Object.values(deployments);
+const all: Array<Deployment> = [...Object.values(deployments), createPreviewDeployment(1), createPreviewDeployment(12)];
 
 function getDuplicates(values: Array<string>): Array<string> {
 	return values.filter((value, index) => values.indexOf(value) !== index);
@@ -29,6 +35,21 @@ test("deployments have different hosts", () => {
 /** Also in different namespaces, so that moving them into one is safe. */
 test("deployments have different names", () => {
 	expect(getDuplicates(all.map(({ name }) => name))).toStrictEqual([]);
+});
+
+describe("previews", () => {
+	/** The action that deletes a preview also deletes its volumes, and only checks the name. */
+	test("have names that no other deployment has", () => {
+		expect(previews.namePrefix).toEndWith("-pr-");
+
+		for (const { name } of Object.values(deployments)) {
+			expect(name).not.toMatch(/-pr-\d+$/);
+		}
+	});
+
+	test("are not in the namespace of production", () => {
+		expect(previews.namespace).not.toBe(deployments.production.namespace);
+	});
 });
 
 interface Resource {
@@ -89,8 +110,7 @@ const base = getChartValues(deployments.production, "1");
 
 /** In CI, the workflow installs Helm, so a missing Helm fails there. */
 describe.skipIf(Bun.which("helm") == null && process.env.CI == null)("chart", () => {
-	test.each(Object.keys(deployments) as Array<keyof typeof deployments>)("renders %s", (key) => {
-		const deployment: Deployment = deployments[key];
+	test.each(all.map((deployment) => [deployment.name, deployment] as const))("renders %s", (_name, deployment) => {
 		const resources = render(getChartValues(deployment, "1"));
 
 		for (const { metadata } of resources) {
@@ -101,17 +121,20 @@ describe.skipIf(Bun.which("helm") == null && process.env.CI == null)("chart", ()
 		}
 	});
 
-	test.each(Object.keys(deployments) as Array<keyof typeof deployments>)("%s only references its secrets", (key) => {
-		const resources = render(getChartValues(deployments[key], "1"), { A: "1" }, { B: "1" });
-		const secrets = new Set(resources.filter(({ kind }) => kind === "Secret").map(({ metadata }) => metadata.name));
-		const references = Array.from(
-			JSON.stringify(resources).matchAll(/"secretRef":\{"name":"(?<name>[^"]*)"/g),
-			(match) => match.groups!.name!,
-		);
+	test.each(all.map((deployment) => [deployment.name, deployment] as const))(
+		"%s only references its secrets",
+		(_name, deployment) => {
+			const resources = render(getChartValues(deployment, "1"), { A: "1" }, { B: "1" });
+			const secrets = new Set(resources.filter(({ kind }) => kind === "Secret").map(({ metadata }) => metadata.name));
+			const references = Array.from(
+				JSON.stringify(resources).matchAll(/"secretRef":\{"name":"(?<name>[^"]*)"/g),
+				(match) => match.groups!.name!,
+			);
 
-		expect(references).not.toBeEmpty();
-		expect(references.filter((name) => !secrets.has(name))).toStrictEqual([]);
-	});
+			expect(references).not.toBeEmpty();
+			expect(references.filter((name) => !secrets.has(name))).toStrictEqual([]);
+		},
+	);
 
 	test("names the secret after its values", () => {
 		const [first, second] = [render(base, { A: "1" }), render(base, { A: "2" })].map((resources) => {
@@ -254,9 +277,28 @@ describe.skipIf(Bun.which("helm") == null && process.env.CI == null)("chart", ()
 		});
 	});
 
+	describe("cronjobs that run before deleting", () => {
+		const metadata = {
+			name: "{{ .Values.name }}-cleanup",
+			annotations: { "acdh.oeaw.ac.at/run-before-delete": "true" },
+		};
+
+		test("need a deadline, because deleting waits for them", () => {
+			const cronJob = { apiVersion: "batch/v1", kind: "CronJob", metadata, spec: {} };
+
+			expect(() => render({ ...base, extraResources: [cronJob] })).toThrow(/activeDeadlineSeconds/);
+		});
+
+		test("cannot be of another kind", () => {
+			const job = { apiVersion: "batch/v1", kind: "Job", metadata, spec: { activeDeadlineSeconds: 1 } };
+
+			expect(() => render({ ...base, extraResources: [job] })).toThrow(/not a CronJob/);
+		});
+	});
+
 	/** Kubernetes rejects longer names of cronjobs, whose jobs add a suffix. */
 	test("names cronjobs with at most 52 characters, also for the longest name of a deployment", () => {
-		const resources = render({ ...base, name: "a".repeat(40) });
+		const resources = render({ ...getChartValues(createPreviewDeployment(1), "1"), name: "a".repeat(40) });
 
 		for (const { metadata } of resources.filter(({ kind }) => kind === "CronJob")) {
 			expect(metadata.name.length).toBeLessThanOrEqual(52);

@@ -131,8 +131,7 @@
         deploys from GitHub. Rancher manages permissions per project, not per namespace. The token is rotated daily and
         valid for 48 hours, so a compromised workflow of any repository can reach the projects of every such app for up
         to two days. Ask the cluster admins about a service account for each project, or GitHub OIDC tokens
-  - [ ] Preview deployments of pull requests, in the namespace of development, with a name like `frontend-pr-1`. Delete
-        their resources by label when the pull request is closed, also volumes and Typesense collections, and their images
+  - [x] Preview deployments of pull requests
 - [ ] `test` script and test setup
 - [ ] App shell: `components/header.tsx`, `components/footer.tsx`, rendered in `app/[locale]/layout.tsx`
   - [x] Navigation

@@ -121,6 +121,52 @@ The deploy action only depends on its inputs, so that it can move to a repositor
 6. If the package in the GitHub container registry is private, the first deployment fails, because the image cannot be
    pulled. Make the package public, and run the workflow again.
 
+7. To use previews, follow [Previews of pull requests](#previews-of-pull-requests). Without them, delete
+   [`.github/workflows/preview.yaml`](../.github/workflows/preview.yaml), which also runs every night.
+
+## Previews of pull requests
+
+A pull request with the label `preview` is deployed to a url of its own, like
+`https://template-app-next-pr-12.acdh-dev.oeaw.ac.at`, which a comment links to, and again with each push. It does not wait
+for the checks. [`.github/workflows/preview.yaml`](../.github/workflows/preview.yaml) deletes the preview when the pull
+request is closed, or loses the label. Pull requests from forks have no previews, because they get no secrets.
+
+`createPreviewDeployment()` in [`configs/deployments.ts`](../configs/deployments.ts) has the configuration. Previews are in
+the namespace of development, and each has its own certificate and search index.
+
+To set them up:
+
+```sh
+gh label create preview --description "Deploy a preview of the pull request"
+gh api --method PUT "repos/{owner}/{repo}/environments/preview" --input - \
+  <<< '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
+# the ref of workflows that run for a pull request
+gh api --method POST "repos/{owner}/{repo}/environments/preview/deployment-branch-policies" -f name="refs/pull/*/merge"
+```
+
+Then set the variables and secrets of features for the `preview` environment, like for the others.
+
+Everyone with the triage role can add the label, which GitHub cannot restrict. To decide who may deploy a preview, add
+required reviewers to the `preview` environment. They approve each deployment, also after a push. Deleting needs no
+approval. A pull request runs its own version of the workflow, so a condition in the workflow would not restrict anyone
+who can push a branch.
+
+[`.github/actions/delete-preview`](../.github/actions/delete-preview/action.yaml) deletes a preview, and refuses names that
+don't end with `-pr-<number>`:
+
+1. It deletes cronjobs, and their running jobs. Then it runs those with the annotation
+   `acdh.oeaw.ac.at/run-before-delete: "true"` once, in the cluster, with the variables of the preview. They delete what
+   is outside of the cluster, like the search index. They need `activeDeadlineSeconds`, and `suspend: true`, so that they
+   don't run otherwise. When one fails, the rest of the preview is kept, so that it can run again.
+2. It deletes the resources in the inventory, and jobs, secrets and persistent volume claims by their labels. Claims from
+   the `volumeClaimTemplates` of a stateful set need these labels in the template.
+3. It deletes the images of the pull request, whose tags start with `pr-<number>-`. The workflow can only do this when the
+   repository has the admin role for the package, which it has when a workflow created the package.
+
+GitHub does not run workflows for a pull request with merge conflicts, so closing one does not delete its preview. Every
+night, the workflow deletes previews and images without an open pull request with the label, which also repeats what
+failed before. To do this right away, run `gh workflow run preview.yaml`.
+
 ## Cluster
 
 The chart and `deploy.sh` expect these in the cluster:
@@ -130,7 +176,7 @@ The chart and `deploy.sh` expect these in the cluster:
   `traefik` and entrypoints on ports `8000` and `8443`
 - cert-manager, with the cluster issuers `acdh-prod` and `letsencrypt-prod`
 - A kubeconfig that can manage the resources of the chart in the namespace, and read and delete replica sets, jobs and
-  secrets
+  secrets, and, for previews, persistent volume claims
 
 ## Ingress
 

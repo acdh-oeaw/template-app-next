@@ -1,0 +1,193 @@
+name: Preview
+
+on:
+  pull_request:
+    # not `opened`: a pull request that is created with a label also sends `labeled`.
+    types: [labeled, synchronize, reopened, unlabeled, closed]
+  # GitHub does not run workflows for pull requests with merge conflicts, so closing one does not delete its preview.
+  schedule:
+    - cron: "0 2 * * *"
+  # deletes stale previews.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GH_REPO: ${{ github.repository }}
+  LABEL: preview
+
+jobs:
+  deploy:
+    name: Deploy preview
+    # pull requests from forks get no secrets. `env` is not available here.
+    if: >-
+      ${{
+        github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        (
+          (github.event.action == 'labeled' && github.event.label.name == 'preview') ||
+          (
+            contains(fromJSON('["synchronize", "reopened"]'), github.event.action) &&
+            contains(github.event.pull_request.labels.*.name, 'preview')
+          )
+        )
+      }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    # shared with deleting the preview. not cancelled, because that can stop a deployment halfway.
+    concurrency:
+      group: preview-${{ github.event.pull_request.number }}
+    environment:
+      name: preview
+      url: ${{ steps.env.outputs.base-url }}
+    permissions:
+      contents: read
+      packages: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PULL_REQUEST: ${{ github.event.pull_request.number }}
+    steps:
+      # the pull request can be closed while this job waits, and then nothing would delete the preview until the night.
+      - id: status
+        run: |
+          is_active="$(
+            gh pr view "$PULL_REQUEST" --json state,labels |
+              jq --arg label "$LABEL" '.state == "OPEN" and any(.labels[]; .name == $label)'
+          )"
+          echo "is-active=$is_active" >> "$GITHUB_OUTPUT"
+
+      - if: ${{ steps.status.outputs.is-active == 'true' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - if: ${{ steps.status.outputs.is-active == 'true' }}
+        uses: ./.github/actions/setup
+
+      - id: env
+        if: ${{ steps.status.outputs.is-active == 'true' }}
+        env:
+          DEPLOY_SECRETS: ${{ toJSON(secrets) }}
+          DEPLOY_VARIABLES: ${{ toJSON(vars) }}
+        run: bun run env:deploy --pull-request "$PULL_REQUEST" --out-dir "$RUNNER_TEMP/env"
+
+      - id: image
+        if: ${{ steps.status.outputs.is-active == 'true' }}
+        uses: ./.github/actions/build-image
+        with:
+          dotenv-file: ${{ steps.env.outputs.build-env-file }}
+          github-token: ${{ github.token }}
+          # an image with provenance has more versions in the registry, without tags, which would not be deleted.
+          provenance: "false"
+          tag-prefix: pr-${{ github.event.pull_request.number }}-
+
+      - if: ${{ steps.status.outputs.is-active == 'true' }}
+        uses: ./.github/actions/deploy
+        with:
+          env-file: ${{ steps.env.outputs.runtime-env-file }}
+          image: ${{ steps.image.outputs.image }}
+          job-env-file: ${{ steps.env.outputs.job-env-file }}
+          kube-config: ${{ secrets.KUBE_CONFIG }}
+          values-file: ${{ steps.env.outputs.values-file }}
+
+      # once, because GitHub only links the latest deployment of an environment, which all previews share.
+      - if: ${{ steps.status.outputs.is-active == 'true' }}
+        env:
+          BASE_URL: ${{ steps.env.outputs.base-url }}
+        run: |
+          has_comment="$(
+            gh pr view "$PULL_REQUEST" --json comments |
+              jq --arg url "$BASE_URL" 'any(.comments[].body; contains($url))'
+          )"
+          if [ "$has_comment" = false ]; then
+            gh pr comment "$PULL_REQUEST" --body "Preview: $BASE_URL"
+          fi
+
+  find:
+    name: Find previews to delete
+    if: >-
+      ${{
+        github.event_name != 'pull_request' ||
+        (
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          (
+            (github.event.action == 'unlabeled' && github.event.label.name == 'preview') ||
+            (github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'preview'))
+          )
+        )
+      }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+      pull-requests: read
+    outputs:
+      name-prefix: ${{ steps.config.outputs.name-prefix }}
+      namespace: ${{ steps.config.outputs.namespace }}
+      pull-requests: ${{ github.event_name == 'pull_request' && format('[{0}]', github.event.pull_request.number) || steps.stale.outputs.pull-requests }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - id: config
+        run: bun scripts/preview-config.ts >> "$GITHUB_OUTPUT"
+
+      - id: stale
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: ./.github/actions/find-stale-previews
+        with:
+          github-token: ${{ github.token }}
+          kube-config: ${{ secrets.KUBE_CONFIG }}
+          label: ${{ env.LABEL }}
+          name-prefix: ${{ steps.config.outputs.name-prefix }}
+          namespace: ${{ steps.config.outputs.namespace }}
+
+  # without the `preview` environment, so that it does not wait for reviewers.
+  delete:
+    name: Delete preview (${{ matrix.pull-request }})
+    needs: find
+    if: ${{ needs.find.outputs.pull-requests != '[]' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        pull-request: ${{ fromJSON(needs.find.outputs.pull-requests) }}
+    concurrency:
+      group: preview-${{ matrix.pull-request }}
+    permissions:
+      contents: read
+      packages: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PULL_REQUEST: ${{ matrix.pull-request }}
+    steps:
+      # the pull request can be reopened, or get the label again, while this job waits.
+      - id: status
+        run: |
+          is_active="$(
+            gh pr view "$PULL_REQUEST" --json state,labels |
+              jq --arg label "$LABEL" '.state == "OPEN" and any(.labels[]; .name == $label)'
+          )"
+          echo "is-active=$is_active" >> "$GITHUB_OUTPUT"
+
+      - if: ${{ steps.status.outputs.is-active == 'false' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - if: ${{ steps.status.outputs.is-active == 'false' }}
+        uses: ./.github/actions/delete-preview
+        with:
+          github-token: ${{ github.token }}
+          image-tag-prefix: pr-${{ matrix.pull-request }}-
+          kube-config: ${{ secrets.KUBE_CONFIG }}
+          name: ${{ needs.find.outputs.name-prefix }}${{ matrix.pull-request }}
+          namespace: ${{ needs.find.outputs.namespace }}

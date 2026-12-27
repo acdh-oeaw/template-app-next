@@ -77,6 +77,34 @@ function createSearchIndexCronJob(schedule: string): KubernetesResource {
 	};
 }
 
+/**
+ * Deletes the search index with the preview of a pull request. Suspended, because only the action that deletes previews
+ * runs it.
+ */
+function createSearchDeleteCronJob(): KubernetesResource {
+	return {
+		apiVersion: "batch/v1",
+		kind: "CronJob",
+		metadata: {
+			name: "{{ .Values.name }}-cleanup",
+			labels: { "app.kubernetes.io/name": "search-delete" },
+			annotations: { "acdh.oeaw.ac.at/run-before-delete": "true" },
+		},
+		spec: {
+			suspend: true,
+			/** Required, also when suspended. */
+			schedule: "0 0 1 1 *",
+			jobTemplate: createJobTemplate({
+				name: "search-delete",
+				command: ["bun", "jobs/search-delete.js"],
+				backoffLimit: 2,
+				activeDeadlineSeconds: 5 * 60,
+				resources: { requests: { cpu: "50m", memory: "128Mi" }, limits: { memory: "512Mi" } },
+			}),
+		},
+	};
+}
+
 /** By GitHub environment. `bun test` checks that deployments do not share a host or resources. */
 export const deployments = {
 	production: {
@@ -112,6 +140,34 @@ export const deployments = {
 		},
 	},
 } satisfies Record<string, Deployment>;
+
+/** Deployments of pull requests, which are deleted by name. Not in the namespace of production. */
+export const previews = {
+	/** Followed by the number of the pull request. The action that deletes previews requires that it ends with `-pr-`. */
+	namePrefix: "frontend-pr-",
+	namespace: deployments.development.namespace,
+};
+
+export function createPreviewDeployment(pullRequest: number): Deployment {
+	const id = `template-app-next-pr-${String(pullRequest)}`;
+
+	return {
+		name: `${previews.namePrefix}${String(pullRequest)}`,
+		namespace: previews.namespace,
+		ingress: {
+			access: "public",
+			className: "traefik",
+			tls: { terminatedBy: "cluster", certIssuer: "acdh-prod" },
+		},
+		extraResources: [createSearchIndexCronJob("0 3 * * *"), createSearchDeleteCronJob()],
+		env: {
+			NEXT_PUBLIC_APP_BASE_URL: `https://${id}.acdh-dev.oeaw.ac.at`,
+			OTEL_SERVICE_NAME: id,
+			TRUSTED_PROXY_COUNT: "1",
+			TYPESENSE_COLLECTION: id,
+		},
+	};
+}
 
 /** Without `image`, `env`, `jobEnv` and `managedBy`, which the deploy action sets. */
 export type ChartValues = Omit<Deployment, "env"> & { serviceId: string; baseUrl: string };
