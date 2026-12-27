@@ -46,10 +46,9 @@ for (const { prefix, lang, og, alternate, meta, accessibility } of locales) {
 				await expect(getMeta(page, "og:locale")).toHaveAttribute("content", og);
 				await expect(getMeta(page, "og:locale:alternate")).toHaveAttribute("content", alternate);
 
-				const url = await getMeta(page, "og:url").getAttribute("content");
-				expect(url).toMatch(/^https?:\/\//);
-				expect(new URL(url ?? "", baseURL).pathname).toBe(pathname);
-				await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute("href", url ?? "");
+				const url = new URL(pathname, baseURL).href;
+				await expect(getMeta(page, "og:url")).toHaveAttribute("content", url);
+				await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute("href", url);
 			});
 		}
 
@@ -59,8 +58,8 @@ for (const { prefix, lang, og, alternate, meta, accessibility } of locales) {
 				await page.goto(pathname);
 
 				const url = await getMeta(page, "og:image").getAttribute("content");
-				expect(url).toMatch(/^https?:\/\//);
-				expect(new URL(url ?? "", baseURL).pathname).toBe(`${prefix}/og-image`);
+				const { origin, pathname: imagePathname } = new URL(url ?? "");
+				expect(origin + imagePathname).toBe(new URL(`${prefix}/og-image`, baseURL).href);
 				await expect(getMeta(page, "og:image:alt")).toHaveAttribute("content", meta.title);
 				await expect(getMeta(page, "og:image:width")).toHaveAttribute("content", "1200");
 				await expect(getMeta(page, "og:image:height")).toHaveAttribute("content", "630");
@@ -87,7 +86,7 @@ for (const { prefix, lang, og, alternate, meta, accessibility } of locales) {
 				inLanguage: lang,
 				sameAs: meta.social.map((link) => link.href),
 			});
-			expect(new URL(String(data.url), baseURL).pathname).toBe(prefix);
+			expect(data.url).toBe(new URL(prefix, baseURL).href);
 		});
 	});
 }

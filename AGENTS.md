@@ -41,7 +41,7 @@ Use `bun test` to run tests.
 
 ## End-to-end tests
 
-Use `bun run test:e2e` to run the Playwright tests in `e2e/`. Set `PORT` if port 3000 is taken, because Playwright reuses whatever server is listening there. Start the services of `docker/compose.yaml` that tests need first, like Mailpit for the contact form.
+Use `bun run test:e2e` to run the Playwright tests in `e2e/`. Playwright builds the app and starts it on a free port. It only reuses a running server when `E2E_PORT` is set. Start the services of `docker/compose.yaml` that tests need first, like Mailpit for the contact form.
 
 - In CI, the `e2e` job starts all services of `docker/compose.yaml`. Add the variables that a new service references, like `${NAME:?}`, to the `env` of that job in `.github/workflows/validate.yaml`
 - Put setup that tests share, like indexing the documents of the search tests, in a `*.setup.ts` file, which the `setup` project runs before the browsers
