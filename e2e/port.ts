@@ -20,15 +20,20 @@ async function isFree(port: number): Promise<boolean> {
 	}
 }
 
-/** Finds a free port for the app, where the next port is free as well, for `e2e/matomo-server.ts`. */
-export async function findFreePort(): Promise<number> {
+/** Finds a port for the app, where the next ports are free as well, for the servers that tests start next to it. */
+export async function findFreePort(count: number): Promise<number> {
 	for (;;) {
 		const server = await listen(0);
 		const address = server.address();
 		server.close();
 
-		if (address != null && typeof address === "object" && (await isFree(address.port + 1))) {
-			return address.port;
+		if (address != null && typeof address === "object") {
+			const { port } = address;
+			const others = Array.from({ length: count - 1 }, (_, index) => port + index + 1);
+
+			if ((await Promise.all(others.map(isFree))).every(Boolean)) {
+				return port;
+			}
 		}
 	}
 }
