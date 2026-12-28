@@ -6,16 +6,18 @@ import { findFreePort } from "#/e2e/port.ts";
 import { searchCollection } from "#/e2e/search.ts";
 
 const pinnedPort = v.parse(
-	v.optional(v.pipe(v.string(), v.toNumber(), v.integer(), v.minValue(1), v.maxValue(65_534))),
+	v.optional(v.pipe(v.string(), v.toNumber(), v.integer(), v.minValue(1), v.maxValue(65_533))),
 	process.env.E2E_PORT,
 );
-const port = pinnedPort ?? (await findFreePort(2));
+const port = pinnedPort ?? (await findFreePort(3));
 /** Test workers load this file again, and must use the same port. */
 process.env.E2E_PORT = String(port);
 
 const baseURL = `http://localhost:${String(port)}`;
 const matomoPort = port + 1;
 const matomoBaseUrl = `http://localhost:${String(matomoPort)}/`;
+const imprintPort = port + 2;
+const imprintBaseUrl = `http://localhost:${String(imprintPort)}/`;
 
 const isCI = process.env.CI === "true";
 /** Only a server on a port that was set explicitly is known to be a test server of this app. */
@@ -43,6 +45,12 @@ export default defineConfig({
 			reuseExistingServer,
 		},
 		{
+			command: `bun e2e/imprint-server.ts ${String(imprintPort)}`,
+			cwd: "..",
+			url: imprintBaseUrl,
+			reuseExistingServer,
+		},
+		{
 			/** The standalone output that the `Dockerfile` serves, not `next start`, which runs from the project folder. */
 			command: "bun run --sequential build start:standalone",
 			cwd: "..",
@@ -55,6 +63,7 @@ export default defineConfig({
 				 * @see {@link https://github.com/vercel/next.js/issues/94745}
 				 */
 				HOSTNAME: "0.0.0.0",
+				IMPRINT_BASE_URL: imprintBaseUrl,
 				NEXT_PUBLIC_APP_BASE_URL: baseURL,
 				NEXT_PUBLIC_MATOMO_BASE_URL: matomoBaseUrl,
 				NEXT_PUBLIC_MATOMO_ID: matomoSiteId,

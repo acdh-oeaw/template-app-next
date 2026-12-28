@@ -146,10 +146,11 @@ jobs:
 
       - uses: ./.github/actions/setup
 
-      # `e2e`, so that the build does not depend on services of the ACDH.
+      # so that the build does not depend on the imprint service. the address is that of the runner in docker's network.
       - run: |
+          bun e2e/imprint-server.ts 3002 &
           printf "%s\n" \
-            "BUILD_TARGET='e2e'" \
+            "IMPRINT_BASE_URL='http://172.17.0.1:3002/'" \
             "NEXT_PUBLIC_APP_BASE_URL='http://localhost:3000'" \
             "SERVICE_ID='21966'" \
             > "$RUNNER_TEMP/build.env"

@@ -3,6 +3,7 @@ import * as v from "valibot";
 import { analyticsEnvEntries } from "#/lib/analytics/env-schema.ts";
 import { base64ByteLength } from "#/lib/env/actions.ts";
 import { generate } from "#/lib/env/generate.ts";
+import { imprintEnvEntries } from "#/lib/imprint/env-schema.ts";
 import { loggingEnvEntries } from "#/lib/logging/env-schema.ts";
 import { mailEnvEntries } from "#/lib/mail/env-schema.ts";
 import { telemetryEnvEntries } from "#/lib/telemetry/env-schema.ts";
@@ -79,6 +80,7 @@ export const serverEnvSchema = v.object({
 		),
 		v.metadata({ dev: "21966", phases: ["build", "runtime"] }),
 	),
+	...imprintEnvEntries,
 	...loggingEnvEntries,
 	...mailEnvEntries,
 	...contactEnvEntries,

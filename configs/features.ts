@@ -105,10 +105,17 @@ export const features = {
 		kind: "opt-out",
 		description:
 			"Imprint page with the text of the ACDH imprint service, for the Redmine service id of the app. Websites need an imprint, so without it, link to one that applies to the app, or write a page.",
-		paths: ["app/[locale]/imprint/", "docs/features/imprint.md", "e2e/imprint.test.ts", "lib/imprint/"],
+		paths: [
+			"app/[locale]/imprint/",
+			"docs/features/imprint.md",
+			"e2e/imprint-server.ts",
+			"e2e/imprint.test.ts",
+			"lib/imprint/",
+		],
 		dependencies: [],
 		composeServices: [],
 		steps: [
+			"Remove the imprint server from `webServer` in `configs/playwright.config.ts`, and `IMPRINT_BASE_URL` from the `env` of the app server there. Remove both from the `image` job in `.github/workflows/validate.yaml` too.",
 			"Remove the imprint link from the expected links in `e2e/navigation.test.ts`.",
 			"Keep `SERVICE_ID`, which also labels the resources of deployments.",
 			"Tell the user that the app has no imprint anymore, and ask what to link to instead.",
