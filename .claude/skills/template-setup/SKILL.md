@@ -30,5 +30,5 @@ Run this once, in a new repository created from the template. It adds and remove
    - The remaining mentions of `template-app-next`, like the name of the app in the variables of features
 8. Set the Redmine service id as the `dev` value of `SERVICE_ID` in `lib/env/schema.ts`, as `SERVICE_ID` in `.env.local`, and in the `env` of the `e2e` job in `.github/workflows/validate.yaml`. Without an id yet, keep the template's, and tell the user to replace it before the first deployment.
 9. Delete the template's own files: `TODO.md`, which is the template's backlog, and this skill, `.claude/skills/template-setup/`.
-10. Run `bun install`, `bun run i18n:extract`, `bun lint`, `bun check`, `bun test`, `bun run build`, and `bun run test:e2e` with an unused `PORT`, because Playwright reuses a server that is already listening there.
+10. Run `bun install`, `bun run i18n:extract`, `bun lint`, `bun check`, `bun test`, `bun run build`, and `bun run test:e2e`.
 11. Commit the rest as one commit, like `set up the app`, and tell the user what is left for deployment: the steps in "Set up a new app" in `docs/deployment.md`, and the variables and secrets on the pages of the features they kept in `docs/features/`. Offer to run the `gh` commands, but ask before each that changes GitHub, and never ask for a secret in the chat: the user runs `gh secret set`, which prompts for it.

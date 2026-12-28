@@ -17,5 +17,5 @@ description: Remove an optional feature from the app, like the contact form. Use
 8. Search the repository for the remaining mentions of its paths, dependencies, services and variables, like in `AGENTS.md`, `readme.md`, `docs/`, `TODO.md` and `.github/`. Remove the ones that only concern this feature, and reword the ones that use it as an example. Keep conventions that other code can use, like the lint rules for `services/`.
 9. Remove its variables from `.env.local`, which `bun run env:sync` adds but never removes.
 10. Run `bun run i18n:extract`, which removes the feature's messages from `messages/*.po`.
-11. Run `bun lint`, `bun test`, `bun run build` and `bun run test:e2e`, with an unused `PORT`, because Playwright reuses a server that is already listening there.
+11. Run `bun lint`, `bun test`, `bun run build` and `bun run test:e2e`.
 12. Commit the removal as one commit, like `remove the contact form`.
