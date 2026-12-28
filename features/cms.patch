@@ -340,7 +340,7 @@ index 78df570..04f9a4b 100644
  			OTEL_SERVICE_NAME: "template-app-next-development",
  			TRUSTED_PROXY_COUNT: "1",
 diff --git a/configs/features.ts b/configs/features.ts
-index c2f574c..1e3dde6 100644
+index c2f574c..4e917c5 100644
 --- a/configs/features.ts
 +++ b/configs/features.ts
 @@ -63,24 +63,31 @@ export const features = {
