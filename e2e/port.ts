@@ -31,7 +31,7 @@ export async function findFreePort(count: number): Promise<number> {
 			const { port } = address;
 			const others = Array.from({ length: count - 1 }, (_, index) => port + index + 1);
 
-			if ((await Promise.all(others.map(isFree))).every(Boolean)) {
+			if ((await Promise.all(others.map((other) => isFree(other)))).every(Boolean)) {
 				return port;
 			}
 		}
