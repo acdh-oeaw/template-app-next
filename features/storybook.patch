@@ -1,5 +1,5 @@
 diff --git a/.github/workflows/validate.yaml b/.github/workflows/validate.yaml
-index 1f95934..1ce5a77 100644
+index 3e0dff1..afce1ff 100644
 --- a/.github/workflows/validate.yaml
 +++ b/.github/workflows/validate.yaml
 @@ -60,6 +60,10 @@ jobs:
@@ -134,7 +134,7 @@ index 0000000..750d0fe
 +}
 diff --git a/.storybook/preview.tsx b/.storybook/preview.tsx
 new file mode 100644
-index 0000000..3ab1049
+index 0000000..b67bb9d
 --- /dev/null
 +++ b/.storybook/preview.tsx
 @@ -0,0 +1,50 @@
@@ -144,7 +144,7 @@ index 0000000..3ab1049
 +import { definePreview } from "@storybook/nextjs-vite";
 +import nextIntl from "storybook-next-intl";
 +
-+import { I18nProvider } from "#/components/i18n-provider.tsx";
++import { I18nProvider } from "#/components/ui/i18n-provider.tsx";
 +import { defaultLocale, getLanguage, type Locale, locales, timeZone } from "#/lib/i18n/locales.ts";
 +import { getMessages } from "#/lib/i18n/messages.ts";
 +import { firaCode, notoSans } from "#/styles/fonts.ts";
@@ -189,7 +189,7 @@ index 0000000..3ab1049
 +	},
 +});
 diff --git a/AGENTS.md b/AGENTS.md
-index 454f343..b9b58af 100644
+index 9cc94b9..478f070 100644
 --- a/AGENTS.md
 +++ b/AGENTS.md
 @@ -65,6 +65,13 @@ Pages that only the end-to-end tests need, like one that uses a convention no pa
@@ -235,10 +235,10 @@ index 0000000..f1f4695
 +
 +export const Default = meta.story();
 diff --git a/configs/features.ts b/configs/features.ts
-index 4fd449a..5c47c3c 100644
+index c2f574c..528a374 100644
 --- a/configs/features.ts
 +++ b/configs/features.ts
-@@ -131,11 +131,11 @@ export const features = {
+@@ -164,11 +164,11 @@ export const features = {
  		],
  	},
  	storybook: {
@@ -253,7 +253,7 @@ index 4fd449a..5c47c3c 100644
  			"@storybook/addon-a11y",
  			"@storybook/nextjs-vite",
  			"@tailwindcss/vite",
-@@ -143,10 +143,12 @@ export const features = {
+@@ -176,10 +176,12 @@ export const features = {
  			"storybook-next-intl",
  			"vite",
  		],
@@ -272,10 +272,10 @@ index 4fd449a..5c47c3c 100644
  	},
  } satisfies Record<string, Feature>;
 diff --git a/configs/oxlint.config.ts b/configs/oxlint.config.ts
-index 4763902..4863224 100644
+index a841f5c..7e338a4 100644
 --- a/configs/oxlint.config.ts
 +++ b/configs/oxlint.config.ts
-@@ -178,6 +178,7 @@ const config = {
+@@ -207,6 +207,7 @@ const config = {
  			files: [
  				fromRoot("next.config.ts"),
  				fromRoot("instrumentation.ts"),
@@ -283,7 +283,7 @@ index 4763902..4863224 100644
  				fromRoot("e2e/env.ts"),
  				fromRoot("lib/env/**"),
  				fromRoot("scripts/env-deploy.ts"),
-@@ -202,7 +203,13 @@ const config = {
+@@ -247,7 +248,13 @@ const config = {
  		},
  		{
  			/** A glob without a slash matches the file name in any directory. */

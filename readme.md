@@ -36,6 +36,7 @@ people.
 
 - [Development](docs/development.md): environment variables, local services, end-to-end tests, CI and security headers
 - [App shell](docs/app-shell.md): layout, navigation and color scheme
+- [UI layer](docs/ui.md): components, and replacing the component library
 - [Internationalization](docs/i18n.md): translations, localized urls, and apps in one language
 - [Logging](docs/logging.md)
 - [Deployment](docs/deployment.md): set up deployments, ingress, logs and traces, and the Docker image

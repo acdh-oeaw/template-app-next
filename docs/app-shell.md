@@ -8,7 +8,8 @@ On small screens, the main navigation is behind a menu button, in
 and pushes the content down, so it is not modal: focus can leave it, and nothing behind it is hidden. A menu that covers
 the page, like a full-screen overlay, has to be modal instead, because keyboard and screen reader users would otherwise
 move to content they cannot see: wrap the same list in a `Modal` and `Dialog` of React Aria, which keep focus inside and
-restore it. Menus of actions, like "Rename" or "Delete" in an app, are a `Menu` of React Aria. Navigation stays a list of
+restore it. Menus of actions, like "Rename" or "Delete" in an app, are a `Menu` of React Aria. Add these to the
+[ui layer](./ui.md). Navigation stays a list of
 links, also in an app.
 
 Items with `kind: "menu"` in [`lib/navigation/main-navigation.ts`](../lib/navigation/main-navigation.ts) group links in a
