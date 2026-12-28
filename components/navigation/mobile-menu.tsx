@@ -3,10 +3,10 @@
 import { useExtracted as useTranslations } from "next-intl";
 import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 
-import { IconButton } from "#/components/icon-button.tsx";
 import { CloseIcon } from "#/components/icons/close-icon.tsx";
 import { MenuIcon } from "#/components/icons/menu-icon.tsx";
 import { NavigateContext } from "#/components/navigation/navigation-context.tsx";
+import { IconButton } from "#/components/ui/icon-button.tsx";
 
 interface MobileMenuProps {
 	children: ReactNode;

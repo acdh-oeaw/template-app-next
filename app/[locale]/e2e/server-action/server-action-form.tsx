@@ -1,9 +1,11 @@
 "use client";
 
 import { useActionState } from "react";
-import { FieldError, Form, Input, Label, TextField } from "react-aria-components";
 
 import { serverActionFixture } from "#/app/[locale]/e2e/server-action/actions.ts";
+import { FieldError, Label } from "#/components/ui/field.tsx";
+import { Form } from "#/components/ui/form.tsx";
+import { Input, TextField } from "#/components/ui/text-field.tsx";
 import { idleActionState } from "#/lib/server-actions/action-state.ts";
 
 export function ServerActionForm(): React.ReactNode {

@@ -1,7 +1,6 @@
 "use client";
 
-import { type ReactNode, Suspense } from "react";
-import type { PressEvent } from "react-aria-components";
+import { type MouseEvent, type ReactNode, Suspense } from "react";
 
 import { Link } from "#/components/link.tsx";
 import { useOnNavigate } from "#/components/navigation/navigation-context.tsx";
@@ -15,7 +14,7 @@ interface NavigationLinkProps {
 }
 
 /** Also for links to the current page, which do not change the pathname, but not for those opened elsewhere. */
-function useOnPress(): (event: PressEvent) => void {
+function useOnClick(): (event: MouseEvent) => void {
 	const onNavigate = useOnNavigate();
 
 	return (event) => {
@@ -29,14 +28,14 @@ function CurrentNavigationLink(props: Readonly<NavigationLinkProps>): ReactNode 
 	const { children, href } = props;
 
 	const pathname = usePathname();
-	const onPress = useOnPress();
+	const onClick = useOnClick();
 
 	return (
 		<Link
 			aria-current={getAriaCurrent(pathname, href)}
 			className="block aria-[current]:underline"
 			href={href}
-			onPress={onPress}
+			onClick={onClick}
 		>
 			{children}
 		</Link>
@@ -50,12 +49,12 @@ function CurrentNavigationLink(props: Readonly<NavigationLinkProps>): ReactNode 
 export function NavigationLink(props: Readonly<NavigationLinkProps>): ReactNode {
 	const { children, href } = props;
 
-	const onPress = useOnPress();
+	const onClick = useOnClick();
 
 	return (
 		<Suspense
 			fallback={
-				<Link className="block aria-[current]:underline" href={href} onPress={onPress}>
+				<Link className="block aria-[current]:underline" href={href} onClick={onClick}>
 					{children}
 				</Link>
 			}
