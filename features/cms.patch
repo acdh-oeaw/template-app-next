@@ -340,7 +340,7 @@ index 78df570..04f9a4b 100644
  			OTEL_SERVICE_NAME: "template-app-next-development",
  			TRUSTED_PROXY_COUNT: "1",
 diff --git a/configs/features.ts b/configs/features.ts
-index 2b60214..117164e 100644
+index c2f574c..4e917c5 100644
 --- a/configs/features.ts
 +++ b/configs/features.ts
 @@ -63,24 +63,31 @@ export const features = {
@@ -390,10 +390,10 @@ index 2b60214..117164e 100644
  	},
  	contact: {
 diff --git a/configs/playwright.config.ts b/configs/playwright.config.ts
-index d8ce823..d1de905 100644
+index 58c2623..d949d2a 100644
 --- a/configs/playwright.config.ts
 +++ b/configs/playwright.config.ts
-@@ -2,20 +2,23 @@ import { defineConfig, devices } from "@playwright/test";
+@@ -2,14 +2,15 @@ import { defineConfig, devices } from "@playwright/test";
  import * as v from "valibot";
  
  import { matomoSiteId } from "#/e2e/analytics.ts";
@@ -402,25 +402,26 @@ index d8ce823..d1de905 100644
  import { searchCollection } from "#/e2e/search.ts";
  
  const pinnedPort = v.parse(
--	v.optional(v.pipe(v.string(), v.toNumber(), v.integer(), v.minValue(1), v.maxValue(65_534))),
-+	v.optional(v.pipe(v.string(), v.toNumber(), v.integer(), v.minValue(1), v.maxValue(65_533))),
+-	v.optional(v.pipe(v.string(), v.toNumber(), v.integer(), v.minValue(1), v.maxValue(65_533))),
++	v.optional(v.pipe(v.string(), v.toNumber(), v.integer(), v.minValue(1), v.maxValue(65_532))),
  	process.env.E2E_PORT,
  );
--const port = pinnedPort ?? (await findFreePort(2));
-+const port = pinnedPort ?? (await findFreePort(3));
+-const port = pinnedPort ?? (await findFreePort(3));
++const port = pinnedPort ?? (await findFreePort(4));
  /** Test workers load this file again, and must use the same port. */
  process.env.E2E_PORT = String(port);
  
- const baseURL = `http://localhost:${String(port)}`;
- const matomoPort = port + 1;
+@@ -18,6 +19,8 @@ const matomoPort = port + 1;
  const matomoBaseUrl = `http://localhost:${String(matomoPort)}/`;
-+const githubPort = port + 2;
+ const imprintPort = port + 2;
+ const imprintBaseUrl = `http://localhost:${String(imprintPort)}/`;
++const githubPort = port + 3;
 +const githubUrl = `http://localhost:${String(githubPort)}`;
  
  const isCI = process.env.CI === "true";
  /** Only a server on a port that was set explicitly is known to be a test server of this app. */
-@@ -42,6 +45,12 @@ export default defineConfig({
- 			url: `${matomoBaseUrl}matomo.js`,
+@@ -50,6 +53,12 @@ export default defineConfig({
+ 			url: imprintBaseUrl,
  			reuseExistingServer,
  		},
 +		{
@@ -432,7 +433,7 @@ index d8ce823..d1de905 100644
  		{
  			/** The standalone output that the `Dockerfile` serves, not `next start`, which runs from the project folder. */
  			command: "bun run --sequential build start:standalone",
-@@ -49,12 +58,16 @@ export default defineConfig({
+@@ -57,6 +66,9 @@ export default defineConfig({
  			env: {
  				BUILD_MODE: "standalone",
  				BUILD_TARGET: "e2e",
@@ -442,9 +443,10 @@ index d8ce823..d1de905 100644
  				/**
  				 * Not a loopback ip like 127.0.0.1, which breaks the rewrites of the i18n proxy.
  				 *
- 				 * @see {@link https://github.com/vercel/next.js/issues/94745}
+@@ -64,6 +76,7 @@ export default defineConfig({
  				 */
  				HOSTNAME: "0.0.0.0",
+ 				IMPRINT_BASE_URL: imprintBaseUrl,
 +				/** GitHub redirects to it after signing in. */
  				NEXT_PUBLIC_APP_BASE_URL: baseURL,
  				NEXT_PUBLIC_MATOMO_BASE_URL: matomoBaseUrl,
@@ -1124,7 +1126,7 @@ index d5a5b46..6c8a22b 100644
  	return Object.fromEntries(Object.keys(schema.entries).map((key) => [key, read(key)]));
  }
 diff --git a/lib/env/schema.ts b/lib/env/schema.ts
-index 1858d9f..c7836d5 100644
+index 927eaa6..bcfaa15 100644
 --- a/lib/env/schema.ts
 +++ b/lib/env/schema.ts
 @@ -1,6 +1,7 @@
@@ -1134,15 +1136,15 @@ index 1858d9f..c7836d5 100644
 +import { cmsEnvEntries } from "#/lib/cms/env-schema.ts";
  import { base64ByteLength } from "#/lib/env/actions.ts";
  import { generate } from "#/lib/env/generate.ts";
- import { loggingEnvEntries } from "#/lib/logging/env-schema.ts";
-@@ -79,6 +80,7 @@ export const serverEnvSchema = v.object({
+ import { imprintEnvEntries } from "#/lib/imprint/env-schema.ts";
+@@ -80,6 +81,7 @@ export const serverEnvSchema = v.object({
  		),
  		v.metadata({ dev: "21966", phases: ["build", "runtime"] }),
  	),
 +	...cmsEnvEntries,
+ 	...imprintEnvEntries,
  	...loggingEnvEntries,
  	...mailEnvEntries,
- 	...contactEnvEntries,
 diff --git a/lib/i18n/get-alternate-languages.ts b/lib/i18n/get-alternate-languages.ts
 index 700b470..226c4f2 100644
 --- a/lib/i18n/get-alternate-languages.ts
