@@ -322,10 +322,6 @@ Rate limiting finds the client address in the `x-forwarded-for` header, so set `
 reverse proxies in front of the app, like `1` behind a Kubernetes ingress. Otherwise clients can choose their address.
 Deployments set it in `configs/deployments.ts`.
 
-On the ACDH cluster, use `1` with `traefik-proxy-protocol`, although there is another proxy in front of the cluster:
-Traefik replaces the `x-forwarded-for` header of the client, so it only has one address. With a higher number, the app
-finds no address, and rate limited actions fail.
-
 Search engines may not index the app unless `SEARCH_ENGINE_INDEXING` is `allowed`: every response sets
 `x-robots-tag: noindex, nofollow`, and `robots.txt` leaves out the sitemap. `robots.txt` still allows crawling, because
 a crawler that may not fetch a page never sees its `noindex`, and can list the url when other sites link to it. Set it
