@@ -142,7 +142,10 @@ The chart and `deploy.sh` expect these in the cluster:
 - `className`: `traefik` works for every host. `traefik-proxy-protocol` forwards the addresses of clients, but the proxy in
   front of the cluster must send the host there. Otherwise the url responds with a 404 page of the cluster, and
   cert-manager gets no certificate, so ask the administrators of the cluster first. With `traefik`, the app sees the
-  address of a proxy instead, so all clients share one limit when rate limiting by address, like in the contact form
+  address of a proxy instead, so all clients share one limit when rate limiting by address, like in the contact form. After
+  changing the class of an existing deployment, delete its certificate with
+  `kubectl delete certificate <name>-tls -n <namespace>`, so that cert-manager recreates it with the new class. Otherwise
+  renewals can fail, which only shows when the old certificate expires
 - `tls`: with `terminatedBy: "cluster"`, cert-manager requests a certificate from `certIssuer`, which is `acdh-prod` for
   `oeaw.ac.at` domains, and `letsencrypt-prod` for others, and Traefik redirects http to https. Use
   `terminatedBy: "upstream"` for the few domains whose tls is terminated before the cluster, by the computing center of
