@@ -9,7 +9,7 @@ const pinnedPort = v.parse(
 	v.optional(v.pipe(v.string(), v.toNumber(), v.integer(), v.minValue(1), v.maxValue(65_534))),
 	process.env.E2E_PORT,
 );
-const port = pinnedPort ?? (await findFreePort());
+const port = pinnedPort ?? (await findFreePort(2));
 /** Test workers load this file again, and must use the same port. */
 process.env.E2E_PORT = String(port);
 

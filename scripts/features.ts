@@ -5,10 +5,19 @@ import { parseArgs } from "node:util";
 
 import { $ } from "bun";
 
-import { excludedPaths, getMatrix, getPatchPath, setMatrix, workflowPath } from "#/configs/feature-patches.ts";
+import {
+	excludedPaths,
+	fillTranslations,
+	getMatrix,
+	getMessages,
+	getPatchPath,
+	setMatrix,
+	workflowPath,
+} from "#/configs/feature-patches.ts";
 import { type Feature, features, type OptInFeature } from "#/configs/features.ts";
 import { fromRoot } from "#/configs/paths.ts";
 import template from "#/configs/template.json";
+import { extractorConfig } from "#/lib/i18n/extractor-config.ts";
 
 const usage = `Usage: bun run feature <command> <name>
 
@@ -146,6 +155,22 @@ async function install(feature: OptInFeature): Promise<void> {
 		await $`bun add --dev ${feature.devDependencies}`;
 	}
 	await $`bun run i18n:extract`;
+	await addTranslations(feature);
+}
+
+function getMessagesPath(language: string): string {
+	return fromRoot(`messages/${language}.po`);
+}
+
+/** Apps can have other languages than the template, so it skips languages without messages. */
+async function addTranslations(feature: OptInFeature): Promise<void> {
+	for (const [language, translations] of Object.entries(feature.translations ?? {})) {
+		const path = getMessagesPath(language);
+
+		if (await Bun.file(path).exists()) {
+			await writeFile(path, fillTranslations(await readFile(path, "utf-8"), translations));
+		}
+	}
 }
 
 async function removeFromMatrix(name: string): Promise<void> {
@@ -233,9 +258,33 @@ function formatDifference(field: string, listed: ReadonlyArray<string>, added: R
 	];
 }
 
+/** Messages of the feature that apps would get without a translation. */
+async function getUntranslated(feature: OptInFeature): Promise<Array<string>> {
+	const untranslated: Array<string> = [];
+
+	for (const language of extractorConfig.messages.locales) {
+		if (language === extractorConfig.messages.sourceLocale) {
+			continue;
+		}
+
+		const committed = getMessages(await $`git show HEAD:messages/${language}.po`.text());
+		const current = getMessages(await readFile(getMessagesPath(language), "utf-8"));
+
+		untranslated.push(
+			...current
+				.filter((message) => !committed.includes(message) && feature.translations?.[language]?.[message] == null)
+				.map((message) => `- add ${JSON.stringify(message)} to \`translations.${language}\``),
+		);
+	}
+
+	return untranslated;
+}
+
 async function save(name: string): Promise<void> {
 	const feature = getOptInFeature(name, await getCommittedFeatures());
 	const added = await getAddedDependencies();
+	await $`bun run i18n:extract`;
+	const untranslated = await getUntranslated(feature);
 	const exclude = excludedPaths.map((path) => `:(exclude)${path}`);
 
 	/** Clears conflicts that `git apply --3way` left in the index, and makes new files visible to `git diff`. */
@@ -262,6 +311,7 @@ async function save(name: string): Promise<void> {
 	const differences = [
 		...formatDifference("dependencies", feature.dependencies, added.dependencies),
 		...formatDifference("devDependencies", feature.devDependencies, added.devDependencies),
+		...untranslated,
 	];
 
 	if (differences.length > 0) {
