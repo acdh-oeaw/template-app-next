@@ -366,5 +366,10 @@ a crawler that may not fetch a page never sees its `noindex`, and can list the u
 in `configs/deployments.ts` only for the production deployment on its public domain. The build reads it, so changing it
 needs a new image.
 
+To verify the app in Google Search Console, prefer a domain property, which is verified with a DNS record and needs no
+change to the app. Without access to the DNS, add a url-prefix property, choose the HTML tag method, and set
+`GOOGLE_SITE_VERIFICATION` in `configs/deployments.ts` to the `content` of the tag. It is not a secret, because every
+page includes it. The build reads it, so it needs a new image. Keep it set, because Google checks it again regularly.
+
 The default store of rate limiters is in memory, so each replica counts on its own. With several replicas, use a
 shared store, like Valkey, see `RateLimitStore` in [`lib/rate-limit/rate-limiter.ts`](../lib/rate-limit/rate-limiter.ts).
