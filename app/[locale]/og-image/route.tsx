@@ -61,7 +61,7 @@ async function createImage(locale: Locale): Promise<ArrayBuffer> {
 			}}
 		>
 			{/* oxlint-disable-next-line nextjs/no-img-element -- `ImageResponse` renders html, not React components */}
-			<img alt="" height={160} src={logoSrc} width={145} />
+			<img alt="" height={160} src={logoSrc} width={160} />
 			<div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
 				<div style={{ fontSize: 80, lineHeight: 1.1 }}>{meta.title}</div>
 				<div style={{ fontSize: 40, lineHeight: 1.4, color: "#525252" }}>{meta.description}</div>
