@@ -13,7 +13,7 @@ Run this once, in a new repository created from the template. It adds and remove
    - Which opt-in features to add, as a multiple choice of the features with `kind: "opt-in"`, with their descriptions
    - Which languages the app is in, from the locales in `lib/i18n/locales.ts`, or others
    - The package name, like `@acdh-oeaw/<repository>`
-   - The title and description of the app in each locale in `content/*/metadata.json`, and whether to keep the ACDH social links
+   - The title and description of the app in each locale in `content/*/metadata.json`, whether to keep the ACDH as publisher, with its social links, and the social links of the project itself, if it has any
    - The base urls of production and development, and their Kubernetes namespaces, if they know them yet
    - The Redmine service id of the app, for the labels of its deployments and the imprint, if it has one yet
 3. Add each opt-in feature that the user chose, with the `add-feature` skill, and commit each on its own. Add them before removing features, because the patches are made against the full template, and only apply cleanly to it.
@@ -26,7 +26,7 @@ Run this once, in a new repository created from the template. It adds and remove
    - `name` in `package.json`, and the project `name` in `docker/compose.yaml` (the repository name), if the file still exists
    - The namespaces, base urls and other names in `configs/deployments.ts`
    - The heading, first line and setup paragraph of `readme.md`, the namespace in `docs/deployment.md`, and the collection names in `docs/features/search.md`
-   - `title`, `description` and `manifest` in each `content/*/metadata.json`, and `social` if the user did not keep the ACDH links
+   - `title`, `description` and `manifest` in each `content/*/metadata.json`, `publisher` if the user did not keep the ACDH, and `social` if the project has its own profiles
    - The remaining mentions of `template-app-next`, like the name of the app in the variables of features
 8. Set the Redmine service id as the `dev` value of `SERVICE_ID` in `lib/env/schema.ts`, as `SERVICE_ID` in `.env.local`, and in the `env` of the `e2e` job in `.github/workflows/validate.yaml`. Without an id yet, keep the template's, and tell the user to replace it before the first deployment.
 9. Delete the template's own files: `TODO.md`, which is the template's backlog, and this skill, `.claude/skills/template-setup/`.
