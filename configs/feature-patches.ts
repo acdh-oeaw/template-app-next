@@ -18,6 +18,11 @@ export function getPatchPath(name: string): string {
  */
 export const excludedPaths = ["package.json", "bun.lock", "messages/", "features/", ".storybook/storybook.lock"];
 
+/** Without the version range, like `@scope/package` for `@scope/package@^1.0.0`. */
+export function getPackageName(dependency: string): string {
+	return dependency.replace(/(?<=.)@.*$/, "");
+}
+
 export function getPatchedPaths(patch: string): Array<string> {
 	return Array.from(patch.matchAll(/^diff --git a\/(?<path>\S+) b\/\S+$/gm), (match) => match.groups!.path!);
 }

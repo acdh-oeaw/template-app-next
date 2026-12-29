@@ -10,6 +10,7 @@ import {
 	fillTranslations,
 	getMatrix,
 	getMessages,
+	getPackageName,
 	getPatchPath,
 	setMatrix,
 	workflowPath,
@@ -249,8 +250,9 @@ async function getAddedDependencies(): Promise<{ dependencies: Array<string>; de
 }
 
 function formatDifference(field: string, listed: ReadonlyArray<string>, added: ReadonlyArray<string>): Array<string> {
-	const missing = added.filter((name) => !listed.includes(name));
-	const unused = listed.filter((name) => !added.includes(name));
+	const listedNames = listed.map((dependency) => getPackageName(dependency));
+	const missing = added.filter((name) => !listedNames.includes(name));
+	const unused = listedNames.filter((name) => !added.includes(name));
 
 	return [
 		...(missing.length > 0 ? [`- add ${missing.join(", ")} to \`${field}\``] : []),
