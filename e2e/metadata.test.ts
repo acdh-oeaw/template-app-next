@@ -84,7 +84,11 @@ for (const { prefix, lang, og, alternate, meta, accessibility } of locales) {
 				name: meta.title,
 				description: meta.description,
 				inLanguage: lang,
-				sameAs: meta.social.map((link) => link.href),
+				publisher: {
+					"@type": "Organization",
+					name: meta.publisher.name,
+					sameAs: meta.social.map((link) => link.href),
+				},
 			});
 			expect(data.url).toBe(new URL(prefix, baseURL).href);
 		});

@@ -5,6 +5,9 @@
 		"name": "ACDH-App",
 		"shortName": "ACDH-App"
 	},
+	"publisher": {
+		"name": "Austrian Centre for Digital Humanities"
+	},
 	"social": [
 		{
 			"kind": "bluesky",

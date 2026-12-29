@@ -17,6 +17,10 @@ export function createWebSiteJsonLd(meta: SiteMetadata, locale: Locale): WithCon
 		description: meta.description,
 		url: new URL(getPathname({ locale, href: href({ pathname: "/" }) }), env.NEXT_PUBLIC_APP_BASE_URL).href,
 		inLanguage: locale,
-		sameAs: meta.social.filter((link) => !excludedSameAsKinds.has(link.kind)).map((link) => link.href),
+		publisher: {
+			"@type": "Organization",
+			name: meta.publisher.name,
+			sameAs: meta.social.filter((link) => !excludedSameAsKinds.has(link.kind)).map((link) => link.href),
+		},
 	};
 }

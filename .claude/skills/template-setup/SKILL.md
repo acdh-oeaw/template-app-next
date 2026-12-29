@@ -26,7 +26,7 @@ Run this once, in a new repository created from the template. It adds and remove
    - `name` in `package.json`, and the project `name` in `docker/compose.yaml` (the repository name), if the file still exists
    - The namespaces, base urls and other names in `configs/deployments.ts`
    - The heading, first line and setup paragraph of `readme.md`, the namespace in `docs/deployment.md`, and the collection names in `docs/features/search.md`
-   - `title`, `description` and `manifest` in each `content/*/metadata.json`, and `social` if the user did not keep the ACDH links
+   - `title`, `description` and `manifest` in each `content/*/metadata.json`, and `publisher` and `social` if the user did not keep the ACDH links
    - The remaining mentions of `template-app-next`, like the name of the app in the variables of features
 8. Set the Redmine service id as the `dev` value of `SERVICE_ID` in `lib/env/schema.ts`, as `SERVICE_ID` in `.env.local`, and in the `env` of the `e2e` job in `.github/workflows/validate.yaml`. Without an id yet, keep the template's, and tell the user to replace it before the first deployment.
 9. Delete the template's own files: `TODO.md`, which is the template's backlog, and this skill, `.claude/skills/template-setup/`.
