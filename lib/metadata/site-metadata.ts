@@ -34,8 +34,9 @@ const siteMetadataSchema = v.object({
 	}),
 	publisher: v.object({
 		name: v.pipe(v.string(), v.nonEmpty()),
+		social: v.array(socialMediaLinkSchema),
 	}),
-	/** Of the publisher. */
+	/** Profiles of the project itself, not of its publisher. */
 	social: v.array(socialMediaLinkSchema),
 });
 

@@ -77,6 +77,7 @@ for (const { prefix, lang, og, alternate, meta, accessibility } of locales) {
 			const script = page.locator('script[type="application/ld+json"]');
 			await expect(script).toHaveCount(1);
 
+			const social: Array<{ href: string }> = meta.social;
 			const data = JSON.parse((await script.textContent()) ?? "") as Record<string, unknown>;
 			expect(data).toMatchObject({
 				"@context": "https://schema.org",
@@ -84,10 +85,11 @@ for (const { prefix, lang, og, alternate, meta, accessibility } of locales) {
 				name: meta.title,
 				description: meta.description,
 				inLanguage: lang,
+				sameAs: social.map((link) => link.href),
 				publisher: {
 					"@type": "Organization",
 					name: meta.publisher.name,
-					sameAs: meta.social.map((link) => link.href),
+					sameAs: meta.publisher.social.map((link) => link.href),
 				},
 			});
 			expect(data.url).toBe(new URL(prefix, baseURL).href);

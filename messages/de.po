@@ -181,9 +181,9 @@ msgid "Website"
 msgstr "Website"
 
 #: components/footer.tsx
-msgctxt "ZEEVQX"
-msgid "Social media"
-msgstr "Soziale Medien"
+msgctxt "TCDYZ6"
+msgid "Social media of {name}"
+msgstr "Soziale Medien von {name}"
 
 #: components/locale-switcher/locale-switcher-links.tsx
 msgctxt "y1Z3or"
