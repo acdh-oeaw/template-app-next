@@ -4,6 +4,7 @@ import * as v from "valibot";
 import { matomoSiteId } from "#/e2e/analytics.ts";
 import { findFreePort } from "#/e2e/port.ts";
 import { searchCollection } from "#/e2e/search.ts";
+import { googleSiteVerification } from "#/e2e/site-verification.ts";
 
 const pinnedPort = v.parse(
 	v.optional(v.pipe(v.string(), v.toNumber(), v.integer(), v.minValue(1), v.maxValue(65_533))),
@@ -57,6 +58,7 @@ export default defineConfig({
 			env: {
 				BUILD_MODE: "standalone",
 				BUILD_TARGET: "e2e",
+				GOOGLE_SITE_VERIFICATION: googleSiteVerification,
 				/**
 				 * Not a loopback ip like 127.0.0.1, which breaks the rewrites of the i18n proxy.
 				 *

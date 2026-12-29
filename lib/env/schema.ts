@@ -72,6 +72,16 @@ export const serverEnvSchema = v.object({
 		),
 		"disallowed",
 	),
+	GOOGLE_SITE_VERIFICATION: v.optional(
+		v.pipe(
+			v.string(),
+			v.regex(/^[\w-]+$/),
+			v.description(
+				"Token that verifies the app as a url-prefix property in Google Search Console, which is the `content` of the meta tag, not the whole tag.",
+			),
+			v.metadata({ phases: ["build", "runtime"] }),
+		),
+	),
 	SERVICE_ID: v.pipe(
 		v.string(),
 		v.digits(),

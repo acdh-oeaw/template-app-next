@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import de from "#/content/de/metadata.json";
 import en from "#/content/en/metadata.json";
+import { googleSiteVerification } from "#/e2e/site-verification.ts";
 
 const locales = [
 	{ prefix: "/en", lang: "en-GB", og: "en_GB", alternate: "de_AT", meta: en, accessibility: "Accessibility statement" },
@@ -90,6 +91,14 @@ for (const { prefix, lang, og, alternate, meta, accessibility } of locales) {
 		});
 	});
 }
+
+test.describe("site verification", () => {
+	test("the root url leads to the token for Google Search Console", async ({ page }) => {
+		await page.goto("/");
+
+		await expect(getMeta(page, "google-site-verification")).toHaveAttribute("content", googleSiteVerification);
+	});
+});
 
 test.describe("manifest", () => {
 	test("uses the default locale", async ({ request }) => {

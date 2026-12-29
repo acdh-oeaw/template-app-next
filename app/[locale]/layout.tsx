@@ -11,6 +11,7 @@ import { HtmlDocument } from "#/components/html-document.tsx";
 import { JsonLd } from "#/components/json-ld.tsx";
 import { Providers } from "#/components/providers.tsx";
 import { env } from "#/lib/env/public.ts";
+import { env as serverEnv } from "#/lib/env/server.ts";
 import { routing } from "#/lib/i18n/routing.ts";
 import { getDefaultOpenGraph } from "#/lib/metadata/create-page-metadata.ts";
 import { createWebSiteJsonLd } from "#/lib/metadata/create-website-json-ld.ts";
@@ -45,6 +46,7 @@ export async function generateMetadata(props: Omit<Readonly<LocaleLayoutProps>, 
 		},
 		description: meta.description,
 		openGraph: getDefaultOpenGraph(meta, locale),
+		verification: { google: serverEnv.GOOGLE_SITE_VERIFICATION },
 	};
 }
 
