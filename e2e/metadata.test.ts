@@ -103,4 +103,17 @@ test.describe("manifest", () => {
 			start_url: "/en",
 		});
 	});
+
+	test("lists icons that exist, including a maskable one", async ({ request }) => {
+		const response = await request.get("/manifest.webmanifest");
+		const { icons } = (await response.json()) as { icons: Array<{ src: string; type: string; purpose?: string }> };
+
+		expect(icons.map((icon) => icon.purpose)).toContain("maskable");
+
+		for (const { src, type } of icons) {
+			const icon = await request.get(src, { maxRedirects: 0 });
+			expect(icon.status(), src).toBe(200);
+			expect(icon.headers()["content-type"], src).toBe(type);
+		}
+	});
 });
