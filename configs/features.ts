@@ -28,7 +28,10 @@ export interface OptOutFeature {
 export interface OptInFeature {
 	kind: "opt-in";
 	description: string;
-	/** Installed with `bun add`, because the patch leaves out `package.json` and `bun.lock`, which change too often. */
+	/**
+	 * Installed with `bun add`, because the patch leaves out `package.json` and `bun.lock`, which change too often. Add a
+	 * version range, like `package@^1.0.0`, when a new version could break the patch.
+	 */
 	dependencies: ReadonlyArray<string>;
 	/** Installed with `bun add --dev`. */
 	devDependencies: ReadonlyArray<string>;
@@ -66,7 +69,7 @@ export const features = {
 		kind: "opt-in",
 		description:
 			"Content that editors change at `/admin`, in each locale of the app, with `@acdh-oeaw/cms`. Stored as json files in the GitHub repository. Includes a news collection as an example.",
-		dependencies: ["@acdh-oeaw/cms", "sharp"],
+		dependencies: ["@acdh-oeaw/cms@^0.4.0", "sharp"],
 		devDependencies: [],
 		translations: {
 			de: {

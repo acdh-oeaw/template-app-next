@@ -5,6 +5,7 @@ import {
 	fillTranslations,
 	getMatrix,
 	getMessages,
+	getPackageName,
 	getPatchedPaths,
 	getPatchPath,
 	isExcluded,
@@ -58,7 +59,9 @@ describe.each(optIn)("opt-in feature %s", (name, feature) => {
 	});
 
 	test("lists dependencies that are not installed yet", () => {
-		const dependencies = [...feature.dependencies, ...feature.devDependencies];
+		const dependencies = [...feature.dependencies, ...feature.devDependencies].map((dependency) =>
+			getPackageName(dependency),
+		);
 
 		expect(dependencies.filter((dependency) => installed.has(dependency))).toStrictEqual([]);
 	});
@@ -68,6 +71,15 @@ describe.each(optIn)("opt-in feature %s", (name, feature) => {
 
 		expect(scripts.filter((script) => Object.hasOwn(packageJson.scripts, script))).toStrictEqual([]);
 	});
+});
+
+test.each([
+	["package", "package"],
+	["package@^1.0.0", "package"],
+	["@scope/package", "@scope/package"],
+	["@scope/package@^1.0.0", "@scope/package"],
+])("the package name of `%s` is `%s`", (dependency, name) => {
+	expect(getPackageName(dependency)).toBe(name);
 });
 
 /** While editing an opt-in feature, its patch has turned it into an opt-out feature, which the matrix still lists. */
