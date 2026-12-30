@@ -75,6 +75,10 @@ requests and pushes to `main` and `development`. Pull requests also build the Do
 the end-to-end tests don't use the `Dockerfile`. [`.github/actions/setup`](../.github/actions/setup/action.yaml) installs
 dependencies, and the Bun version from `devEngines` in `package.json`.
 
+The job "All checks" passes when all others did. It is the only one that the [ruleset](deployment.md#set-up-a-new-app) of
+the repository requires before merging, because the names of the others change with the optional features. When adding a
+job that must pass, add it to `needs` and to the condition there.
+
 `bun run env:sync` does nothing in CI, so add variables that are required for the build to the `env` of the `e2e` job.
 When a test fails, the Playwright report is uploaded as a workflow artifact.
 
