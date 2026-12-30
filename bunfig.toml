@@ -22,9 +22,11 @@ minimumReleaseAge = "1d"
 
 [lint]
 config = "./configs/oxlint.config.ts"
+# Files of features are only complete when the feature is added.
+ignorePatterns = ["/features/"]
 
 [run]
 bun = true
 
 [test]
-pathIgnorePatterns = ["e2e/**"]
+pathIgnorePatterns = ["e2e/**", "features/**"]

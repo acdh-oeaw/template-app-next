@@ -1,53 +1,89 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 
 import { $ } from "bun";
+import * as v from "valibot";
 
-import {
-	excludedPaths,
-	fillTranslations,
-	getMessages,
-	getPackageName,
-	getPatchPath,
-	workflowPath,
-} from "#/configs/feature-patches.ts";
-import { type Feature, features, type OptInFeature } from "#/configs/features.ts";
 import { fromRoot } from "#/configs/paths.ts";
-import template from "#/configs/template.json";
 import { extractorConfig } from "#/lib/i18n/extractor-config.ts";
+import { FeatureError } from "#/scripts/features/errors.ts";
+import {
+	type Feature,
+	featureSchema,
+	getAdded,
+	getPackageName,
+	isExcluded,
+	type PackageJson,
+	type Template,
+	templateSchema,
+} from "#/scripts/features/feature.ts";
+import { fillTranslations, getTranslations } from "#/scripts/features/messages.ts";
+import { getFeatureNames, mergeDifference, render } from "#/scripts/features/render.ts";
 
-const usage = `Usage: bun run feature <command> <name>
+const usage = `Usage: bun run feature <command> [name]
 
-  apply <name>      Add an opt-in feature to the app: applies its patch, installs its dependencies, and deletes the
-                    patch. --exact fails instead of merging when the patch does not apply cleanly.
-  edit <name>       Apply the patch of an opt-in feature to change it, keeping the patch.
-  save <name>       Write the changes back to the patch, and revert them.
-  ci-env            Print the variables of the \`e2e\` job in \`.github/workflows/validate.yaml\`, for \`$GITHUB_ENV\`.
+  list            List the features that the template offers.
+  add <name>      Add a feature: merges its changes, and adds its dependencies, scripts and translations.
+  remove <name>   Remove a feature that was added.
 
-After resolving the conflicts of a patch, run \`apply\` or \`edit\` again with --continue.`;
+  In the template:
 
-const templateUrl = template.repository;
+  edit <name>     Add a feature to change it, or create a new one. Merges when its patch does not apply anymore.
+  save <name>     Write the changes to \`features/<name>/\`, and revert them.
+  ci-env          Print the variables of the \`e2e\` job in \`.github/workflows/validate.yaml\`, for \`$GITHUB_ENV\`.
 
-/** Independent of the git config of the user, like `diff.mnemonicPrefix`. */
-const diffOptions = ["--binary", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/"];
+After resolving conflicts, and adding the files with \`git add\`, run the command again with --continue.`;
 
-class FeatureError extends Error {
-	override readonly name = "FeatureError";
-}
+const templatePath = fromRoot("configs/template.json");
+const workflowPath = fromRoot(".github/workflows/validate.yaml");
 
 $.cwd(fromRoot("."));
 
-function getOptInFeature(name: string | undefined, available: Record<string, Feature> = features): OptInFeature {
-	const feature = name != null ? available[name] : undefined;
-	const optIn = Object.entries(available).filter(([, feature]) => feature.kind === "opt-in");
+async function readJson(path: string): Promise<unknown> {
+	return JSON.parse(await readFile(path, "utf-8"));
+}
 
-	if (feature?.kind !== "opt-in") {
-		throw new FeatureError(`Expected the name of an opt-in feature: ${optIn.map(([name]) => name).join(", ")}.`);
+async function writeJson(path: string, value: unknown): Promise<void> {
+	await writeFile(path, JSON.stringify(value));
+	await $`bun fmt ${path}`.quiet();
+}
+
+async function readTemplate(): Promise<Template> {
+	return v.parse(templateSchema, await readJson(templatePath));
+}
+
+async function readPackageJson(commit?: string): Promise<PackageJson> {
+	return (
+		commit != null ? await $`git show ${commit}:package.json`.json() : await readJson(fromRoot("package.json"))
+	) as PackageJson;
+}
+
+/** The commit of the template that the repository is based on, which is its own when it is the template. */
+async function getTemplateCommit({ commit, repository }: Template): Promise<string> {
+	if (commit == null) {
+		return (await $`git rev-parse HEAD`.text()).trim();
 	}
 
-	return feature;
+	const isAvailable = (await $`git cat-file -e ${`${commit}^{tree}`}`.quiet().nothrow()).exitCode === 0;
+
+	if (!isAvailable && (await $`git fetch --quiet --no-tags ${repository} ${commit}`.nothrow()).exitCode !== 0) {
+		throw new FeatureError(`Nothing was changed, because fetching ${commit} from ${repository} failed.`);
+	}
+
+	return commit;
+}
+
+async function readFeature(commit: string, name: string): Promise<Feature> {
+	const names = await getFeatureNames(commit);
+
+	if (!names.includes(name)) {
+		throw new FeatureError(`Expected the name of a feature: ${names.join(", ")}.`);
+	}
+
+	return v.parse(featureSchema, await $`git show ${`${commit}:features/${name}/feature.json`}`.json());
 }
 
 async function assertCleanWorkingTree(): Promise<void> {
@@ -56,96 +92,30 @@ async function assertCleanWorkingTree(): Promise<void> {
 	}
 }
 
-async function applyExact(name: string): Promise<void> {
-	const result = await $`git apply --index ${getPatchPath(name)}`.nothrow();
-
-	if (result.exitCode !== 0) {
-		throw new FeatureError("The patch does not apply cleanly. Update it with `bun run feature edit`.");
+async function assertNoConflicts(): Promise<void> {
+	if ((await $`git ls-files --unmerged`.text()).trim() !== "") {
+		throw new FeatureError(
+			"Resolve the conflicts, add the files with `git add`, and run `add`, `remove` or `edit` again with --continue.",
+		);
 	}
 }
 
-/** `unapplied` when git changed nothing, like when the repository does not have the files that the patch was made from. */
-type MergeResult = "applied" | "conflicts" | "unapplied";
-
-async function mergePatch(path: string): Promise<MergeResult> {
-	const result = await $`git apply --index --3way ${path}`.nothrow();
-
-	if (result.exitCode === 0) {
-		return "applied";
-	}
-
-	return (await $`git ls-files --unmerged`.text()).trim() === "" ? "unapplied" : "conflicts";
-}
-
-/**
- * Merging needs the files that the patch was made from, which an app only has from the version of the template that it
- * was created from. Fetches the current template, where the patch applies exactly, and makes the patch from its files.
- */
-async function mergePatchWithTemplate(name: string): Promise<MergeResult> {
-	console.log(`Fetching ${templateUrl}, to merge the patch.`);
-
-	const directory = await mkdtemp(join(tmpdir(), "feature-"));
-	const index = join(directory, "index");
-	const patchPath = join(directory, "feature.patch");
-
-	try {
-		if ((await $`git fetch --quiet --no-tags ${templateUrl} main`.nothrow()).exitCode !== 0) {
-			throw new FeatureError(`The patch was not applied, because fetching ${templateUrl} failed.`);
-		}
-
-		const base = (await $`git rev-parse FETCH_HEAD`.text()).trim();
-		await $`GIT_INDEX_FILE=${index} git read-tree ${base}`;
-
-		if ((await $`GIT_INDEX_FILE=${index} git apply --cached ${getPatchPath(name)}`.nothrow()).exitCode !== 0) {
-			throw new FeatureError(
-				`The patch was not applied, because it is not the current one of the template. Copy \`features/${name}.patch\` from ${templateUrl} again.`,
-			);
-		}
-
-		const tree = (await $`GIT_INDEX_FILE=${index} git write-tree`.text()).trim();
-		await writeFile(patchPath, await $`git diff ${diffOptions} --full-index ${base} ${tree}`.text());
-
-		return await mergePatch(patchPath);
-	} finally {
-		await rm(directory, { recursive: true });
-	}
-}
-
-async function applyMerging(name: string): Promise<void> {
-	let result = await mergePatch(getPatchPath(name));
-
-	if (result === "unapplied") {
-		result = await mergePatchWithTemplate(name);
-	}
-
-	switch (result) {
-		case "applied": {
-			return;
-		}
-		case "conflicts": {
-			throw new FeatureError("Resolve the conflicts, then run the command again with --continue.");
-		}
-		case "unapplied": {
-			throw new FeatureError("The patch could not be merged, and nothing was changed. See the errors of git above.");
-		}
-	}
-}
-
-/** The patch turns the feature into an opt-out feature, so `--continue` would otherwise only install dependencies. */
-function assertPatchIsApplied(name: string): void {
-	const available: Record<string, Feature> = features;
-
-	if (available[name]?.kind !== "opt-out") {
-		throw new FeatureError("The patch is not applied. Run the command again without --continue.");
-	}
+/** Languages other than the one of the messages in the code, which apps can change. */
+function getMessagesPaths(): Array<{ language: string; path: string }> {
+	return extractorConfig.messages.locales
+		.filter((language) => language !== extractorConfig.messages.sourceLocale)
+		.map((language) => {
+			return { language, path: `messages/${language}.po` };
+		});
 }
 
 /** `bun add` also runs the `prepare` script, which syncs `.env.local` and generates route types. */
-async function install(feature: OptInFeature): Promise<void> {
-	const scripts = Object.entries(feature.scripts ?? {});
+async function install(name: string, feature: Feature, template: Template, commit: string): Promise<void> {
+	const scripts = Object.entries(feature.scripts);
+
 	if (scripts.length > 0) {
-		await $`bun pm pkg set ${scripts.map(([name, command]) => `scripts.${name}=${command}`)}`;
-		await $`bun fmt package.json`;
+		await $`bun pm pkg set ${scripts.map(([script, command]) => `scripts.${script}=${command}`)}`;
+		await $`bun fmt package.json`.quiet();
 	}
 	if (feature.dependencies.length > 0) {
 		await $`bun add ${feature.dependencies}`;
@@ -153,159 +123,294 @@ async function install(feature: OptInFeature): Promise<void> {
 	if (feature.devDependencies.length > 0) {
 		await $`bun add --dev ${feature.devDependencies}`;
 	}
+
 	await $`bun run i18n:extract`;
-	await addTranslations(feature);
-}
 
-function getMessagesPath(language: string): string {
-	return fromRoot(`messages/${language}.po`);
-}
-
-/** Apps can have other languages than the template, so it skips languages without messages. */
-async function addTranslations(feature: OptInFeature): Promise<void> {
-	for (const [language, translations] of Object.entries(feature.translations ?? {})) {
-		const path = getMessagesPath(language);
-
-		if (await Bun.file(path).exists()) {
-			await writeFile(path, fillTranslations(await readFile(path, "utf-8"), translations));
-		}
-	}
-}
-
-async function apply(name: string, options: { isContinue: boolean; isExact: boolean }): Promise<void> {
-	const feature = getOptInFeature(name, await getCommittedFeatures());
-
-	if (options.isContinue) {
-		assertPatchIsApplied(name);
-	} else {
-		await assertCleanWorkingTree();
-		await (options.isExact ? applyExact(name) : applyMerging(name));
+	for (const { language, path } of getMessagesPaths()) {
+		const po = await readFile(fromRoot(path), "utf-8");
+		await writeFile(fromRoot(path), fillTranslations(po, feature.translations[language] ?? {}));
 	}
 
-	await install(feature);
-	await rm(getPatchPath(name));
+	await writeJson(templatePath, { ...template, commit, features: [...template.features, name].toSorted() });
 	await $`git add --all`;
+}
 
-	console.log(`Added ${name}. Do the steps of the feature in \`configs/features.ts\`:`);
+async function add(name: string, isContinue: boolean): Promise<void> {
+	const template = await readTemplate();
+	const commit = await getTemplateCommit(template);
+	const feature = await readFeature(commit, name);
+
+	if (template.features.includes(name)) {
+		throw new FeatureError(`${name} was already added.`);
+	}
+
+	if (!isContinue) {
+		await assertCleanWorkingTree();
+
+		await mergeDifference(await render(commit, template.features), await render(commit, [...template.features, name]));
+	}
+
+	await assertNoConflicts();
+
+	await install(name, feature, template, commit);
+
+	console.log(`Added ${name}. What is left to do:`);
 	for (const step of feature.steps) {
 		console.log(`- ${step}`);
 	}
 }
 
-async function edit(name: string, options: { isContinue: boolean }): Promise<void> {
-	const feature = getOptInFeature(name, await getCommittedFeatures());
+async function remove(name: string, isContinue: boolean): Promise<void> {
+	const template = await readTemplate();
 
-	if (options.isContinue) {
-		assertPatchIsApplied(name);
-	} else {
+	if (!template.features.includes(name)) {
+		throw new FeatureError(`Expected the name of a feature that was added: ${template.features.join(", ")}.`);
+	}
+
+	const commit = await getTemplateCommit(template);
+	const feature = await readFeature(commit, name);
+	const features = template.features.filter((other) => other !== name);
+
+	if (!isContinue) {
 		await assertCleanWorkingTree();
-		/** A new feature has no patch yet, until it is saved. */
-		if (await Bun.file(getPatchPath(name)).exists()) {
-			await applyMerging(name);
+
+		await mergeDifference(await render(commit, template.features), await render(commit, features));
+	}
+
+	await assertNoConflicts();
+
+	/** The template, or another feature, can have added the same ones. */
+	const others = await Promise.all(features.map((other) => readFeature(commit, other)));
+	const original = await readPackageJson(commit);
+	const current = await readPackageJson();
+	const keptPackages = new Set(
+		[
+			...formatPackages({ ...original.dependencies, ...original.devDependencies }),
+			...others.flatMap((other) => other.dependencies.concat(other.devDependencies)),
+		].map((dependency) => getPackageName(dependency)),
+	);
+	const packages = [...feature.dependencies, ...feature.devDependencies]
+		.map((dependency) => getPackageName(dependency))
+		.filter(
+			(dependency) =>
+				!keptPackages.has(dependency) &&
+				Object.hasOwn({ ...current.dependencies, ...current.devDependencies }, dependency),
+		);
+	const scripts = Object.keys(feature.scripts).filter((script) => !Object.hasOwn(original.scripts ?? {}, script));
+
+	if (scripts.length > 0) {
+		await $`bun pm pkg delete ${scripts.map((script) => `scripts.${script}`)}`;
+		await $`bun fmt package.json`.quiet();
+	}
+	if (packages.length > 0) {
+		await $`bun remove ${packages}`;
+	}
+
+	await $`bun run i18n:extract`;
+	await writeJson(templatePath, { ...template, features });
+	await $`git add --all`;
+
+	console.log(`Removed ${name}.`);
+}
+
+/** Copies the files of a feature to their real paths. */
+async function copyFiles(directory: string): Promise<void> {
+	const paths = existsSync(directory)
+		? await Array.fromAsync(new Bun.Glob("**/*").scan({ cwd: directory, dot: true }))
+		: [];
+	const existing = paths.filter((path) => existsSync(fromRoot(path)));
+
+	if (existing.length > 0) {
+		throw new FeatureError(`Nothing was changed, because the template now has these files: ${existing.join(", ")}.`);
+	}
+
+	for (const path of paths) {
+		await mkdir(dirname(fromRoot(path)), { recursive: true });
+		await cp(join(directory, path), fromRoot(path));
+	}
+}
+
+/** Not based on a commit, like `add`, because the patch does not apply exactly after the template changed. */
+async function edit(name: string, isContinue: boolean): Promise<void> {
+	const template = await readTemplate();
+	const commit = await getTemplateCommit(template);
+	const isNew = !(await getFeatureNames(commit)).includes(name);
+	const directory = fromRoot(`features/${name}`);
+
+	if (!/^[a-z][a-z-]*$/.test(name)) {
+		throw new FeatureError("Expected a name in lowercase, like `my-feature`.");
+	}
+
+	if (!isContinue) {
+		await assertCleanWorkingTree();
+
+		await copyFiles(join(directory, "files"));
+
+		if (existsSync(join(directory, "changes.patch"))) {
+			const result = await $`git apply --index --3way ${join(directory, "changes.patch")}`.nothrow();
+
+			if (result.exitCode !== 0) {
+				await assertNoConflicts();
+				throw new FeatureError(`The patch of ${name} could not be merged. See the errors of git above.`);
+			}
 		}
 	}
 
-	await install(feature);
+	await assertNoConflicts();
 
-	console.log(`Change ${name}, then run \`bun run feature save ${name}\`.`);
-}
+	const feature: Feature = isNew
+		? { description: "", steps: [], dependencies: [], devDependencies: [], scripts: {}, translations: {} }
+		: await readFeature(commit, name);
 
-/** The patch replaces the entry of the feature, so it is read from `HEAD`, also after `--continue`. */
-async function getCommittedFeatures(): Promise<Record<string, Feature>> {
-	const path = join(tmpdir(), `features-${String(process.pid)}.ts`);
-	await writeFile(path, await $`git show HEAD:configs/features.ts`.text());
-
-	try {
-		return ((await import(path)) as { features: Record<string, Feature> }).features;
-	} finally {
-		await rm(path);
-	}
-}
-
-async function getAddedDependencies(): Promise<{ dependencies: Array<string>; devDependencies: Array<string> }> {
-	interface PackageJson {
-		dependencies?: Record<string, string>;
-		devDependencies?: Record<string, string>;
-	}
-	const committed = JSON.parse(await $`git show HEAD:package.json`.text()) as PackageJson;
-	const current = JSON.parse(await readFile(fromRoot("package.json"), "utf-8")) as PackageJson;
-
-	function added(field: keyof PackageJson): Array<string> {
-		return Object.keys(current[field] ?? {}).filter((name) => committed[field]?.[name] == null);
+	if (isNew) {
+		await mkdir(directory, { recursive: true });
+		await writeJson(join(directory, "feature.json"), feature);
 	}
 
-	return { dependencies: added("dependencies"), devDependencies: added("devDependencies") };
+	await install(name, feature, template, commit);
+
+	console.log(
+		`Change ${name}, and its description and steps in \`features/${name}/feature.json\`. Then run \`bun run feature save ${name}\`.`,
+	);
 }
 
-function formatDifference(field: string, listed: ReadonlyArray<string>, added: ReadonlyArray<string>): Array<string> {
-	const listedNames = listed.map((dependency) => getPackageName(dependency));
-	const missing = added.filter((name) => !listedNames.includes(name));
-	const unused = listedNames.filter((name) => !added.includes(name));
-
-	return [
-		...(missing.length > 0 ? [`- add ${missing.join(", ")} to \`${field}\``] : []),
-		...(unused.length > 0 ? [`- remove ${unused.join(", ")} from \`${field}\``] : []),
-	];
+interface Changes {
+	/** New files. */
+	added: Array<string>;
+	/** Files of the template. */
+	changed: Array<string>;
 }
 
-/** Messages of the feature that apps would get without a translation. */
-async function getUntranslated(feature: OptInFeature): Promise<Array<string>> {
+async function getChanges(): Promise<Changes> {
+	const output = await $`git diff --cached --name-status --no-renames -z HEAD`.text();
+	const fields = output.split("\0");
+	const changes: Changes = { added: [], changed: [] };
+
+	for (let index = 0; index + 1 < fields.length; index += 2) {
+		const path = fields[index + 1]!;
+
+		if (!isExcluded(path)) {
+			changes[fields[index] === "A" ? "added" : "changed"].push(path);
+		}
+	}
+
+	return changes;
+}
+
+async function getNewTranslations(): Promise<Feature["translations"]> {
+	const translations: Feature["translations"] = {};
 	const untranslated: Array<string> = [];
 
-	for (const language of extractorConfig.messages.locales) {
-		if (language === extractorConfig.messages.sourceLocale) {
-			continue;
-		}
-
-		const committed = getMessages(await $`git show HEAD:messages/${language}.po`.text());
-		const current = getMessages(await readFile(getMessagesPath(language), "utf-8"));
+	for (const { language, path } of getMessagesPaths()) {
+		const previous = getTranslations(await $`git show HEAD:${path}`.text());
+		const added = Array.from(getTranslations(await readFile(fromRoot(path), "utf-8"))).filter(
+			([message]) => !previous.has(message),
+		);
 
 		untranslated.push(
-			...current
-				.filter((message) => !committed.includes(message) && feature.translations?.[language]?.[message] == null)
-				.map((message) => `- add ${JSON.stringify(message)} to \`translations.${language}\``),
+			...added.filter(([, translation]) => translation === "").map(([message]) => `- ${path}: ${message}`),
 		);
+
+		if (added.length > 0) {
+			translations[language] = Object.fromEntries(added.toSorted(([a], [b]) => (a < b ? -1 : 1)));
+		}
 	}
 
-	return untranslated;
+	if (untranslated.length > 0) {
+		throw new FeatureError(`Nothing was saved. Translate the new messages:\n${untranslated.join("\n")}`);
+	}
+
+	return translations;
+}
+
+function formatPackages(packages: Record<string, string>): Array<string> {
+	return Object.entries(packages).map(([name, range]) => `${name}@${range}`);
 }
 
 async function save(name: string): Promise<void> {
-	const feature = getOptInFeature(name, await getCommittedFeatures());
-	const added = await getAddedDependencies();
+	await assertNoConflicts();
+
+	const template = await readTemplate();
+	const committed = v.parse(templateSchema, await $`git show HEAD:configs/template.json`.json());
+
+	/** `edit` records the feature last, so the dependencies and messages would otherwise be missing. */
+	if (!template.features.includes(name) || committed.features.includes(name)) {
+		throw new FeatureError(
+			`Nothing was saved. Run \`bun run feature edit ${name}\` first, or finish it with --continue.`,
+		);
+	}
+
 	await $`bun run i18n:extract`;
-	const untranslated = await getUntranslated(feature);
-	const exclude = excludedPaths.map((path) => `:(exclude)${path}`);
 
-	/** Clears conflicts that `git apply --3way` left in the index, and makes new files visible to `git diff`. */
-	await $`git reset --quiet`;
-	await $`git add --intent-to-add -- . ${exclude}`;
+	const translations = await getNewTranslations();
+	const previous = await readPackageJson("HEAD");
+	const current = await readPackageJson();
+	const directory = `features/${name}`;
+	const { description, steps } = v.parse(
+		v.object({ description: v.string(), steps: v.array(v.string()) }),
+		await readJson(fromRoot(`${directory}/feature.json`)),
+	);
 
-	const patch = await $`git diff HEAD ${diffOptions} -- . ${exclude}`.text();
+	await $`git add --all`;
 
-	if (patch.trim() === "") {
+	const { added, changed } = await getChanges();
+
+	if (added.length === 0 && changed.length === 0) {
 		throw new FeatureError("There are no changes to save.");
 	}
 
-	const patchPath = getPatchPath(name);
-	await mkdir(dirname(patchPath), { recursive: true });
-	await writeFile(patchPath, patch);
+	const otherFeatures = (
+		await $`git diff --cached --name-only HEAD -- features/ ${`:(exclude)${directory}/`}`.text()
+	).trim();
 
-	await $`git apply --reverse ${patchPath}`;
-	await $`git reset --quiet`;
-	await $`git checkout HEAD -- package.json bun.lock messages/`;
+	if (otherFeatures !== "") {
+		throw new FeatureError(`Nothing was saved, because other features have changes:\n${otherFeatures}`);
+	}
+
+	const saved = await mkdtemp(join(tmpdir(), "feature-"));
+
+	try {
+		for (const path of added) {
+			await mkdir(dirname(join(saved, "files", path)), { recursive: true });
+			await cp(fromRoot(path), join(saved, "files", path));
+		}
+		if (changed.length > 0) {
+			/** Independent of the git config of the user, like `diff.mnemonicPrefix`. */
+			const options = ["--binary", "--no-color", "--no-ext-diff", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/"];
+			const paths = changed.map((path) => `:(literal)${path}`);
+			await writeFile(
+				join(saved, "changes.patch"),
+				await $`git diff --cached HEAD ${options} -- ${paths}`.arrayBuffer().then((patch) => Buffer.from(patch)),
+			);
+		}
+
+		await $`git read-tree --reset -u HEAD`;
+		await rm(fromRoot(directory), { recursive: true, force: true });
+		await cp(saved, fromRoot(directory), { recursive: true });
+	} finally {
+		await rm(saved, { recursive: true });
+	}
+
+	await writeJson(fromRoot(`${directory}/feature.json`), {
+		description,
+		steps,
+		dependencies: formatPackages(getAdded(previous.dependencies, current.dependencies)),
+		devDependencies: formatPackages(getAdded(previous.devDependencies, current.devDependencies)),
+		scripts: getAdded(previous.scripts, current.scripts),
+		translations,
+	} satisfies Feature);
 	await $`bun install`;
 
-	console.log(`Saved ${name} to \`features/${name}.patch\`, and reverted its changes.`);
+	console.log(`Saved ${name} to \`${directory}/\`, and reverted its changes.`);
+}
 
-	const differences = [
-		...formatDifference("dependencies", feature.dependencies, added.dependencies),
-		...formatDifference("devDependencies", feature.devDependencies, added.devDependencies),
-		...untranslated,
-	];
+async function list(): Promise<void> {
+	const template = await readTemplate();
+	const commit = await getTemplateCommit(template);
 
-	if (differences.length > 0) {
-		throw new FeatureError(`Update the entry of ${name} in \`configs/features.ts\`:\n${differences.join("\n")}`);
+	for (const name of await getFeatureNames(commit)) {
+		const { description } = await readFeature(commit, name);
+		console.log(`${name}${template.features.includes(name) ? " (added)" : ""}: ${description}`);
 	}
 }
 
@@ -322,19 +427,27 @@ async function printCiEnv(): Promise<void> {
 
 const { positionals, values } = parseArgs({
 	allowPositionals: true,
-	options: { continue: { type: "boolean", default: false }, exact: { type: "boolean", default: false } },
+	options: { continue: { type: "boolean", default: false } },
 });
 
 const [command = "", name = ""] = positionals;
 
 try {
 	switch (command) {
-		case "apply": {
-			await apply(name, { isContinue: values.continue, isExact: values.exact });
+		case "list": {
+			await list();
+			break;
+		}
+		case "add": {
+			await add(name, values.continue);
+			break;
+		}
+		case "remove": {
+			await remove(name, values.continue);
 			break;
 		}
 		case "edit": {
-			await edit(name, { isContinue: values.continue });
+			await edit(name, values.continue);
 			break;
 		}
 		case "save": {

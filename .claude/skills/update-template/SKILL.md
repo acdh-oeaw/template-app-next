@@ -23,14 +23,14 @@ description: Update an app with the changes that its template made since the app
    ```
 
 4. List the new commits, oldest first, with `git log --reverse --stat <commit>..<hash>`, and read the diffs of those that are not obvious. Sort them into:
-   - Pick: fixes and improvements of code that the app still has, and changes to opt-in features whose patches it still has in `features/`, so that they stay current
-   - Skip: changes that only concern features that the app removed, opt-in features whose patches it deleted, `TODO.md`, `configs/opt-in-features.test.ts`, or the `template-setup` skill
+   - Pick: fixes and improvements of code that the app still has, and changes in `features/<name>/` of features that the app added, which `features` in `configs/template.json` lists
+   - Skip: changes that only concern features that the app removed, features in `features/` that it did not add, `TODO.md`, `scripts/features/available-features.test.ts`, or the `template-setup` skill
    - Ask: changes of behavior, conventions, or infrastructure, like a new header, a removed api, or a change that the cluster or GitHub settings must match
 5. Show the user the three lists, with a short reason for each commit, and wait for their decision.
 6. Pick the commits in order, each with `git cherry-pick -x <hash>`, which records where it is from. For conflicts:
    - Keep what the app changed on purpose, like names, content, design and removed features, and take over the fix. Read both sides, and don't resolve with `--ours` or `--theirs` for a whole file of code
    - Files of removed features, and the template's own files that the app deleted, stay deleted: `git rm <file>`
-   - For patches in `features/` that the app still has, take the template's side, because they are made against its files
+   - Files in `features/` also stay deleted. For features that the app added, apply the changes to its own files, with `git diff <hash>^ <hash> -- features/<name>/files | git apply --3way -p4`, and make those of `changes.patch` and `feature.json` by hand
    - For `package.json`, keep the app's dependencies, and take over changed versions. Restore `bun.lock` with `git checkout HEAD -- bun.lock`, and run `bun install`
    - For `messages/*.po`, keep the app's side, and run `bun run i18n:extract`
    - When nothing is left of a commit, use `git cherry-pick --skip`
