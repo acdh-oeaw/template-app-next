@@ -41,7 +41,7 @@ export async function searchDocuments(
 			hits: result.hits,
 			total: result.found,
 			page: result.page,
-			pageCount: Math.ceil(result.found / perPage),
+			pageCount: result.totalPages,
 		};
 	} catch (error) {
 		if (error instanceof CollectionNotFoundError) {
