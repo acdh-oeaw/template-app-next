@@ -20,7 +20,8 @@ The app searches on the server, so that pages render with their results, and the
 documents.
 
 Each run indexes into a new collection, like `template-app-next_1767225600000`, and then switches an alias to it, so search
-keeps working meanwhile. Then it deletes previous collections. Runs must not overlap, so a cronjob needs
+keeps working meanwhile. Then it deletes previous collections. Avoid runs that overlap, because each indexes all
+documents and only the one that started last takes effect, so a cronjob needs
 `concurrencyPolicy: Forbid`. The alias is named after the package, or set with `TYPESENSE_COLLECTION`. Apps and environments
 that share a Typesense server need different aliases.
 
