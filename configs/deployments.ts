@@ -84,7 +84,7 @@ export const deployments = {
 		namespace: "template-app-next",
 		ingress: {
 			access: "public",
-			className: "traefik",
+			className: "traefik-proxy-protocol",
 			tls: { terminatedBy: "cluster", certIssuer: "acdh-prod" },
 		},
 		extraResources: [createSearchIndexCronJob("0 3 * * *")],
@@ -100,7 +100,7 @@ export const deployments = {
 		namespace: "template-app-next-development",
 		ingress: {
 			access: "public",
-			className: "traefik",
+			className: "traefik-proxy-protocol",
 			tls: { terminatedBy: "cluster", certIssuer: "acdh-prod" },
 		},
 		extraResources: [createSearchIndexCronJob("0 3 * * *")],
