@@ -73,10 +73,13 @@ export const features = {
 		devDependencies: [],
 		translations: {
 			de: {
+				"All news": "Alle Meldungen",
 				"Exit preview": "Vorschau beenden",
 				News: "Aktuelles",
 				Preview: "Vorschau",
 				"There are no news yet.": "Es gibt noch keine Meldungen.",
+				"This news item does not exist, or has not been translated to this language.":
+					"Diese Meldung existiert nicht oder wurde nicht in diese Sprache übersetzt.",
 				"You are viewing unpublished changes.": "Sie sehen unveröffentlichte Änderungen.",
 			},
 		},
