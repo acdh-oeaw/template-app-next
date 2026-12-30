@@ -5,9 +5,9 @@
 		"Replace the news collection in `lib/cms/config.ts`, `content/news/` and `app/[locale]/news/` with the content of the app, unless it has news.",
 		"Tell the user to create the GitHub OAuth app, the access token and the secrets in `docs/features/cms.md` before deploying, because deployments fail without them."
 	],
-	"dependencies": ["@acdh-oeaw/cms@^0.4.0", "sharp@^0.35.6"],
+	"dependencies": ["@acdh-oeaw/cms@^0.5.0", "@tiptap/react@^3.35.2", "lucide-react@^1.94.0", "sharp@^0.35.6"],
 	"devDependencies": [],
-	"scripts": {},
+	"scripts": { "content:check": "acdh-cms check-content --config lib/cms/config.ts" },
 	"translations": {
 		"de": {
 			"All news": "Alle Meldungen",

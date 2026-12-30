@@ -9,6 +9,12 @@ Entries are translated to the locales of the app. An entry that is not translate
 locale switcher still links to it, so [`not-found.tsx`](../../app/[locale]/news/[id]/not-found.tsx) says that the entry
 may not be translated.
 
+After changing the schema, check that the existing content still matches it:
+
+```sh
+bun run content:check
+```
+
 In local development, content is read from and saved to the working tree, and anyone can sign in. Set
 `CMS_STORAGE=github` in `.env.local` to use the storage and sign-in of deployments instead, which publishes to the
 repository.
@@ -40,8 +46,11 @@ image contains the change.
    through pull requests. Add the owner of the token to its bypass list.
 
 Collaborators of the repository with the role admin or maintain can publish. Those with the role write can only save
-drafts.
+drafts, request reviews, and comment.
 
+- Comments are stored on the branch `cms/comments`, with the name and email address of their authors. Everyone who can
+  read the repository can read them, also after they are deleted, because they remain in its history. Don't delete or
+  merge the branch, and exclude it from anything that cleans up old branches
 - All deployments edit the `main` branch. Changes published in the `development` deployment also reach production, with
   its next deployment
 - With `replicas`, only the instance that handles a change shows it right away, unless they share a

@@ -19,6 +19,8 @@ ignorePatterns = [
 
 [install]
 minimumReleaseAge = "1d"
+# Temporary, remove after 2026-12-31.
+minimumReleaseAgeExcludes = ["@acdh-oeaw/cms@0.5.0"]
 
 [lint]
 config = "./configs/oxlint.config.ts"
