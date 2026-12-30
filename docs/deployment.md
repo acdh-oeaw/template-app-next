@@ -69,8 +69,9 @@ The deploy action only depends on its inputs, so that it can move to a repositor
    can be read by workflows on any branch, also by those of pull requests from branches of the repository, which run
    their own version of the workflow files.
 
-4. Only allow changes to the branches that deploy through pull requests, because the branch policy of an environment
-   checks the branch, not who pushed to it:
+4. Only allow changes to the branches that deploy through pull requests that pass the
+   [checks](development.md#continuous-integration), because the branch policy of an environment checks the branch, not
+   who pushed to it:
 
    ```sh
    gh api --method POST "repos/{owner}/{repo}/rulesets" --input - <<'EOF'
@@ -91,11 +92,21 @@ The deploy action only depends on its inputs, so that it can move to a repositor
            "require_last_push_approval": false,
            "required_review_thread_resolution": false
          }
+       },
+       {
+         "type": "required_status_checks",
+         "parameters": {
+           "strict_required_status_checks_policy": false,
+           "do_not_enforce_on_create": true,
+           "required_status_checks": [{ "context": "All checks", "integration_id": 15368 }]
+         }
        }
      ]
    }
    EOF
    ```
+
+   The `integration_id` is the one of GitHub Actions, so that nothing else can report the check.
 
    With more than one maintainer, set `required_approving_review_count` to `1`, so that a change needs a review before
    it deploys.
