@@ -1,11 +1,11 @@
 import { getExtracted as getTranslations } from "next-intl/server";
 
 import type { Locale } from "#/lib/i18n/locales.ts";
-import { type Href, href } from "#/lib/navigation/href.ts";
+import { type ExternalHref, type Href, href } from "#/lib/navigation/href.ts";
 
 export interface NavigationLink {
 	kind: "link";
-	href: Href;
+	href: ExternalHref | Href;
 	label: string;
 }
 
