@@ -14,8 +14,9 @@
   `@acdh-oeaw/cms@^0.4.0`, so that a new version does not break the patch. Nothing reports new versions outside of the
   range, so raise it by hand.
 
-CI runs the checks and end-to-end tests once without opt-in features, and once with each of them, so that a change that
-breaks a patch fails. To change a patch, like to resolve its conflicts:
+CI of the template runs the checks and end-to-end tests once without opt-in features, and once with each of them, so that
+a change that breaks a patch fails. CI of apps ignores the patches, so an app can keep them to add a feature later. To
+change a patch, like to resolve its conflicts:
 
 ```sh
 bun run feature edit <name>   # applies the patch, merging when it doesn't apply cleanly
