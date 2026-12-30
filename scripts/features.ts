@@ -8,11 +8,9 @@ import { $ } from "bun";
 import {
 	excludedPaths,
 	fillTranslations,
-	getMatrix,
 	getMessages,
 	getPackageName,
 	getPatchPath,
-	setMatrix,
 	workflowPath,
 } from "#/configs/feature-patches.ts";
 import { type Feature, features, type OptInFeature } from "#/configs/features.ts";
@@ -174,15 +172,6 @@ async function addTranslations(feature: OptInFeature): Promise<void> {
 	}
 }
 
-async function removeFromMatrix(name: string): Promise<void> {
-	const workflow = await readFile(workflowPath, "utf-8");
-	const remaining = getMatrix(workflow, "check")
-		.slice(1)
-		.filter((feature) => feature !== name);
-
-	await writeFile(workflowPath, setMatrix(workflow, remaining));
-}
-
 async function apply(name: string, options: { isContinue: boolean; isExact: boolean }): Promise<void> {
 	const feature = getOptInFeature(name, await getCommittedFeatures());
 
@@ -195,7 +184,6 @@ async function apply(name: string, options: { isContinue: boolean; isExact: bool
 
 	await install(feature);
 	await rm(getPatchPath(name));
-	await removeFromMatrix(name);
 	await $`git add --all`;
 
 	console.log(`Added ${name}. Do the steps of the feature in \`configs/features.ts\`:`);

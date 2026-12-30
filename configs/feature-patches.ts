@@ -1,12 +1,6 @@
 import { fromRoot } from "#/configs/paths.ts";
 
-/** Runs the checks and end-to-end tests once without and once with each opt-in feature. */
 export const workflowPath = fromRoot(".github/workflows/validate.yaml");
-
-export const matrixJobs = ["check", "e2e"] as const;
-
-/** The matrix value for the template without opt-in features. */
-export const noFeature = "none";
 
 export function getPatchPath(name: string): string {
 	return fromRoot(`features/${name}.patch`);
@@ -29,19 +23,6 @@ export function getPatchedPaths(patch: string): Array<string> {
 
 export function isExcluded(path: string): boolean {
 	return excludedPaths.some((excluded) => (excluded.endsWith("/") ? path.startsWith(excluded) : path === excluded));
-}
-
-interface Workflow {
-	jobs: Record<string, { strategy?: { matrix?: { feature?: Array<string> } } }>;
-}
-
-export function getMatrix(workflow: string, job: (typeof matrixJobs)[number]): Array<string> {
-	return (Bun.YAML.parse(workflow) as Workflow).jobs[job]?.strategy?.matrix?.feature ?? [];
-}
-
-/** Edits the text, rather than serializing the parsed yaml, which would drop comments and anchors. */
-export function setMatrix(workflow: string, features: ReadonlyArray<string>): string {
-	return workflow.replaceAll(/^(?<key>\s+feature: )\[[^\]\n]*\]$/gm, `$<key>[${[noFeature, ...features].join(", ")}]`);
 }
 
 /** An entry of a `.po` file, except for the header, whose message is empty. Messages are not wrapped. */
