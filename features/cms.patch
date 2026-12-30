@@ -13,10 +13,10 @@ index 754dfcf..f5bf515 100644
  *.tsbuildinfo
  .stylelintcache
 diff --git a/AGENTS.md b/AGENTS.md
-index 9cc94b9..52ebb01 100644
+index 7c6b095..572c788 100644
 --- a/AGENTS.md
 +++ b/AGENTS.md
-@@ -174,6 +174,15 @@ Return expected outcomes, which the caller decides how to handle, as a discrimin
+@@ -174,6 +174,16 @@ Return expected outcomes, which the caller decides how to handle, as a discrimin
  - Don't add a Result type library. Failures reach an error boundary or `createServerAction()`, which handle them generically, so only the outcomes that callers branch on belong in the return type
  - Don't catch a failure to return it as an outcome, unless callers handle it differently from other failures
  
@@ -26,6 +26,7 @@ index 9cc94b9..52ebb01 100644
 +
 +- Read content with `getContent({ locale })`, in a function with `"use cache"` and `cacheLife("max")`: publishing invalidates it. Don't add `generateStaticParams` for pages of entries, see [Pages](#pages)
 +- An entry may not be translated to the locale of the page: call `notFound()` unless `isTranslated`, and pass its `locales` as `translations` to `createPageMetadata()`, and to `getAlternateLanguages()` in `app/sitemap.ts`
++- Add a `not-found.tsx` next to the page of an entry, which says that the entry may not be translated, because the locale switcher also links to locales without a translation
 +- When changing the fields of a collection, update its entries in `content/` in the same commit: content that doesn't match fails the build
 +- Don't exclude pages from the `matcher` of `proxy.ts`, which ends previews for editors who lost access
 +
@@ -78,6 +79,30 @@ index 9a7a221..43591cc 100644
  				<Analytics />
  			</Providers>
  		</HtmlDocument>
+diff --git a/app/[locale]/news/[id]/not-found.tsx b/app/[locale]/news/[id]/not-found.tsx
+new file mode 100644
+index 0000000..724d308
+--- /dev/null
++++ b/app/[locale]/news/[id]/not-found.tsx
+@@ -0,0 +1,18 @@
++import { useExtracted as useTranslations } from "next-intl";
++import type { ReactNode } from "react";
++
++import { Link } from "#/components/link.tsx";
++import { MainContent } from "#/components/main-content.tsx";
++import { href } from "#/lib/navigation/href.ts";
++
++export default function NewsItemNotFoundPage(): ReactNode {
++	const t = useTranslations();
++
++	return (
++		<MainContent>
++			<h1>{t("Page not found")}</h1>
++			<p>{t("This news item does not exist, or has not been translated to this language.")}</p>
++			<Link href={href({ pathname: "/news" })}>{t("All news")}</Link>
++		</MainContent>
++	);
++}
 diff --git a/app/[locale]/news/[id]/page.tsx b/app/[locale]/news/[id]/page.tsx
 new file mode 100644
 index 0000000..40499dd
@@ -340,10 +365,10 @@ index 78df570..04f9a4b 100644
  			OTEL_SERVICE_NAME: "template-app-next-development",
  			TRUSTED_PROXY_COUNT: "1",
 diff --git a/configs/features.ts b/configs/features.ts
-index 7761338..dd3d5b2 100644
+index 3628207..dd3d5b2 100644
 --- a/configs/features.ts
 +++ b/configs/features.ts
-@@ -66,24 +66,31 @@ export const features = {
+@@ -66,27 +66,31 @@ export const features = {
  		],
  	},
  	cms: {
@@ -355,10 +380,13 @@ index 7761338..dd3d5b2 100644
 -		devDependencies: [],
 -		translations: {
 -			de: {
+-				"All news": "Alle Meldungen",
 -				"Exit preview": "Vorschau beenden",
 -				News: "Aktuelles",
 -				Preview: "Vorschau",
 -				"There are no news yet.": "Es gibt noch keine Meldungen.",
+-				"This news item does not exist, or has not been translated to this language.":
+-					"Diese Meldung existiert nicht oder wurde nicht in diese Sprache übersetzt.",
 -				"You are viewing unpublished changes.": "Sie sehen unveröffentlichte Änderungen.",
 -			},
 -		},
@@ -513,10 +541,10 @@ index 0000000..fb37dde
 +	}
 +}
 diff --git a/docs/deployment.md b/docs/deployment.md
-index 111bde3..45ebdc7 100644
+index b413a11..0bb8db0 100644
 --- a/docs/deployment.md
 +++ b/docs/deployment.md
-@@ -102,12 +102,12 @@ The deploy action only depends on its inputs, so that it can move to a repositor
+@@ -113,12 +113,12 @@ The deploy action only depends on its inputs, so that it can move to a repositor
  
  5. Set the variables and secrets, with the name in [`lib/env/schema.ts`](../lib/env/schema.ts):
  
@@ -537,10 +565,10 @@ index 111bde3..45ebdc7 100644
     gh variable set SERVICE_ID --body <redmine id>
 diff --git a/docs/features/cms.md b/docs/features/cms.md
 new file mode 100644
-index 0000000..7792ee2
+index 0000000..8f87c9b
 --- /dev/null
 +++ b/docs/features/cms.md
-@@ -0,0 +1,48 @@
+@@ -0,0 +1,50 @@
 +# CMS
 +
 +Editors change content at `/admin`, with [`@acdh-oeaw/cms`](https://github.com/acdh-oeaw/cms). Its documentation is in
@@ -548,7 +576,9 @@ index 0000000..7792ee2
 +branches of their own. [`lib/cms/config.ts`](../../lib/cms/config.ts) defines the collections, with news as an example,
 +which [`app/[locale]/news/`](../../app/[locale]/news/) renders.
 +
-+Entries are translated to the locales of the app. An entry that is not translated to a locale has no page there.
++Entries are translated to the locales of the app. An entry that is not translated to a locale has no page there. The
++locale switcher still links to it, so [`not-found.tsx`](../../app/[locale]/news/[id]/not-found.tsx) says that the entry
++may not be translated.
 +
 +In local development, content is read from and saved to the working tree, and anyone can sign in. Set
 +`CMS_STORAGE=github` in `.env.local` to use the storage and sign-in of deployments instead, which publishes to the
@@ -591,10 +621,10 @@ index 0000000..7792ee2
 +  `node_modules/@acdh-oeaw/cms/docs/layers.md`
 diff --git a/e2e/cms.test.ts b/e2e/cms.test.ts
 new file mode 100644
-index 0000000..5f9cc63
+index 0000000..17900bb
 --- /dev/null
 +++ b/e2e/cms.test.ts
-@@ -0,0 +1,118 @@
+@@ -0,0 +1,127 @@
 +import { expect, type Page, test } from "@playwright/test";
 +
 +import { editor } from "#/e2e/github.ts";
@@ -677,8 +707,17 @@ index 0000000..5f9cc63
 +		await page.goto("/de/news");
 +		await expect(page.getByRole("main").getByRole("link", { name: "Willkommen" })).toBeVisible();
 +		await expect(link).toHaveCount(0);
-+		await page.goto(`/de/news/${title}`);
++		await page.goto(`/en/news/${title}`);
++		await page.getByRole("banner").getByRole("link", { name: "Deutsch (German)", exact: true }).click();
++		await expect(page).toHaveURL(new RegExp(`/de/news/${title}$`));
 +		await expect(getHeading(page, "Seite nicht gefunden")).toBeVisible();
++		await expect(page.getByText("nicht in diese Sprache übersetzt")).toBeVisible();
++
++		await page.reload();
++		await expect(page.getByText("nicht in diese Sprache übersetzt")).toBeVisible();
++
++		await page.getByRole("main").getByRole("link", { name: "Alle Meldungen" }).click();
++		await expect(page).toHaveURL(/\/de\/news$/);
 +	});
 +
 +	test("shows drafts in previews only", async ({ browserName, page }, testInfo) => {
