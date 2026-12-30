@@ -27,6 +27,9 @@ features that were added. The script fetches that commit, compares the template 
 the difference into the app, like `git merge`. So an app only gets conflicts where it changed the same code, and doesn't
 need its own copy of `features/`.
 
+The [`update-template` skill](../.claude/skills/update-template/SKILL.md) picks later commits of the template with
+`bun run feature pick <hash>...`, which also applies what they change in the features that were added.
+
 ### Change a feature
 
 In the template, each feature is a folder in `features/`:

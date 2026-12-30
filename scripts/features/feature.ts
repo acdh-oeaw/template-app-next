@@ -62,6 +62,15 @@ export const excludedPaths = [
 	"package.json",
 ];
 
+/** Paths that apps don't have, so changes to them are not picked. */
+export const templatePaths = [
+	".claude/skills/template-setup/",
+	"TODO.md",
+	"configs/template.json",
+	"features/",
+	"scripts/features/available-features.test.ts",
+];
+
 export function isExcluded(path: string): boolean {
 	return excludedPaths.some((excluded) => (excluded.endsWith("/") ? path.startsWith(excluded) : path === excluded));
 }
