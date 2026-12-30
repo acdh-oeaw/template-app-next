@@ -21,13 +21,14 @@ import {
 	templateSchema,
 } from "#/scripts/features/feature.ts";
 import { fillTranslations, getTranslations } from "#/scripts/features/messages.ts";
-import { getFeatureNames, mergeDifference, render } from "#/scripts/features/render.ts";
+import { getFeatureNames, mergeDifference, render, renderCommit } from "#/scripts/features/render.ts";
 
 const usage = `Usage: bun run feature <command> [name]
 
   list            List the features that the template offers.
   add <name>      Add a feature: merges its changes, and adds its dependencies, scripts and translations.
   remove <name>   Remove a feature that was added.
+  pick <hash>...  Cherry-pick commits of the template, with their changes to the features that were added.
 
   In the template:
 
@@ -74,6 +75,42 @@ async function getTemplateCommit({ commit, repository }: Template): Promise<stri
 	}
 
 	return commit;
+}
+
+async function pick(hashes: ReadonlyArray<string>): Promise<void> {
+	if (hashes.length === 0) {
+		throw new FeatureError("Expected at least one commit of the template.");
+	}
+
+	await assertCleanWorkingTree();
+
+	const template = await readTemplate();
+	const commits: Array<string> = [];
+
+	for (const hash of hashes) {
+		await getTemplateCommit({ ...template, commit: hash });
+
+		const original = (await $`git rev-parse ${`${hash}^{commit}`}`.text()).trim();
+		const commit = await renderCommit(original, template.features);
+
+		if (commit == null) {
+			console.log(`Skipping ${hash}, which changes nothing in this app.`);
+			continue;
+		}
+
+		commits.push(commit);
+
+		const paths = template.features.map((name) => `features/${name}/feature.json`);
+		const difference = paths.length > 0 ? await $`git diff ${original}^ ${original} -- ${paths}`.text() : "";
+
+		if (difference !== "") {
+			console.log(`Make these changes of ${hash} by hand:\n${difference}`);
+		}
+	}
+
+	if (commits.length > 0 && (await $`git cherry-pick ${commits}`.nothrow()).exitCode !== 0) {
+		throw new FeatureError("Continue like after `git cherry-pick`, with `git cherry-pick --continue` or `--skip`.");
+	}
 }
 
 async function readFeature(commit: string, name: string): Promise<Feature> {
@@ -444,6 +481,10 @@ try {
 		}
 		case "remove": {
 			await remove(name, values.continue);
+			break;
+		}
+		case "pick": {
+			await pick(positionals.slice(1));
 			break;
 		}
 		case "edit": {
