@@ -189,6 +189,10 @@ Make a feature part of the template when most apps keep it, and add it to `featu
 - Keep edits of existing files small, because each can conflict with changes of an app. Leave out what every app has to set itself, like values in `configs/deployments.ts`, unless the checks need it, and list it in `steps`
 - CI of the template runs the checks and end-to-end tests once for each feature in `features/`, and `scripts/features/available-features.test.ts` checks that the matrix lists them. Both don't run in apps, and the test is skipped locally, unless `GITHUB_REPOSITORY` is set to `acdh-oeaw/template-app-next`. When a change breaks a patch, update it in the same commit: run `bun run feature edit <name>`, resolve the conflicts, then run `bun run feature edit <name> --continue` and `bun run feature save <name>`
 
+## Backwards compatibility
+
+In the template, don't add backwards compatibility for apps that were created from an earlier version, like fallbacks for old files or options. Apps adapt when they take over a change.
+
 ## Code comments
 
 - Only add a comment when something needs explanation, like a non-obvious reason or constraint. Don't restate what the code does
