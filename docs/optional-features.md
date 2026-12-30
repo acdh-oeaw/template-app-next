@@ -1,26 +1,54 @@
 # Optional features
 
-[`configs/features.ts`](../configs/features.ts) lists the optional features.
+Some features are part of the template, and apps remove those they don't need. Others are not, because few apps use them,
+and apps add them.
 
-- **Opt-out features** are in the template, like the contact form, and are listed with their files, dependencies and
-  local services. Remove a feature rather than disabling it: ask an agent to remove it, which follows the
-  [`remove-feature` skill](../.claude/skills/remove-feature/SKILL.md), or follow the steps there by hand. `bun test`
-  checks that the list matches the repository.
-- **Opt-in features** are patches in [`features/`](../features/), like Storybook. Ask an agent to add one, which
-  follows the [`add-feature` skill](../.claude/skills/add-feature/SKILL.md), or run `bun run feature apply <name>`. The
-  patch leaves out `package.json`, `bun.lock` and `messages/`, which change too often: applying it installs the
-  dependencies of the feature with `bun add`, and extracts its messages, with the `translations` of its entry. It also
-  turns the feature into an opt-out feature, so that it can be removed again. A dependency can have a version range, like
-  `@acdh-oeaw/cms@^0.4.0`, so that a new version does not break the patch. Nothing reports new versions outside of the
-  range, so raise it by hand.
+## Features of the template
 
-CI of the template runs the checks and end-to-end tests once without opt-in features, and once with each of them, so that
-a change that breaks a patch fails. CI of apps ignores the patches, so an app can keep them to add a feature later. To
-change a patch, like to resolve its conflicts:
+[`configs/features.ts`](../configs/features.ts) lists them, like the contact form, with their files, dependencies and
+local services. Remove a feature rather than disabling it: ask an agent to remove it, which follows the
+[`remove-feature` skill](../.claude/skills/remove-feature/SKILL.md), or follow the steps there by hand. `bun test`
+checks that the list matches the repository.
+
+## Features to add
+
+The template has them in `features/`, like Storybook. Ask an agent to add or remove one, which follows the
+[`add-feature`](../.claude/skills/add-feature/SKILL.md) or
+[`remove-feature` skill](../.claude/skills/remove-feature/SKILL.md), or run:
 
 ```sh
-bun run feature edit <name>   # applies the patch, merging when it doesn't apply cleanly
-# resolve the conflicts, then: bun run feature edit <name> --continue
-# change the feature
-bun run feature save <name>   # writes the patch, and reverts the changes
+bun run feature list
+bun run feature add <name>
+bun run feature remove <name>
 ```
+
+[`configs/template.json`](../configs/template.json) has the commit of the template that the app is based on, and the
+features that were added. The script fetches that commit, compares the template with and without the feature, and merges
+the difference into the app, like `git merge`. So an app only gets conflicts where it changed the same code, and doesn't
+need its own copy of `features/`.
+
+### Change a feature
+
+In the template, each feature is a folder in `features/`:
+
+- `feature.json`: the description, and the steps that are left to do after adding it, are written by hand. The
+  dependencies, with the version range that the feature was tested with, the scripts and the translations are not
+- `files/`: the new files, at their real paths
+- `changes.patch`: the edits of files that exist without the feature
+
+Small changes can be made in `files/` directly. Type checking, linting and tests ignore this folder, so for others, or to
+update the patch or a dependency, add the feature to the template first:
+
+```sh
+bun run feature edit <name>   # adds the feature, merging when its patch does not apply anymore
+# after resolving conflicts: bun run feature edit <name> --continue
+# change the feature
+bun run feature save <name>   # writes the changes to `features/<name>/`, and reverts them
+```
+
+`edit` with a new name creates a feature. Then add its name to the matrix of both jobs in
+[`.github/workflows/validate.yaml`](../.github/workflows/validate.yaml).
+
+CI of the template runs the checks and end-to-end tests once without these features, and once with each of them. It also
+checks that a patch applies exactly, that the features can be combined, and that removing one restores the template.
+Nothing reports new versions outside of the version ranges, so raise them by hand.

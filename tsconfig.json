@@ -2,5 +2,5 @@
 	"$schema": "https://www.schemastore.org/tsconfig.json",
 	"extends": "./configs/typescript.config.json",
 	"include": ["**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
-	"exclude": ["node_modules", "out", "public"]
+	"exclude": ["features", "node_modules", "out", "public"]
 }

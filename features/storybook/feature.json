@@ -1,0 +1,15 @@
+{
+	"description": "Storybook with Vite, to develop and document components in isolation, in each locale of the app with storybook-next-intl.",
+	"steps": ["Run `bun run storybook:build`, and commit the `.storybook/storybook.lock` that it creates."],
+	"dependencies": [],
+	"devDependencies": [
+		"@storybook/addon-a11y@^11.1.2",
+		"@storybook/nextjs-vite@^11.1.2",
+		"@tailwindcss/vite@^4.3.5",
+		"storybook@^11.1.2",
+		"storybook-next-intl@^11.0.1",
+		"vite@^8.4.6"
+	],
+	"scripts": { "storybook": "storybook dev --port 6006", "storybook:build": "storybook build" },
+	"translations": {}
+}
