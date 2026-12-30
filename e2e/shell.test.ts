@@ -47,13 +47,21 @@ test.describe("app shell", () => {
 	test("footer links to the social media profiles", async ({ page }) => {
 		await page.goto("/de");
 
-		const links = page.getByRole("contentinfo").getByRole("list", { name: "Soziale Medien" }).getByRole("link");
+		const profiles: Array<{ name: string; social: Array<{ href: string }> }> = [
+			{ name: de.title, social: de.social },
+			de.publisher,
+		];
 
-		await expect(links).toHaveCount(de.social.length);
+		for (const { name, social } of profiles) {
+			const list = page.getByRole("contentinfo").getByRole("list", { name: `Soziale Medien von ${name}`, exact: true });
+			const links = list.getByRole("link");
 
-		for (const [index, { href }] of de.social.entries()) {
-			await expect(links.nth(index)).toHaveAttribute("href", href);
-			await expect(links.nth(index)).toHaveAccessibleName(/\S/);
+			await expect(links).toHaveCount(social.length);
+
+			for (const [index, { href }] of social.entries()) {
+				await expect(links.nth(index)).toHaveAttribute("href", href);
+				await expect(links.nth(index)).toHaveAccessibleName(/\S/);
+			}
 		}
 	});
 });

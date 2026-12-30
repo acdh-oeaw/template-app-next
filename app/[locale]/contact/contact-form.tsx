@@ -2,9 +2,11 @@
 
 import { useExtracted as useTranslations } from "next-intl";
 import { type ReactNode, useActionState } from "react";
-import { FieldError, Form, Input, Label, TextArea, TextField } from "react-aria-components";
 
 import { sendContactMessageAction } from "#/app/[locale]/contact/actions.ts";
+import { FieldError, Label } from "#/components/ui/field.tsx";
+import { Form } from "#/components/ui/form.tsx";
+import { Input, TextArea, TextField } from "#/components/ui/text-field.tsx";
 import { idleActionState } from "#/lib/server-actions/action-state.ts";
 
 export function ContactForm(): ReactNode {

@@ -41,7 +41,7 @@ Use `bun test` to run tests.
 
 ## End-to-end tests
 
-Use `bun run test:e2e` to run the Playwright tests in `e2e/`. Set `PORT` if port 3000 is taken, because Playwright reuses whatever server is listening there. Start the services of `docker/compose.yaml` that tests need first, like Mailpit for the contact form.
+Use `bun run test:e2e` to run the Playwright tests in `e2e/`. Playwright builds the app and starts it on a free port. It only reuses a running server when `E2E_PORT` is set. Start the services of `docker/compose.yaml` that tests need first, like Mailpit for the contact form.
 
 - In CI, the `e2e` job starts all services of `docker/compose.yaml`. Add the variables that a new service references, like `${NAME:?}`, to the `env` of that job in `.github/workflows/validate.yaml`
 - Put setup that tests share, like indexing the documents of the search tests, in a `*.setup.ts` file, which the `setup` project runs before the browsers
@@ -112,7 +112,16 @@ A page that reads search params defines them in a `search-params.ts` next to its
 - Use `xstate` only for UI flows that outgrow a reducer, like a multi-step form with guards and async side effects. Ask before adding it as a dependency. Async functions outside components, like `request()`, stay plain code
 - Prefer composition over configuration: pass content through `children` or slot props rather than adding config props that switch what a component renders
 - Choose the element by behavior, not by looks: a link navigates, a button performs an action. A link can look like a button and a button like a link, by sharing style functions (like `buttonStyles()`) that return class names, not with polymorphic props like `<Button href>` or `as="a"`. Links cannot be disabled, so something that needs a disabled state is a button
-- Use a native html element when one fits, like `<button>` or `<details>`. Otherwise use a React Aria component. Only build a custom widget when neither fits, and follow its pattern in the [ARIA Authoring Practices Guide](https://www.w3.org/WAI/ARIA/apg/patterns/), including keyboard handling. Build it from React Aria hooks (`react-aria`, `react-stately`) for the parts they cover, like press or focus handling, and test it as described in [End-to-end tests](#end-to-end-tests)
+- Use a native html element when one fits, like `<button>` or `<details>`. Otherwise use a component from `components/ui/`, or add one there from a React Aria component, see [UI layer](#ui-layer). Only build a custom widget when neither fits, and follow its pattern in the [ARIA Authoring Practices Guide](https://www.w3.org/WAI/ARIA/apg/patterns/), including keyboard handling. Build it from React Aria hooks (`react-aria`, `react-stately`) for the parts they cover, like press or focus handling, and test it as described in [End-to-end tests](#end-to-end-tests)
+
+## UI layer
+
+`components/ui/` holds the components that the app builds its interface from, and is the only place that knows the component library, React Aria. See `docs/ui.md`.
+
+- `bun lint` forbids imports of React Aria outside of `components/ui/`, and imports of Next.js, next-intl, `app/`, `lib/`, `services/` and other `components/` inside. Pass what a component needs, like translated labels, as props
+- The exports of these files are the interface that another library would have to implement. Declare their props there, with types of React and the DOM, and only those that the app uses. Don't extend, re-export or infer props from types of React Aria, like `PressEvent`
+- Export parts to compose, like `<TextField>`, `<Label>` and `<FieldError>`, rather than one component with props for each part. When several places compose the parts in the same way, add a component for that next to them, and keep the parts exported
+- Import from the entrypoint of each component, like `react-aria-components/TextField`, and import a component from its file, without an `index.ts` that exports all of them
 
 ## Errors
 
@@ -142,7 +151,7 @@ Log in server code with `logger` from `lib/logging/logger.ts`, not with `console
 
 Create server actions with `createServerAction()` from `lib/server-actions/create-server-action.ts`, in a file with `"use server"`, and use them with `useActionState`, starting from `idleActionState`.
 
-- `schema` validates the form data. Leave it out for actions without input, and the handler receives an empty object. It is created for each request, so that its messages can be translated with `await getExtracted({ locale })`, and checks without a message get a generic translated one. next-intl only extracts messages of a `t` bound to the result of `getExtracted()`, so don't pass `t` around. Invalid input returns `fieldErrors`, keyed by the field name, which React Aria's `<Form validationErrors>` shows on the fields
+- `schema` validates the form data. Leave it out for actions without input, and the handler receives an empty object. It is created for each request, so that its messages can be translated with `await getExtracted({ locale })`, and checks without a message get a generic translated one. next-intl only extracts messages of a `t` bound to the result of `getExtracted()`, so don't pass `t` around. Invalid input returns `fieldErrors`, keyed by the field name, which `<Form validationErrors>` from `components/ui/form.tsx` shows on the fields
 - Throw an `ActionError` with a translated message for an expected failure. Other errors are logged, and the user sees a generic message
 - The error state contains the submitted values, because a form resets after its action. Use them as the `defaultValue` of each field, and list fields like passwords in `omitValues`, so that their values are not sent back
 - Server actions are public endpoints, so check authorization in each action, also when only authorized users see the form. Check it in `guard`, which runs before `schema`, so that async checks in the schema, like whether a name is taken, don't run for unauthorized callers. Return what `schema` and `handler` need from the check, like the user, so they receive it in their context instead of loading it again
@@ -177,7 +186,7 @@ Make a feature opt-out when most apps keep it, and opt-in otherwise, like one th
 
 - When adding an opt-out feature, list it there, and keep its references findable by `bun check`: import its code and env schema, and link to its pages with `href()`, so that deleting its paths leaves type errors. List only what `bun check` cannot find in `steps`. Then remove the feature once on a throwaway branch, to check that the steps are complete
 - To create or change an opt-in feature, run `bun run feature edit <name>`, which applies its patch, change the feature like other code, then run `bun run feature save <name>`, which writes the patch and reverts the changes. Only change the feature in between, because `save` puts every change into the patch. A new feature needs its entry in `configs/features.ts` first, and the patch replaces it with an opt-out entry, so that apps can remove the feature again. Include the variables of its end-to-end tests in the `env` of the `e2e` job in `.github/workflows/validate.yaml`
-- CI runs the checks and end-to-end tests once for each opt-in feature, with its patch applied, and `bun test` checks that the matrix lists them. When a change breaks a patch, update it in the same commit: run `bun run feature edit <name>`, resolve the conflicts, then run `bun run feature edit <name> --continue` and `bun run feature save <name>`
+- CI of the template runs the checks and end-to-end tests once for each opt-in feature, with its patch applied, and `configs/opt-in-features.test.ts` checks that the matrix lists them. Both don't run in apps, and the test is skipped locally, unless `GITHUB_REPOSITORY` is set to `acdh-oeaw/template-app-next`. When a change breaks a patch, update it in the same commit: run `bun run feature edit <name>`, resolve the conflicts, then run `bun run feature edit <name> --continue` and `bun run feature save <name>`
 
 ## Code comments
 

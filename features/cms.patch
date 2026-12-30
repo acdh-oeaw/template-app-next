@@ -1,0 +1,1314 @@
+diff --git a/.gitignore b/.gitignore
+index 754dfcf..f5bf515 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -14,6 +14,9 @@ certificates/
+ next-env.d.ts
+ out/
+ 
++# drafts of the cms in local development
++.cms/
++
+ # caches
+ *.tsbuildinfo
+ .stylelintcache
+diff --git a/AGENTS.md b/AGENTS.md
+index 9cc94b9..52ebb01 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -174,6 +174,15 @@ Return expected outcomes, which the caller decides how to handle, as a discrimin
+ - Don't add a Result type library. Failures reach an error boundary or `createServerAction()`, which handle them generically, so only the outcomes that callers branch on belong in the return type
+ - Don't catch a failure to return it as an outcome, unless callers handle it differently from other failures
+ 
++## CMS
++
++Editors change the content in `content/` at `/admin`, with `@acdh-oeaw/cms`. Before changing a collection, or code that reads content, read `node_modules/@acdh-oeaw/cms/agents.md`, which matches the installed version. The setup is in `lib/cms/`, see `docs/features/cms.md`.
++
++- Read content with `getContent({ locale })`, in a function with `"use cache"` and `cacheLife("max")`: publishing invalidates it. Don't add `generateStaticParams` for pages of entries, see [Pages](#pages)
++- An entry may not be translated to the locale of the page: call `notFound()` unless `isTranslated`, and pass its `locales` as `translations` to `createPageMetadata()`, and to `getAlternateLanguages()` in `app/sitemap.ts`
++- When changing the fields of a collection, update its entries in `content/` in the same commit: content that doesn't match fails the build
++- Don't exclude pages from the `matcher` of `proxy.ts`, which ends previews for editors who lost access
++
+ ## Typesense
+ 
+ The search uses `@acdh-oeaw/typesense-lib`, not the official `typesense` client. Before changing a collection, or code that searches or indexes it, read `node_modules/@acdh-oeaw/typesense-lib/AGENTS.md`, which matches the installed version.
+diff --git a/app/(admin)/admin/[[...path]]/page.tsx b/app/(admin)/admin/[[...path]]/page.tsx
+new file mode 100644
+index 0000000..4b81060
+--- /dev/null
++++ b/app/(admin)/admin/[[...path]]/page.tsx
+@@ -0,0 +1,7 @@
++import { createAdminPage } from "@acdh-oeaw/cms/next/admin";
++
++import { brand } from "#/lib/cms/brand.ts";
++import { EntryEditor } from "#/lib/cms/entry-editor.ts";
++import { cms } from "#/lib/cms/server.ts";
++
++export default createAdminPage(cms, { brand, EntryEditor });
+diff --git a/app/(admin)/admin/layout.tsx b/app/(admin)/admin/layout.tsx
+new file mode 100644
+index 0000000..3f0ff50
+--- /dev/null
++++ b/app/(admin)/admin/layout.tsx
+@@ -0,0 +1,7 @@
++import { createAdminLayout } from "@acdh-oeaw/cms/next/admin";
++
++import { brand } from "#/lib/cms/brand.ts";
++import { cms } from "#/lib/cms/server.ts";
++
++/** A root layout of its own, because the styles of the admin ui and the app must not mix. */
++export default createAdminLayout(cms, { brand });
+diff --git a/app/[locale]/layout.tsx b/app/[locale]/layout.tsx
+index 9a7a221..43591cc 100644
+--- a/app/[locale]/layout.tsx
++++ b/app/[locale]/layout.tsx
+@@ -9,6 +9,7 @@ import { Analytics } from "#/components/analytics.tsx";
+ import { AppShell } from "#/components/app-shell.tsx";
+ import { HtmlDocument } from "#/components/html-document.tsx";
+ import { JsonLd } from "#/components/json-ld.tsx";
++import { PreviewNote } from "#/components/preview-note.tsx";
+ import { Providers } from "#/components/providers.tsx";
+ import { env } from "#/lib/env/public.ts";
+ import { env as serverEnv } from "#/lib/env/server.ts";
+@@ -66,6 +67,7 @@ export default async function LocaleLayout(props: Readonly<LocaleLayoutProps>):
+ 			<Providers locale={locale}>
+ 				<JsonLd data={createWebSiteJsonLd(meta, locale)} />
+ 				<AppShell locale={locale}>{children}</AppShell>
++				<PreviewNote />
+ 				<Analytics />
+ 			</Providers>
+ 		</HtmlDocument>
+diff --git a/app/[locale]/news/[id]/page.tsx b/app/[locale]/news/[id]/page.tsx
+new file mode 100644
+index 0000000..40499dd
+--- /dev/null
++++ b/app/[locale]/news/[id]/page.tsx
+@@ -0,0 +1,77 @@
++import { RichText } from "@acdh-oeaw/cms/components/rich-text";
++import type { Metadata } from "next";
++import { getFormatter, getLocale } from "next-intl/server";
++import { cacheLife } from "next/cache";
++import { notFound } from "next/navigation";
++import type { ReactNode } from "react";
++
++import { MainContent } from "#/components/main-content.tsx";
++import { CmsImage, getContent } from "#/lib/cms/content.ts";
++import { createPageMetadata } from "#/lib/metadata/create-page-metadata.ts";
++import { href } from "#/lib/navigation/href.ts";
++
++interface NewsItemPageProps extends PageProps<"/[locale]/news/[id]"> {}
++
++/** Visitors wait for the content, which is cached, so that a missing or untranslated item has no flash of a fallback. */
++export const instant = false;
++
++export async function generateMetadata(props: Readonly<NewsItemPageProps>): Promise<Metadata> {
++	"use cache";
++
++	cacheLife("max");
++
++	const { id } = await props.params;
++
++	const content = await getContent({ locale: await getLocale() });
++	const item = await content.entry("news", id);
++
++	if (item?.isTranslated !== true) {
++		notFound();
++	}
++
++	return createPageMetadata({
++		href: href({ pathname: "/news/[id]", params: { id } }),
++		title: item.data.title,
++		translations: item.locales,
++	});
++}
++
++export default async function NewsItemPage(props: Readonly<NewsItemPageProps>): Promise<ReactNode> {
++	const { id } = await props.params;
++
++	return <NewsItem id={id} />;
++}
++
++interface NewsItemProps {
++	id: string;
++}
++
++async function NewsItem(props: Readonly<NewsItemProps>): Promise<ReactNode> {
++	"use cache";
++
++	cacheLife("max");
++
++	const { id } = props;
++
++	const locale = await getLocale();
++	const format = await getFormatter();
++	const content = await getContent({ locale });
++	const item = await content.entry("news", id);
++
++	if (item?.isTranslated !== true) {
++		notFound();
++	}
++
++	const { date, image, sections, title } = item.data;
++
++	return (
++		<MainContent>
++			<h1>{title}</h1>
++			<time dateTime={date}>{format.dateTime(new Date(date), { dateStyle: "long" })}</time>
++			{image != null ? <CmsImage id={image} locale={locale} /> : null}
++			{sections.map((section) => (
++				<RichText key={section.id} value={section.data.content} />
++			))}
++		</MainContent>
++	);
++}
+diff --git a/app/[locale]/news/page.tsx b/app/[locale]/news/page.tsx
+new file mode 100644
+index 0000000..e7bc459
+--- /dev/null
++++ b/app/[locale]/news/page.tsx
+@@ -0,0 +1,55 @@
++import type { Metadata } from "next";
++import { getFormatter, getLocale, getExtracted as getTranslations } from "next-intl/server";
++import { cacheLife } from "next/cache";
++import type { ReactNode } from "react";
++
++import { Link } from "#/components/link.tsx";
++import { MainContent } from "#/components/main-content.tsx";
++import { getContent } from "#/lib/cms/content.ts";
++import { createPageMetadata } from "#/lib/metadata/create-page-metadata.ts";
++import { href } from "#/lib/navigation/href.ts";
++
++interface NewsPageProps extends PageProps<"/[locale]/news"> {}
++
++export async function generateMetadata(): Promise<Metadata> {
++	const t = await getTranslations();
++
++	return createPageMetadata({ href: href({ pathname: "/news" }), title: t("News") });
++}
++
++export default async function NewsPage(_props: Readonly<NewsPageProps>): Promise<ReactNode> {
++	const t = await getTranslations();
++
++	return (
++		<MainContent>
++			<h1>{t("News")}</h1>
++			<NewsList />
++		</MainContent>
++	);
++}
++
++async function NewsList(): Promise<ReactNode> {
++	"use cache";
++
++	cacheLife("max");
++
++	const t = await getTranslations();
++	const format = await getFormatter();
++	const content = await getContent({ locale: await getLocale() });
++	const news = await content.list("news");
++
++	if (news.length === 0) {
++		return <p>{t("There are no news yet.")}</p>;
++	}
++
++	return (
++		<ul>
++			{news.map(({ id, data }) => (
++				<li key={id}>
++					<Link href={href({ pathname: "/news/[id]", params: { id } })}>{data.title}</Link>{" "}
++					<time dateTime={data.date}>{format.dateTime(new Date(data.date), { dateStyle: "long" })}</time>
++				</li>
++			))}
++		</ul>
++	);
++}
+diff --git a/app/api/cms/[...path]/route.ts b/app/api/cms/[...path]/route.ts
+new file mode 100644
+index 0000000..06e0a5e
+--- /dev/null
++++ b/app/api/cms/[...path]/route.ts
+@@ -0,0 +1 @@
++export { DELETE, GET, HEAD, POST, PUT } from "#/lib/cms/route-handlers.ts";
+diff --git a/app/media/[...path]/route.ts b/app/media/[...path]/route.ts
+new file mode 100644
+index 0000000..06e0a5e
+--- /dev/null
++++ b/app/media/[...path]/route.ts
+@@ -0,0 +1 @@
++export { DELETE, GET, HEAD, POST, PUT } from "#/lib/cms/route-handlers.ts";
+diff --git a/app/sitemap.ts b/app/sitemap.ts
+index 9dcacf2..9b332d7 100644
+--- a/app/sitemap.ts
++++ b/app/sitemap.ts
+@@ -1,20 +1,42 @@
+ import type { MetadataRoute } from "next";
++import { cacheLife } from "next/cache";
+ 
++import { getContent } from "#/lib/cms/content.ts";
+ import { env } from "#/lib/env/public.ts";
+ import { getAlternateLanguages } from "#/lib/i18n/get-alternate-languages.ts";
+-import { locales } from "#/lib/i18n/locales.ts";
+-import { href } from "#/lib/navigation/href.ts";
++import { defaultLocale, type Locale, locales } from "#/lib/i18n/locales.ts";
++import { type Href, href } from "#/lib/navigation/href.ts";
+ import { getPathname } from "#/lib/navigation/navigation.ts";
+ import { sitemapPathnames } from "#/lib/navigation/static-pages.ts";
+ 
+-const pages = sitemapPathnames.map((pathname) => href({ pathname }));
++interface Page {
++	href: Href;
++	translations: ReadonlyArray<Locale>;
++}
++
++const pages: Array<Page> = sitemapPathnames.map((pathname) => {
++	return { href: href({ pathname }), translations: locales };
++});
++
++async function getNewsPages(): Promise<Array<Page>> {
++	"use cache";
++
++	cacheLife("max");
++
++	const content = await getContent({ locale: defaultLocale });
++	const news = await content.list("news", { includeUntranslated: true });
++
++	return news.map(({ id, locales }) => {
++		return { href: href({ pathname: "/news/[id]", params: { id } }), translations: locales };
++	});
++}
+ 
+ /** Only set `lastModified` to a real content date, never `new Date()`: crawlers ignore unreliable values. */
+-export default function sitemap(): MetadataRoute.Sitemap {
+-	return pages.flatMap((href) => {
+-		const languages = getAlternateLanguages(href);
++export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
++	return [...pages, ...(await getNewsPages())].flatMap(({ href, translations }) => {
++		const languages = getAlternateLanguages(href, translations);
+ 
+-		return locales.map((locale) => {
++		return translations.map((locale) => {
+ 			return {
+ 				url: new URL(getPathname({ locale, href }), env.NEXT_PUBLIC_APP_BASE_URL).href,
+ 				alternates: { languages },
+diff --git a/components/preview-note.tsx b/components/preview-note.tsx
+new file mode 100644
+index 0000000..2d68167
+--- /dev/null
++++ b/components/preview-note.tsx
+@@ -0,0 +1,23 @@
++import { getExtracted as getTranslations } from "next-intl/server";
++import { draftMode } from "next/headers";
++import type { ReactNode } from "react";
++
++/** Shown to editors, while the app shows drafts of the cms. */
++export async function PreviewNote(): Promise<ReactNode> {
++	const { isEnabled } = await draftMode();
++
++	if (!isEnabled) {
++		return null;
++	}
++
++	const t = await getTranslations();
++
++	return (
++		<aside aria-label={t("Preview")} className="sticky inset-be-0 flex flex-wrap gap-4 bg-canvas p-4">
++			<p>{t("You are viewing unpublished changes.")}</p>
++			{/* Not a `<Link>`, because prefetching it would end the preview. */}
++			{/* oxlint-disable-next-line next/no-html-link-for-pages */}
++			<a href="/api/cms/preview/exit">{t("Exit preview")}</a>
++		</aside>
++	);
++}
+diff --git a/configs/deployments.ts b/configs/deployments.ts
+index 78df570..04f9a4b 100644
+--- a/configs/deployments.ts
++++ b/configs/deployments.ts
+@@ -89,6 +89,7 @@ export const deployments = {
+ 		},
+ 		extraResources: [createSearchIndexCronJob("0 3 * * *")],
+ 		env: {
++			CMS_GITHUB_REPOSITORY: "acdh-oeaw/template-app-next",
+ 			NEXT_PUBLIC_APP_BASE_URL: "https://template-app-next.acdh-dev.oeaw.ac.at",
+ 			OTEL_SERVICE_NAME: "template-app-next",
+ 			TRUSTED_PROXY_COUNT: "1",
+@@ -105,6 +106,7 @@ export const deployments = {
+ 		},
+ 		extraResources: [createSearchIndexCronJob("0 3 * * *")],
+ 		env: {
++			CMS_GITHUB_REPOSITORY: "acdh-oeaw/template-app-next",
+ 			NEXT_PUBLIC_APP_BASE_URL: "https://template-app-next-development.acdh-dev.oeaw.ac.at",
+ 			OTEL_SERVICE_NAME: "template-app-next-development",
+ 			TRUSTED_PROXY_COUNT: "1",
+diff --git a/configs/features.ts b/configs/features.ts
+index 7761338..dd3d5b2 100644
+--- a/configs/features.ts
++++ b/configs/features.ts
+@@ -66,24 +66,31 @@ export const features = {
+ 		],
+ 	},
+ 	cms: {
+-		kind: "opt-in",
++		kind: "opt-out",
+ 		description:
+ 			"Content that editors change at `/admin`, in each locale of the app, with `@acdh-oeaw/cms`. Stored as json files in the GitHub repository. Includes a news collection as an example.",
+-		dependencies: ["@acdh-oeaw/cms@^0.4.0", "sharp"],
+-		devDependencies: [],
+-		translations: {
+-			de: {
+-				"Exit preview": "Vorschau beenden",
+-				News: "Aktuelles",
+-				Preview: "Vorschau",
+-				"There are no news yet.": "Es gibt noch keine Meldungen.",
+-				"You are viewing unpublished changes.": "Sie sehen unveröffentlichte Änderungen.",
+-			},
+-		},
++		paths: [
++			"app/(admin)/",
++			"app/[locale]/news/",
++			"app/api/cms/",
++			"app/media/",
++			"components/preview-note.tsx",
++			"content/news/",
++			"docs/features/cms.md",
++			"e2e/cms.test.ts",
++			"e2e/github-server.ts",
++			"e2e/github.ts",
++			"lib/cms/",
++		],
++		dependencies: ["@acdh-oeaw/cms", "sharp"],
++		composeServices: [],
+ 		steps: [
+-			"Set `CMS_GITHUB_REPOSITORY` in `configs/deployments.ts` to the repository of the app.",
+-			"Replace the news collection in `lib/cms/config.ts`, `content/news/` and `app/[locale]/news/` with the content of the app, unless it has news.",
+-			"Tell the user to create the GitHub OAuth app, the access token and the secrets in `docs/features/cms.md` before deploying, because deployments fail without them.",
++			"Replace `proxy.ts` with the one of next-intl: export `createMiddleware(routing)` as default, and remove `media/` from the `matcher`.",
++			"Pass only `define` to `compiler` in `next.config.ts`, without `withCms()`, and remove `outputFileTracingIncludes`.",
++			"Remove the server for GitHub, and the `CMS_*` variables, from `configs/playwright.config.ts`.",
++			"Remove the news link from the expected links in `e2e/navigation.test.ts`, and the filter for news items from `e2e/seo.test.ts`.",
++			"Delete `content/media/`, unless the app still uses the files.",
++			"Remove `.cms/` from `.gitignore`, and the CMS section from `AGENTS.md`.",
+ 		],
+ 	},
+ 	contact: {
+diff --git a/configs/playwright.config.ts b/configs/playwright.config.ts
+index 6596e97..0ece028 100644
+--- a/configs/playwright.config.ts
++++ b/configs/playwright.config.ts
+@@ -2,15 +2,16 @@ import { defineConfig, devices } from "@playwright/test";
+ import * as v from "valibot";
+ 
+ import { matomoSiteId } from "#/e2e/analytics.ts";
++import { githubEnv } from "#/e2e/github.ts";
+ import { findFreePort } from "#/e2e/port.ts";
+ import { searchCollection } from "#/e2e/search.ts";
+ import { googleSiteVerification } from "#/e2e/site-verification.ts";
+ 
+ const pinnedPort = v.parse(
+-	v.optional(v.pipe(v.string(), v.toNumber(), v.integer(), v.minValue(1), v.maxValue(65_533))),
++	v.optional(v.pipe(v.string(), v.toNumber(), v.integer(), v.minValue(1), v.maxValue(65_532))),
+ 	process.env.E2E_PORT,
+ );
+-const port = pinnedPort ?? (await findFreePort(3));
++const port = pinnedPort ?? (await findFreePort(4));
+ /** Test workers load this file again, and must use the same port. */
+ process.env.E2E_PORT = String(port);
+ 
+@@ -19,6 +20,8 @@ const matomoPort = port + 1;
+ const matomoBaseUrl = `http://localhost:${String(matomoPort)}/`;
+ const imprintPort = port + 2;
+ const imprintBaseUrl = `http://localhost:${String(imprintPort)}/`;
++const githubPort = port + 3;
++const githubUrl = `http://localhost:${String(githubPort)}`;
+ 
+ const isCI = process.env.CI === "true";
+ /** Only a server on a port that was set explicitly is known to be a test server of this app. */
+@@ -51,6 +54,12 @@ export default defineConfig({
+ 			url: imprintBaseUrl,
+ 			reuseExistingServer,
+ 		},
++		{
++			command: `bun e2e/github-server.ts ${String(githubPort)}`,
++			cwd: "..",
++			url: githubUrl,
++			reuseExistingServer,
++		},
+ 		{
+ 			/** The standalone output that the `Dockerfile` serves, not `next start`, which runs from the project folder. */
+ 			command: "bun run --sequential build start:standalone",
+@@ -58,6 +67,9 @@ export default defineConfig({
+ 			env: {
+ 				BUILD_MODE: "standalone",
+ 				BUILD_TARGET: "e2e",
++				...githubEnv,
++				CMS_GITHUB_URL: githubUrl,
++				CMS_STORAGE: "filesystem",
+ 				GOOGLE_SITE_VERIFICATION: googleSiteVerification,
+ 				/**
+ 				 * Not a loopback ip like 127.0.0.1, which breaks the rewrites of the i18n proxy.
+@@ -66,6 +78,7 @@ export default defineConfig({
+ 				 */
+ 				HOSTNAME: "0.0.0.0",
+ 				IMPRINT_BASE_URL: imprintBaseUrl,
++				/** GitHub redirects to it after signing in. */
+ 				NEXT_PUBLIC_APP_BASE_URL: baseURL,
+ 				NEXT_PUBLIC_MATOMO_BASE_URL: matomoBaseUrl,
+ 				NEXT_PUBLIC_MATOMO_ID: matomoSiteId,
+diff --git a/content/news/welcome/index.json b/content/news/welcome/index.json
+new file mode 100644
+index 0000000..fb37dde
+--- /dev/null
++++ b/content/news/welcome/index.json
+@@ -0,0 +1,53 @@
++{
++	"date": "2026-12-27",
++	"sections": [
++		{
++			"id": "introduction",
++			"type": "text",
++			"data": {
++				"translations": {
++					"en-GB": {
++						"content": {
++							"type": "doc",
++							"content": [
++								{
++									"type": "paragraph",
++									"content": [
++										{
++											"type": "text",
++											"text": "This news item is an example. Sign in at /admin to change it."
++										}
++									]
++								}
++							]
++						}
++					},
++					"de-AT": {
++						"content": {
++							"type": "doc",
++							"content": [
++								{
++									"type": "paragraph",
++									"content": [
++										{
++											"type": "text",
++											"text": "Diese Meldung ist ein Beispiel. Sie kann unter /admin bearbeitet werden."
++										}
++									]
++								}
++							]
++						}
++					}
++				}
++			}
++		}
++	],
++	"translations": {
++		"en-GB": {
++			"title": "Welcome"
++		},
++		"de-AT": {
++			"title": "Willkommen"
++		}
++	}
++}
+diff --git a/docs/deployment.md b/docs/deployment.md
+index 111bde3..45ebdc7 100644
+--- a/docs/deployment.md
++++ b/docs/deployment.md
+@@ -102,12 +102,12 @@ The deploy action only depends on its inputs, so that it can move to a repositor
+ 
+ 5. Set the variables and secrets, with the name in [`lib/env/schema.ts`](../lib/env/schema.ts):
+ 
+-   | Name                                 | Kind     | Set for                                                                    |
+-   | ------------------------------------ | -------- | -------------------------------------------------------------------------- |
+-   | `KUBE_CONFIG`                        | secret   | organization, already set                                                  |
+-   | `SERVICE_ID`                         | variable | repository                                                                 |
+-   | `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` | secret   | each environment, optional, needed with replicas                           |
+-   | Variables of features                |          | see [Contact form](features/contact-form.md), [Search](features/search.md) |
++   | Name                                 | Kind     | Set for                                                                                            |
++   | ------------------------------------ | -------- | -------------------------------------------------------------------------------------------------- |
++   | `KUBE_CONFIG`                        | secret   | organization, already set                                                                          |
++   | `SERVICE_ID`                         | variable | repository                                                                                         |
++   | `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` | secret   | each environment, optional, needed with replicas                                                   |
++   | Variables of features                |          | see [CMS](features/cms.md), [Contact form](features/contact-form.md), [Search](features/search.md) |
+ 
+    ```sh
+    gh variable set SERVICE_ID --body <redmine id>
+diff --git a/docs/features/cms.md b/docs/features/cms.md
+new file mode 100644
+index 0000000..7792ee2
+--- /dev/null
++++ b/docs/features/cms.md
+@@ -0,0 +1,48 @@
++# CMS
++
++Editors change content at `/admin`, with [`@acdh-oeaw/cms`](https://github.com/acdh-oeaw/cms). Its documentation is in
++`node_modules/@acdh-oeaw/cms/docs/`. Content is stored as json files in [`content/`](../../content/), and drafts on
++branches of their own. [`lib/cms/config.ts`](../../lib/cms/config.ts) defines the collections, with news as an example,
++which [`app/[locale]/news/`](../../app/[locale]/news/) renders.
++
++Entries are translated to the locales of the app. An entry that is not translated to a locale has no page there.
++
++In local development, content is read from and saved to the working tree, and anyone can sign in. Set
++`CMS_STORAGE=github` in `.env.local` to use the storage and sign-in of deployments instead, which publishes to the
++repository.
++
++The end-to-end tests edit a copy of the content in the standalone output, and sign in with
++[`e2e/github-server.ts`](../../e2e/github-server.ts), which stands in for GitHub.
++
++## Deployment
++
++The build reads the content of the commit, and the container reads and commits it with the GitHub api. Publishing updates
++the pages right away. It is also a push to `main`, which runs the checks and deploys, so that the next version of the
++image contains the change.
++
++1. Set `CMS_GITHUB_REPOSITORY` for each deployment in [`configs/deployments.ts`](../../configs/deployments.ts).
++2. Create an [OAuth app](https://github.com/settings/applications/new) for each deployment, with the callback url
++   `<base url>/api/cms/auth/callback`.
++3. Create a [fine-grained access token](https://github.com/settings/personal-access-tokens/new) for the repository, with
++   write access to its contents.
++4. Set the variables and secrets for each environment:
++
++   ```sh
++   gh variable set CMS_GITHUB_CLIENT_ID --env production --body <client id>
++   gh secret set CMS_GITHUB_CLIENT_SECRET --env production
++   gh secret set CMS_GITHUB_TOKEN --env production
++   openssl rand -hex 32 | gh secret set CMS_SESSION_SECRET --env production
++   ```
++
++5. Publishing commits to `main`, which the [ruleset for deployed branches](../deployment.md#set-up-a-new-app) only allows
++   through pull requests. Add the owner of the token to its bypass list.
++
++Collaborators of the repository with the role admin or maintain can publish. Those with the role write can only save
++drafts.
++
++- All deployments edit the `main` branch. Changes published in the `development` deployment also reach production, with
++  its next deployment
++- With `replicas`, only the instance that handles a change shows it right away, unless they share a
++  [cache handler](https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheHandlers)
++- Uploaded files are stored in the repository too. For many or large files, store them in S3 instead, see
++  `node_modules/@acdh-oeaw/cms/docs/layers.md`
+diff --git a/e2e/cms.test.ts b/e2e/cms.test.ts
+new file mode 100644
+index 0000000..5f9cc63
+--- /dev/null
++++ b/e2e/cms.test.ts
+@@ -0,0 +1,118 @@
++import { expect, type Page, test } from "@playwright/test";
++
++import { editor } from "#/e2e/github.ts";
++
++async function signIn(page: Page): Promise<void> {
++	await page.goto("/admin/login");
++	await page
++		.getByRole("link", { name: "GitHub" })
++		.or(page.getByRole("button", { name: "GitHub" }))
++		.click();
++
++	await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
++	await expect(page.getByText(editor.name)).toBeVisible();
++}
++
++/** Returns the url to edit the draft. */
++async function createDraft(page: Page, title: string): Promise<string> {
++	await page.goto("/admin/collections/news/new");
++	await page.getByRole("textbox", { name: "Title" }).fill(title);
++	await page.getByRole("spinbutton", { name: "day, Date" }).click();
++	await page.keyboard.type("01122026");
++	await page.getByRole("button", { name: "Save draft" }).click();
++	await expect(page.getByRole("link", { name: "Preview" })).toBeVisible();
++
++	return page.url();
++}
++
++/** Waits for the request, because the editor shows the new title before it is published. */
++async function publish(page: Page): Promise<void> {
++	const response = page.waitForResponse(
++		(response) => response.request().method() !== "GET" && new URL(response.url()).pathname.startsWith("/api/cms/"),
++	);
++	await page.getByRole("button", { name: "Publish" }).click();
++
++	expect((await response).ok()).toBe(true);
++}
++
++function getHeading(page: Page, name: string) {
++	return page.getByRole("heading", { level: 1, name, exact: true });
++}
++
++test.describe("cms", () => {
++	test("requires signing in for the admin ui and previews", async ({ page, request }) => {
++		await page.goto("/admin/collections/news");
++
++		await expect(page).toHaveURL(/\/admin\/login\?returnTo=%2Fadmin%2Fcollections%2Fnews$/);
++
++		const response = await request.get("/en/news/welcome?preview", { maxRedirects: 0 });
++
++		expect(response.headers().location).toContain("/admin/login");
++	});
++
++	test("shows changes on cached pages once they are published", async ({ page }, testInfo) => {
++		/** The browsers share the content, and retries keep that of the failed run. */
++		const title = `published-${testInfo.project.name}-${String(testInfo.retry)}`;
++		const link = page.getByRole("main").getByRole("link", { name: title });
++
++		await signIn(page);
++		const entryUrl = await createDraft(page, title);
++
++		await page.goto("/en/news");
++		await expect(page.getByRole("main").getByRole("link", { name: "Welcome" })).toBeVisible();
++		await expect(link).toHaveCount(0);
++
++		await page.goto(entryUrl);
++		await publish(page);
++
++		await page.goto("/en/news");
++		await link.click();
++		await expect(getHeading(page, title)).toBeVisible();
++
++		await page.goto(entryUrl);
++		await page.getByRole("textbox", { name: "Title" }).fill(`${title} changed`);
++		await publish(page);
++
++		await page.goto(`/en/news/${title}`);
++		await expect(getHeading(page, `${title} changed`)).toBeVisible();
++
++		/** Only translated to English. */
++		await page.goto("/de/news");
++		await expect(page.getByRole("main").getByRole("link", { name: "Willkommen" })).toBeVisible();
++		await expect(link).toHaveCount(0);
++		await page.goto(`/de/news/${title}`);
++		await expect(getHeading(page, "Seite nicht gefunden")).toBeVisible();
++	});
++
++	test("shows drafts in previews only", async ({ browserName, page }, testInfo) => {
++		// oxlint-disable-next-line playwright/no-skipped-test
++		test.skip(browserName === "webkit", "WebKit does not send the `Secure` cookie of draft mode to http://localhost.");
++
++		const title = `draft-${testInfo.project.name}-${String(testInfo.retry)}`;
++
++		await signIn(page);
++		await createDraft(page, title);
++
++		await page.goto(`/en/news/${title}?preview`);
++		await expect(getHeading(page, title)).toBeVisible();
++
++		await page.getByRole("complementary", { name: "Preview" }).getByRole("link", { name: "Exit preview" }).click();
++		await expect(page).toHaveURL(/\/en$/);
++		await page.goto(`/en/news/${title}`);
++		await expect(getHeading(page, "Page not found")).toBeVisible();
++	});
++
++	test("resizes uploaded images", async ({ page }) => {
++		await signIn(page);
++		await page.goto("/admin/media");
++
++		const thumbnail = page.waitForResponse((response) => new URL(response.url()).pathname.startsWith("/media/"));
++		const chooser = page.waitForEvent("filechooser");
++		await page.getByRole("button", { name: "Choose files" }).click();
++		await (await chooser).setFiles("app/apple-icon.png");
++
++		const response = await thumbnail;
++		expect(response.status()).toBe(200);
++		expect(response.headers()["content-type"]).toBe("image/webp");
++	});
++});
+diff --git a/e2e/github-server.ts b/e2e/github-server.ts
+new file mode 100644
+index 0000000..9a80caa
+--- /dev/null
++++ b/e2e/github-server.ts
+@@ -0,0 +1,41 @@
++import { editor, githubEnv } from "#/e2e/github.ts";
++
++/**
++ * Stands in for GitHub in the end-to-end tests, for the requests that signing in to the cms makes, because the
++ * development sign-in only works in `next dev`. Approves each sign-in right away, as an administrator of the
++ * repository.
++ */
++const port = Number(process.argv[2]);
++
++Bun.serve({
++	hostname: "localhost",
++	port,
++	fetch(request) {
++		const url = new URL(request.url);
++
++		switch (url.pathname) {
++			case "/": {
++				return new Response(null, { status: 204 });
++			}
++			case "/login/oauth/authorize": {
++				const callback = new URL(url.searchParams.get("redirect_uri")!);
++				callback.searchParams.set("code", "e2e");
++				callback.searchParams.set("state", url.searchParams.get("state")!);
++
++				return Response.redirect(callback.href);
++			}
++			case "/login/oauth/access_token": {
++				return Response.json({ access_token: "e2e" });
++			}
++			case "/api/v3/user": {
++				return Response.json({ id: editor.id, login: editor.login, name: editor.name, email: null, avatar_url: "" });
++			}
++			case `/api/v3/repos/${githubEnv.CMS_GITHUB_REPOSITORY}/collaborators/${editor.login}/permission`: {
++				return Response.json({ permission: "admin", role_name: "admin", user: { id: editor.id } });
++			}
++			default: {
++				return new Response("Not found", { status: 404 });
++			}
++		}
++	},
++});
+diff --git a/e2e/github.ts b/e2e/github.ts
+new file mode 100644
+index 0000000..f25c92f
+--- /dev/null
++++ b/e2e/github.ts
+@@ -0,0 +1,11 @@
++/** Signed in by `e2e/github-server.ts`. */
++export const editor = { id: 1, login: "e2e-editor", name: "E2E Editor" };
++
++/** For the build that Playwright starts. */
++export const githubEnv = {
++	CMS_GITHUB_CLIENT_ID: "e2e",
++	CMS_GITHUB_CLIENT_SECRET: "e2e",
++	CMS_GITHUB_REPOSITORY: "e2e/e2e",
++	CMS_GITHUB_TOKEN: "e2e",
++	CMS_SESSION_SECRET: "e2e".repeat(16),
++};
+diff --git a/e2e/navigation.test.ts b/e2e/navigation.test.ts
+index e470efb..1f9c261 100644
+--- a/e2e/navigation.test.ts
++++ b/e2e/navigation.test.ts
+@@ -19,7 +19,13 @@ test.describe("main navigation", () => {
+ 		await page.goto("/en");
+ 
+ 		await expect(getNavigation(page, "Main")).toBeVisible();
+-		await expect(getNavigation(page, "Main").getByRole("link")).toHaveText(["Home", "About", "Contact", "Search"]);
++		await expect(getNavigation(page, "Main").getByRole("link")).toHaveText([
++			"Home",
++			"About",
++			"News",
++			"Contact",
++			"Search",
++		]);
+ 	});
+ 
+ 	test("is localized", async ({ page }) => {
+@@ -29,6 +35,7 @@ test.describe("main navigation", () => {
+ 		await expect(getNavigation(page, "Hauptnavigation").getByRole("link")).toHaveText([
+ 			"Startseite",
+ 			"Über uns",
++			"Aktuelles",
+ 			"Kontakt",
+ 			"Suche",
+ 		]);
+@@ -239,7 +246,13 @@ test.describe("mobile menu", () => {
+ 		await button.click();
+ 
+ 		await expect(button).toHaveAttribute("aria-expanded", "true");
+-		await expect(getNavigation(page, "Main").getByRole("link")).toHaveText(["Home", "About", "Contact", "Search"]);
++		await expect(getNavigation(page, "Main").getByRole("link")).toHaveText([
++			"Home",
++			"About",
++			"News",
++			"Contact",
++			"Search",
++		]);
+ 
+ 		await button.click();
+ 
+@@ -339,6 +352,7 @@ test.describe("mobile menu", () => {
+ 			await expect(getNavigation(page, "Main").getByRole("link")).toHaveText([
+ 				"Home",
+ 				"About",
++				"News",
+ 				"Contact",
+ 				"Search",
+ 				"Imprint",
+diff --git a/e2e/seo.test.ts b/e2e/seo.test.ts
+index 9d9086a..7ef8ae8 100644
+--- a/e2e/seo.test.ts
++++ b/e2e/seo.test.ts
+@@ -101,7 +101,8 @@ test.describe("sitemap.xml", () => {
+ 		const listed = entries.map((entry) => entry.url);
+ 		const expected = sitemapPages.map((pathname) => new URL(pathname, baseURL).href);
+ 
+-		expect(listed.toSorted()).toStrictEqual(expected.toSorted());
++		/** News items are content, and other tests publish some. */
++		expect(listed.filter((url) => !/\/news\/./.test(url)).toSorted()).toStrictEqual(expected.toSorted());
+ 	});
+ 
+ 	test("alternates are reciprocal", async ({ page }) => {
+diff --git a/lib/cms/brand.ts b/lib/cms/brand.ts
+new file mode 100644
+index 0000000..7cad35d
+--- /dev/null
++++ b/lib/cms/brand.ts
+@@ -0,0 +1,2 @@
++/** Shown in the admin ui, which is only in English. */
++export const brand = { name: "ACDH App", icon: "/icon.svg", logo: "/icon.svg" };
+diff --git a/lib/cms/config.ts b/lib/cms/config.ts
+new file mode 100644
+index 0000000..03e94fa
+--- /dev/null
++++ b/lib/cms/config.ts
+@@ -0,0 +1,51 @@
++import { block, collection, createMediaCollection, defineConfig, fields, optional } from "@acdh-oeaw/cms/schema";
++import * as v from "valibot";
++
++import type { Locale } from "#/lib/i18n/locales.ts";
++import { prefixes } from "#/lib/i18n/routing.ts";
++
++declare module "@acdh-oeaw/cms/schema" {
++	interface Register {
++		locale: Locale;
++	}
++}
++
++/**
++ * Also loaded in the browser, by the admin ui, and in the proxy, so it must not import server code, or
++ * `lib/navigation/navigation.ts`, which reads root params.
++ */
++export const config = defineConfig({
++	locales: { "en-GB": { label: "English" }, "de-AT": { label: "Deutsch" } },
++	collections: {
++		media: createMediaCollection({ translated: true }),
++		news: collection({
++			label: "News",
++			path: "content/news",
++			slug: { from: "title" },
++			sort: { field: "date", direction: "desc" },
++			fields: {
++				date: fields.date({ label: "Date" }),
++				image: optional(fields.image({ label: "Image" })),
++				sections: fields.blocks({
++					label: "Sections",
++					blocks: {
++						text: block({
++							label: "Text",
++							fields: {},
++							translatedFields: {
++								content: fields.richText({
++									label: "Content",
++									marks: ["bold", "italic", "link"],
++									nodes: ["heading", "bulletList", "orderedList"],
++									linkCollections: ["news", "media"],
++								}),
++							},
++						}),
++					},
++				}),
++			},
++			translatedFields: { title: fields.text({ label: "Title", validation: [v.minLength(1)] }) },
++			preview: ({ id, locale }) => `${prefixes[locale]}/news/${id}`,
++		}),
++	},
++});
+diff --git a/lib/cms/content.ts b/lib/cms/content.ts
+new file mode 100644
+index 0000000..7ffba89
+--- /dev/null
++++ b/lib/cms/content.ts
+@@ -0,0 +1,10 @@
++import "server-only";
++
++import { createCmsImage, createGetContent } from "@acdh-oeaw/cms/next";
++
++import { cms } from "#/lib/cms/server.ts";
++
++/** Only in functions and components with `"use cache"`, which publishing invalidates. */
++export const getContent = createGetContent(cms);
++
++export const CmsImage = createCmsImage(cms, getContent);
+diff --git a/lib/cms/entry-editor.ts b/lib/cms/entry-editor.ts
+new file mode 100644
+index 0000000..15de8bd
+--- /dev/null
++++ b/lib/cms/entry-editor.ts
+@@ -0,0 +1,7 @@
++"use client";
++
++import { createEntryEditor } from "@acdh-oeaw/cms/next/entry-editor";
++
++import { config } from "#/lib/cms/config.ts";
++
++export const EntryEditor = createEntryEditor(config);
+diff --git a/lib/cms/env-schema.ts b/lib/cms/env-schema.ts
+new file mode 100644
+index 0000000..5e7ee38
+--- /dev/null
++++ b/lib/cms/env-schema.ts
+@@ -0,0 +1,58 @@
++import * as v from "valibot";
++
++import { generate } from "#/lib/env/generate.ts";
++
++/**
++ * With `CMS_STORAGE=filesystem`, local development does not use the GitHub variables. They are required anyway, so that
++ * a deployment without them fails, instead of the admin ui.
++ */
++const unused = "unused";
++
++export const cmsEnvEntries = {
++	CMS_GITHUB_CLIENT_ID: v.pipe(
++		v.string(),
++		v.nonEmpty(),
++		v.description("Client id of the GitHub OAuth app that editors sign in with."),
++		v.metadata({ dev: unused }),
++	),
++	CMS_GITHUB_CLIENT_SECRET: v.pipe(
++		v.string(),
++		v.nonEmpty(),
++		v.description("Client secret of the GitHub OAuth app that editors sign in with."),
++		v.metadata({ dev: unused }),
++	),
++	CMS_GITHUB_REPOSITORY: v.pipe(
++		v.string(),
++		v.regex(/^[\w.-]+\/[\w.-]+$/),
++		v.description(
++			"Repository with the content, like `acdh-oeaw/template-app-next`. Its collaborators are the editors.",
++		),
++		v.metadata({ dev: "acdh-oeaw/template-app-next" }),
++	),
++	CMS_GITHUB_TOKEN: v.pipe(
++		v.string(),
++		v.nonEmpty(),
++		v.description("Token that reads and commits content, and reads the roles of collaborators in the repository."),
++		v.metadata({ dev: unused }),
++	),
++	CMS_GITHUB_URL: v.optional(
++		v.pipe(v.string(), v.url(), v.description("Url of GitHub, or of a GitHub Enterprise server.")),
++		"https://github.com",
++	),
++	CMS_SESSION_SECRET: v.pipe(
++		v.string(),
++		v.minLength(32),
++		v.description("Encrypts the sessions of editors. Changing it signs everyone out."),
++		v.metadata({ dev: generate.hex(32) }),
++	),
++	CMS_STORAGE: v.optional(
++		v.pipe(
++			v.picklist(["filesystem", "github"]),
++			v.description(
++				"Where content is read and saved. `filesystem` is the working tree, only for local development, where anyone can sign in, and for tests.",
++			),
++			v.metadata({ dev: "filesystem" }),
++		),
++		"github",
++	),
++} satisfies v.ObjectEntries;
+diff --git a/lib/cms/route-handlers.ts b/lib/cms/route-handlers.ts
+new file mode 100644
+index 0000000..d0519da
+--- /dev/null
++++ b/lib/cms/route-handlers.ts
+@@ -0,0 +1,5 @@
++import { createRouteHandlers } from "@acdh-oeaw/cms/next";
++
++import { cms } from "#/lib/cms/server.ts";
++
++export const { DELETE, GET, HEAD, POST, PUT } = createRouteHandlers(cms);
+diff --git a/lib/cms/server.ts b/lib/cms/server.ts
+new file mode 100644
+index 0000000..8d28ea3
+--- /dev/null
++++ b/lib/cms/server.ts
+@@ -0,0 +1,79 @@
++import { createCms } from "@acdh-oeaw/cms";
++import {
++	createAllowAllAuthorizer,
++	createCachedAuthorizer,
++	createGitHubRepositoryAuthorizer,
++} from "@acdh-oeaw/cms/auth";
++import { createDevelopmentAuthProvider } from "@acdh-oeaw/cms/auth/development";
++import { createGitHubAuthProvider } from "@acdh-oeaw/cms/auth/github";
++import { createSingleton } from "@acdh-oeaw/cms/next";
++import { createFilesystemStorage } from "@acdh-oeaw/cms/storage/filesystem";
++import {
++	createGitHubClient,
++	createGitHubStorage,
++	createStaticTokenProvider,
++	type GitHubClient,
++} from "@acdh-oeaw/cms/storage/github";
++
++import { config } from "#/lib/cms/config.ts";
++import { isBuildPhase } from "#/lib/env/is-build-phase.ts";
++import { env as publicEnv } from "#/lib/env/public.ts";
++import { env } from "#/lib/env/server.ts";
++import { logger } from "#/lib/logging/logger.ts";
++
++function getApiUrl(): string {
++	const url = env.CMS_GITHUB_URL.replace(/\/+$/, "");
++
++	return url === "https://github.com" ? "https://api.github.com" : `${url}/api/v3`;
++}
++
++function createClient(): GitHubClient {
++	return createGitHubClient({
++		repository: env.CMS_GITHUB_REPOSITORY,
++		auth: createStaticTokenProvider(env.CMS_GITHUB_TOKEN),
++		baseUrl: getApiUrl(),
++	});
++}
++
++/** Shared, because Next.js loads this module separately for pages, route handlers and the proxy. */
++export const cms = createSingleton("cms", () => {
++	/** The build reads the content that it was checked out with, so that it needs no token. */
++	const isFilesystem = isBuildPhase() || env.CMS_STORAGE === "filesystem";
++
++	return createCms({
++		config,
++		baseUrl: publicEnv.NEXT_PUBLIC_APP_BASE_URL,
++		storage: isFilesystem
++			? /** Not traced, which would add the whole project to the standalone output. */
++				createFilesystemStorage({ root: /* turbopackIgnore: true */ process.cwd() })
++			: createGitHubStorage({ client: createClient() }),
++		auth() {
++			if (isFilesystem && process.env.NODE_ENV === "development") {
++				return {
++					provider: createDevelopmentAuthProvider(),
++					authorizer: createAllowAllAuthorizer(),
++					secret: env.CMS_SESSION_SECRET,
++				};
++			}
++
++			return {
++				provider: createGitHubAuthProvider({
++					clientId: env.CMS_GITHUB_CLIENT_ID,
++					clientSecret: env.CMS_GITHUB_CLIENT_SECRET,
++					baseUrl: env.CMS_GITHUB_URL,
++					apiUrl: getApiUrl(),
++				}),
++				authorizer: createCachedAuthorizer(createGitHubRepositoryAuthorizer(createClient()), { ttl: 5 * 60 * 1000 }),
++				secret: env.CMS_SESSION_SECRET,
++			};
++		},
++		logger: {
++			error(message, error) {
++				logger.error({ err: error }, message);
++			},
++			warn(message, error) {
++				logger.warn({ err: error }, message);
++			},
++		},
++	});
++});
+diff --git a/lib/env/is-build-phase.ts b/lib/env/is-build-phase.ts
+new file mode 100644
+index 0000000..fd8dbca
+--- /dev/null
++++ b/lib/env/is-build-phase.ts
+@@ -0,0 +1,3 @@
++export function isBuildPhase(): boolean {
++	return process.env.NEXT_PHASE === "phase-production-build";
++}
+diff --git a/lib/env/parse.ts b/lib/env/parse.ts
+index d5a5b46..6c8a22b 100644
+--- a/lib/env/parse.ts
++++ b/lib/env/parse.ts
+@@ -1,6 +1,7 @@
+ import * as v from "valibot";
+ 
+ import { getAnnotations } from "#/lib/env/annotations.ts";
++import { isBuildPhase } from "#/lib/env/is-build-phase.ts";
+ import { type PublicEnv, publicEnvSchema, type ServerEnv, serverEnvSchema } from "#/lib/env/schema.ts";
+ 
+ export class EnvError extends Error {
+@@ -12,10 +13,6 @@ function read(key: string): string | undefined {
+ 	return value === "" ? undefined : value;
+ }
+ 
+-function isBuildPhase(): boolean {
+-	return process.env.NEXT_PHASE === "phase-production-build";
+-}
+-
+ function readAll(schema: v.ObjectSchema<v.ObjectEntries, undefined>): Record<string, string | undefined> {
+ 	return Object.fromEntries(Object.keys(schema.entries).map((key) => [key, read(key)]));
+ }
+diff --git a/lib/env/schema.ts b/lib/env/schema.ts
+index f741e74..75d6e94 100644
+--- a/lib/env/schema.ts
++++ b/lib/env/schema.ts
+@@ -1,6 +1,7 @@
+ import * as v from "valibot";
+ 
+ import { analyticsEnvEntries } from "#/lib/analytics/env-schema.ts";
++import { cmsEnvEntries } from "#/lib/cms/env-schema.ts";
+ import { base64ByteLength } from "#/lib/env/actions.ts";
+ import { generate } from "#/lib/env/generate.ts";
+ import { imprintEnvEntries } from "#/lib/imprint/env-schema.ts";
+@@ -90,6 +91,7 @@ export const serverEnvSchema = v.object({
+ 		),
+ 		v.metadata({ dev: "21966", phases: ["build", "runtime"] }),
+ 	),
++	...cmsEnvEntries,
+ 	...imprintEnvEntries,
+ 	...loggingEnvEntries,
+ 	...mailEnvEntries,
+diff --git a/lib/i18n/get-alternate-languages.ts b/lib/i18n/get-alternate-languages.ts
+index 700b470..226c4f2 100644
+--- a/lib/i18n/get-alternate-languages.ts
++++ b/lib/i18n/get-alternate-languages.ts
+@@ -9,21 +9,27 @@ import { getPathname } from "#/lib/navigation/navigation.ts";
+  * Search engines ignore alternates which are not reciprocal, so every locale version of a page must list itself and all
+  * other versions.
+  *
+- * `x-default` points to the default locale, so it resolves regardless of the proxy `matcher`. An unprefixed url (as in
+- * the `next-intl` `link` header) would only work if the `matcher` redirects all unprefixed pathnames, not just `/`.
++ * Pass `translations` for a page that does not exist in every locale.
++ *
++ * `x-default` points to the default locale, if there is a translation, so it resolves regardless of the proxy
++ * `matcher`. An unprefixed url (as in the `next-intl` `link` header) would only work if the `matcher` redirects all
++ * unprefixed pathnames, not just `/`.
+  *
+  * @see {@link https://developers.google.com/search/docs/specialty/international/localized-versions}
+  */
+-export function getAlternateLanguages(href: Href): Record<string, string> {
++export function getAlternateLanguages(
++	href: Href,
++	translations: ReadonlyArray<Locale> = locales,
++): Record<string, string> {
+ 	function getUrl(locale: Locale): string {
+ 		return new URL(getPathname({ locale, href }), env.NEXT_PUBLIC_APP_BASE_URL).href;
+ 	}
+ 
+ 	const languages: Record<string, string> = {};
+-	for (const locale of locales) {
++	for (const locale of translations) {
+ 		languages[locale] = getUrl(locale);
+ 	}
+-	languages["x-default"] = getUrl(defaultLocale);
++	languages["x-default"] = getUrl(translations.includes(defaultLocale) ? defaultLocale : translations[0]!);
+ 
+ 	return languages;
+ }
+diff --git a/lib/metadata/create-page-metadata.ts b/lib/metadata/create-page-metadata.ts
+index f1b1025..d708a28 100644
+--- a/lib/metadata/create-page-metadata.ts
++++ b/lib/metadata/create-page-metadata.ts
+@@ -38,13 +38,15 @@ export function getDefaultOpenGraph(meta: SiteMetadata, locale: Locale): OpenGra
+ 
+ interface CreatePageMetadataParams {
+ 	href: Href;
++	/** The locales of a page that does not exist in every locale. */
++	translations?: ReadonlyArray<Locale>;
+ 	title?: string;
+ 	description?: string;
+ 	openGraph?: OpenGraph;
+ }
+ 
+ export async function createPageMetadata(params: Readonly<CreatePageMetadataParams>): Promise<Metadata> {
+-	const { href, title, description, openGraph } = params;
++	const { href, translations, title, description, openGraph } = params;
+ 
+ 	const locale = await getLocale();
+ 	const meta = await getSiteMetadata(locale);
+@@ -56,7 +58,7 @@ export async function createPageMetadata(params: Readonly<CreatePageMetadataPara
+ 		...(description != null && { description }),
+ 		alternates: {
+ 			canonical,
+-			languages: getAlternateLanguages(href),
++			languages: getAlternateLanguages(href, translations),
+ 		},
+ 		openGraph: {
+ 			...getDefaultOpenGraph(meta, locale),
+diff --git a/lib/navigation/main-navigation.ts b/lib/navigation/main-navigation.ts
+index b5b1f62..892dc13 100644
+--- a/lib/navigation/main-navigation.ts
++++ b/lib/navigation/main-navigation.ts
+@@ -24,6 +24,7 @@ export async function getMainNavigation(locale: Locale): Promise<Array<Navigatio
+ 	return [
+ 		{ kind: "link", href: href({ pathname: "/" }), label: t("Home") },
+ 		{ kind: "link", href: href({ pathname: "/about" }), label: t("About") },
++		{ kind: "link", href: href({ pathname: "/news" }), label: t("News") },
+ 		{ kind: "link", href: href({ pathname: "/contact" }), label: t("Contact") },
+ 		{ kind: "link", href: href({ pathname: "/search" }), label: t("Search") },
+ 		{
+diff --git a/lib/navigation/static-pages.ts b/lib/navigation/static-pages.ts
+index 9260a25..69c6167 100644
+--- a/lib/navigation/static-pages.ts
++++ b/lib/navigation/static-pages.ts
+@@ -15,6 +15,7 @@ export const staticPages = {
+ 	"/e2e/search-params": "exclude",
+ 	"/e2e/server-action": "exclude",
+ 	"/imprint": "include",
++	"/news": "include",
+ 	/** Not indexed, because results depend on the query: crawlers find the documents through their own pages. */
+ 	"/search": "exclude",
+ } satisfies Record<StaticRoute, "exclude" | "include">;
+diff --git a/next.config.ts b/next.config.ts
+index 37d5e8b..f34ea28 100644
+--- a/next.config.ts
++++ b/next.config.ts
+@@ -1,3 +1,4 @@
++import { withCms } from "@acdh-oeaw/cms/next/config";
+ import optimizeLocales from "@react-aria/optimize-locales-plugin";
+ import type { NextConfig } from "next";
+ import createNextIntlPlugin from "next-intl/plugin";
+@@ -47,6 +48,9 @@ export default function createConfig(phase: string): NextConfig {
+ 				}
+ 			: {};
+ 
++	/** Not `withCms(createConfig)`, which reads the public environment variables right away, also in `next typegen`. */
++	const cmsDefine = withCms()(phase).compiler?.define;
++
+ 	const config: NextConfig = {
+ 		experimental: {
+ 			agentFeedback: true,
+@@ -61,7 +65,7 @@ export default function createConfig(phase: string): NextConfig {
+ 		/** Traefik compresses responses, also with brotli and zstd, but not when they are already compressed. */
+ 		compress: false,
+ 		compiler: {
+-			define,
++			define: Object.defineProperties({ ...cmsDefine }, Object.getOwnPropertyDescriptors(define)),
+ 		},
+ 		/**
+ 		 * Also for static files and error responses. Traefik sets `strict-transport-security`. The policy leaves out
+@@ -87,6 +91,8 @@ export default function createConfig(phase: string): NextConfig {
+ 			return Promise.resolve([{ source: "/:path*", headers }]);
+ 		},
+ 		output: env.BUILD_MODE,
++		/** The end-to-end tests edit a copy of the content. Deployments read it from GitHub. */
++		...(env.BUILD_TARGET === "e2e" && { outputFileTracingIncludes: { "/admin/**": ["./content/**/*"] } }),
+ 		partialPrefetching: true,
+ 		poweredByHeader: false,
+ 		reactCompiler: true,
+diff --git a/proxy.ts b/proxy.ts
+index 843aff0..07b31a5 100644
+--- a/proxy.ts
++++ b/proxy.ts
+@@ -1,16 +1,28 @@
++import { createProxy } from "@acdh-oeaw/cms/next/proxy";
+ import createMiddleware from "next-intl/middleware";
++import type { NextRequest, NextResponse } from "next/server";
+ 
++import { cms } from "#/lib/cms/server.ts";
+ import { routing } from "#/lib/i18n/routing.ts";
+ 
+-export default createMiddleware(routing);
++const cmsProxy = createProxy(cms);
++const intlProxy = createMiddleware(routing);
++
++/** Also ends previews for editors who signed out or lost access, so it must run for all pages. */
++export default async function proxy(request: NextRequest): Promise<NextResponse> {
++	const response = await cmsProxy(request);
++	const isAdmin = /^\/admin(?:\/|$)/.test(request.nextUrl.pathname);
++
++	return !response.ok || isAdmin ? response : intlProxy(request);
++}
+ 
+ export const config = {
+ 	matcher: [
+ 		/**
+ 		 * Run locale negotiation for every page path, including ones that contain a dot (like `/users/jane.doe`), but skip
+-		 * api routes, framework internals, and static files, which are matched by known file extensions rather than by any
+-		 * dot.
++		 * api routes, uploaded files, framework internals, and static files, which are matched by known file extensions
++		 * rather than by any dot.
+ 		 */
+-		"/((?!api/|_next/|_vercel/|.*\\.(?:avif|css|csv|gif|ico|jpe?g|js|json|pdf|png|svg|txt|webmanifest|webp|woff2?|xml)$).*)",
++		"/((?!api/|media/|_next/|_vercel/|.*\\.(?:avif|css|csv|gif|ico|jpe?g|js|json|pdf|png|svg|txt|webmanifest|webp|woff2?|xml)$).*)",
+ 	],
+ };

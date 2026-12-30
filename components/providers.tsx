@@ -1,7 +1,7 @@
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 
-import { I18nProvider } from "#/components/i18n-provider.tsx";
+import { I18nProvider } from "#/components/ui/i18n-provider.tsx";
 import type { Locale } from "#/lib/i18n/locales.ts";
 
 interface ProvidersProps {

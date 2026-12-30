@@ -2,8 +2,6 @@
 
 import { useExtracted as useTranslations } from "next-intl";
 import { type ReactNode, Suspense, use, useSyncExternalStore } from "react";
-import { Label } from "react-aria-components/Label";
-import { RadioButton, RadioField, RadioGroup } from "react-aria-components/RadioGroup";
 import { browser } from "react-dom";
 
 import {
@@ -13,6 +11,8 @@ import {
 	setColorScheme,
 	subscribeToColorScheme,
 } from "#/components/color-scheme/color-scheme.ts";
+import { Label } from "#/components/ui/field.tsx";
+import { Radio, RadioGroup } from "#/components/ui/radio-group.tsx";
 
 interface ColorSchemeRadioGroupProps {
 	isDisabled?: boolean;
@@ -35,17 +35,15 @@ function ColorSchemeRadioGroup(props: Readonly<ColorSchemeRadioGroupProps>): Rea
 		<RadioGroup
 			className="flex gap-2"
 			isDisabled={isDisabled}
-			onChange={(value) => {
-				onChange?.(value as ColorScheme);
-			}}
+			onChange={onChange}
 			orientation="horizontal"
 			value={value ?? null}
 		>
 			<Label>{t("Color scheme")}</Label>
 			{colorSchemes.map((colorScheme) => (
-				<RadioField key={colorScheme} value={colorScheme}>
-					<RadioButton className="inline-flex selected:underline">{labels[colorScheme]}</RadioButton>
-				</RadioField>
+				<Radio key={colorScheme} className="inline-flex selected:underline" value={colorScheme}>
+					{labels[colorScheme]}
+				</Radio>
 			))}
 		</RadioGroup>
 	);

@@ -33,8 +33,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # `none`, and each opt-in feature in `configs/features.ts`, which `bun test` checks.
-        feature: [none, storybook]
+        # `none`, and in the template also each opt-in feature in `configs/features.ts`, which `bun test` checks.
+        feature: ${{ fromJSON(github.repository == 'acdh-oeaw/template-app-next' && '["none", "cms", "storybook"]' || '["none"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,8 +68,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # `none`, and each opt-in feature in `configs/features.ts`, which `bun test` checks.
-        feature: [none, storybook]
+        # `none`, and in the template also each opt-in feature in `configs/features.ts`, which `bun test` checks.
+        feature: ${{ fromJSON(github.repository == 'acdh-oeaw/template-app-next' && '["none", "cms", "storybook"]' || '["none"]') }}
     env:
       # `bun run env:sync` does not create `.env.local` in CI.
       NEXT_PUBLIC_APP_BASE_URL: http://localhost:3000
@@ -146,10 +146,11 @@ jobs:
 
       - uses: ./.github/actions/setup
 
-      # `e2e`, so that the build does not depend on services of the ACDH.
+      # so that the build does not depend on the imprint service. the address is that of the runner in docker's network.
       - run: |
+          bun e2e/imprint-server.ts 3002 &
           printf "%s\n" \
-            "BUILD_TARGET='e2e'" \
+            "IMPRINT_BASE_URL='http://172.17.0.1:3002/'" \
             "NEXT_PUBLIC_APP_BASE_URL='http://localhost:3000'" \
             "SERVICE_ID='21966'" \
             > "$RUNNER_TEMP/build.env"
@@ -158,6 +159,24 @@ jobs:
         with:
           dotenv-file: ${{ runner.temp }}/build.env
           push: "false"
+
+  # the only check that the ruleset of the repository requires, so that it does not have to list features. always runs,
+  # because github counts a skipped job as a passed check.
+  checks:
+    name: All checks
+    if: ${{ always() }}
+    needs: [check, e2e, image]
+    runs-on: *runner-image
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "check: $CHECK, e2e: $E2E, image: $IMAGE"
+          [ "$CHECK" = "success" ] && [ "$E2E" = "success" ] && [ "$IMAGE" = "$EXPECTED_IMAGE" ]
+        env:
+          CHECK: ${{ needs.check.result }}
+          E2E: ${{ needs.e2e.result }}
+          IMAGE: ${{ needs.image.result }}
+          EXPECTED_IMAGE: ${{ github.event_name == 'pull_request' && 'success' || 'skipped' }}
 
   build-deploy:
     name: Build and deploy

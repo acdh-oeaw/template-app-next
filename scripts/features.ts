@@ -5,10 +5,18 @@ import { parseArgs } from "node:util";
 
 import { $ } from "bun";
 
-import { excludedPaths, getMatrix, getPatchPath, setMatrix, workflowPath } from "#/configs/feature-patches.ts";
+import {
+	excludedPaths,
+	fillTranslations,
+	getMessages,
+	getPackageName,
+	getPatchPath,
+	workflowPath,
+} from "#/configs/feature-patches.ts";
 import { type Feature, features, type OptInFeature } from "#/configs/features.ts";
 import { fromRoot } from "#/configs/paths.ts";
 import template from "#/configs/template.json";
+import { extractorConfig } from "#/lib/i18n/extractor-config.ts";
 
 const usage = `Usage: bun run feature <command> <name>
 
@@ -146,15 +154,22 @@ async function install(feature: OptInFeature): Promise<void> {
 		await $`bun add --dev ${feature.devDependencies}`;
 	}
 	await $`bun run i18n:extract`;
+	await addTranslations(feature);
 }
 
-async function removeFromMatrix(name: string): Promise<void> {
-	const workflow = await readFile(workflowPath, "utf-8");
-	const remaining = getMatrix(workflow, "check")
-		.slice(1)
-		.filter((feature) => feature !== name);
+function getMessagesPath(language: string): string {
+	return fromRoot(`messages/${language}.po`);
+}
 
-	await writeFile(workflowPath, setMatrix(workflow, remaining));
+/** Apps can have other languages than the template, so it skips languages without messages. */
+async function addTranslations(feature: OptInFeature): Promise<void> {
+	for (const [language, translations] of Object.entries(feature.translations ?? {})) {
+		const path = getMessagesPath(language);
+
+		if (await Bun.file(path).exists()) {
+			await writeFile(path, fillTranslations(await readFile(path, "utf-8"), translations));
+		}
+	}
 }
 
 async function apply(name: string, options: { isContinue: boolean; isExact: boolean }): Promise<void> {
@@ -169,7 +184,6 @@ async function apply(name: string, options: { isContinue: boolean; isExact: bool
 
 	await install(feature);
 	await rm(getPatchPath(name));
-	await removeFromMatrix(name);
 	await $`git add --all`;
 
 	console.log(`Added ${name}. Do the steps of the feature in \`configs/features.ts\`:`);
@@ -224,8 +238,9 @@ async function getAddedDependencies(): Promise<{ dependencies: Array<string>; de
 }
 
 function formatDifference(field: string, listed: ReadonlyArray<string>, added: ReadonlyArray<string>): Array<string> {
-	const missing = added.filter((name) => !listed.includes(name));
-	const unused = listed.filter((name) => !added.includes(name));
+	const listedNames = listed.map((dependency) => getPackageName(dependency));
+	const missing = added.filter((name) => !listedNames.includes(name));
+	const unused = listedNames.filter((name) => !added.includes(name));
 
 	return [
 		...(missing.length > 0 ? [`- add ${missing.join(", ")} to \`${field}\``] : []),
@@ -233,9 +248,33 @@ function formatDifference(field: string, listed: ReadonlyArray<string>, added: R
 	];
 }
 
+/** Messages of the feature that apps would get without a translation. */
+async function getUntranslated(feature: OptInFeature): Promise<Array<string>> {
+	const untranslated: Array<string> = [];
+
+	for (const language of extractorConfig.messages.locales) {
+		if (language === extractorConfig.messages.sourceLocale) {
+			continue;
+		}
+
+		const committed = getMessages(await $`git show HEAD:messages/${language}.po`.text());
+		const current = getMessages(await readFile(getMessagesPath(language), "utf-8"));
+
+		untranslated.push(
+			...current
+				.filter((message) => !committed.includes(message) && feature.translations?.[language]?.[message] == null)
+				.map((message) => `- add ${JSON.stringify(message)} to \`translations.${language}\``),
+		);
+	}
+
+	return untranslated;
+}
+
 async function save(name: string): Promise<void> {
 	const feature = getOptInFeature(name, await getCommittedFeatures());
 	const added = await getAddedDependencies();
+	await $`bun run i18n:extract`;
+	const untranslated = await getUntranslated(feature);
 	const exclude = excludedPaths.map((path) => `:(exclude)${path}`);
 
 	/** Clears conflicts that `git apply --3way` left in the index, and makes new files visible to `git diff`. */
@@ -262,6 +301,7 @@ async function save(name: string): Promise<void> {
 	const differences = [
 		...formatDifference("dependencies", feature.dependencies, added.dependencies),
 		...formatDifference("devDependencies", feature.devDependencies, added.devDependencies),
+		...untranslated,
 	];
 
 	if (differences.length > 0) {

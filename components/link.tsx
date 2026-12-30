@@ -1,8 +1,8 @@
 "use client";
 
-import type { ComponentProps, ReactNode, Ref } from "react";
-import { Link as AriaLink, type LinkProps as AriaLinkProps } from "react-aria-components/Link";
+import type { ComponentProps, ReactNode } from "react";
 
+import { Link as UiLink, type LinkProps as UiLinkProps } from "#/components/ui/link.tsx";
 import type { AnyHref, Href } from "#/lib/navigation/href.ts";
 import { Link as LocaleLink } from "#/lib/navigation/navigation.ts";
 
@@ -14,18 +14,17 @@ type CheckedHref<THref extends string> = THref extends AnyHref
 	: "Create the href with href() or externalHref() from #/lib/navigation/href.ts";
 
 interface LinkProps<THref extends string>
-	extends Omit<AriaLinkProps, "href" | "render">, Pick<LocaleLinkProps, "prefetch" | "replace" | "scroll"> {
+	extends Omit<UiLinkProps, "href" | "render">, Pick<LocaleLinkProps, "prefetch" | "replace" | "scroll"> {
 	href: CheckedHref<THref>;
 	/** Only pages can be localized, `next-intl` keeps other hrefs as they are. Otherwise resolves to a message. */
 	locale?: [THref] extends [Href]
 		? LocaleLinkProps["locale"]
 		: "Only hrefs of pages, created with href({ pathname }), can have a locale";
-	ref?: Ref<HTMLAnchorElement>;
 }
 
 /**
- * React Aria provides interaction states (like `data-focus-visible` and `data-pressed`) and link context for compound
- * components, the `next-intl` link adds the locale prefix, and Next.js handles client navigation and prefetching.
+ * The link of the ui layer provides interaction states, the `next-intl` link adds the locale prefix, and Next.js
+ * handles client navigation and prefetching.
  *
  * Without a `RouterProvider`, React Aria leaves clicks to the browser, so they reach the Next.js link.
  *
@@ -38,18 +37,12 @@ export function Link<THref extends string>(props: Readonly<LinkProps<THref>>): R
 	const locale = localeProp as LocaleLinkProps["locale"];
 
 	return (
-		<AriaLink
+		<UiLink
 			{...rest}
 			href={href}
-			render={(domProps) => {
-				if (!("href" in domProps)) {
-					return <span {...domProps} />;
-				}
-
-				return (
-					<LocaleLink {...domProps} href={href} locale={locale} prefetch={prefetch} replace={replace} scroll={scroll} />
-				);
-			}}
+			render={(domProps) => (
+				<LocaleLink {...domProps} href={href} locale={locale} prefetch={prefetch} replace={replace} scroll={scroll} />
+			)}
 		/>
 	);
 }

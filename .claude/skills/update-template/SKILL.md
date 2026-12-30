@@ -23,13 +23,14 @@ description: Update an app with the changes that its template made since the app
    ```
 
 4. List the new commits, oldest first, with `git log --reverse --stat <commit>..<hash>`, and read the diffs of those that are not obvious. Sort them into:
-   - Pick: fixes and improvements of code that the app still has
-   - Skip: changes that only concern features that the app removed, opt-in features that it did not add, `TODO.md`, or the `template-setup` skill
+   - Pick: fixes and improvements of code that the app still has, and changes to opt-in features whose patches it still has in `features/`, so that they stay current
+   - Skip: changes that only concern features that the app removed, opt-in features whose patches it deleted, `TODO.md`, `configs/opt-in-features.test.ts`, or the `template-setup` skill
    - Ask: changes of behavior, conventions, or infrastructure, like a new header, a removed api, or a change that the cluster or GitHub settings must match
 5. Show the user the three lists, with a short reason for each commit, and wait for their decision.
 6. Pick the commits in order, each with `git cherry-pick -x <hash>`, which records where it is from. For conflicts:
    - Keep what the app changed on purpose, like names, content, design and removed features, and take over the fix. Read both sides, and don't resolve with `--ours` or `--theirs` for a whole file of code
-   - Files of removed features stay deleted: `git rm <file>`
+   - Files of removed features, and the template's own files that the app deleted, stay deleted: `git rm <file>`
+   - For patches in `features/` that the app still has, take the template's side, because they are made against its files
    - For `package.json`, keep the app's dependencies, and take over changed versions. Restore `bun.lock` with `git checkout HEAD -- bun.lock`, and run `bun install`
    - For `messages/*.po`, keep the app's side, and run `bun run i18n:extract`
    - When nothing is left of a commit, use `git cherry-pick --skip`
@@ -37,5 +38,5 @@ description: Update an app with the changes that its template made since the app
    A commit can also apply without conflicts, and still add files, links or steps of a feature that the app removed. Check each picked commit for them, and remove them.
 
 7. Set `commit` in `configs/template.json` to the hash, also when commits were skipped, so that the next update starts there, and commit it, like `update to the template at <short hash>`. List the skipped commits with their reasons in the commit message.
-8. Run `bun install`, `bun run env:sync`, `bun run i18n:extract`, `bun lint`, `bun check`, `bun test`, `bun run build`, and `bun run test:e2e` with an unused `PORT`, because Playwright reuses a server that is already listening there. Translate new messages.
+8. Run `bun install`, `bun run env:sync`, `bun run i18n:extract`, `bun lint`, `bun check`, `bun test`, `bun run build`, and `bun run test:e2e`. Translate new messages.
 9. Tell the user what changed, what was skipped, and what is left to do by hand, like new variables, secrets or cluster settings. Suggest merging the branch without squashing it, or keeping the hashes in the message, so that `git log` still shows what was picked.

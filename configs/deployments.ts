@@ -1,3 +1,4 @@
+import { createJobTemplate } from "#/configs/jobs.ts";
 import type { DeployEnv } from "#/lib/env/deploy.ts";
 
 /** Can use Helm templates in strings, like `{{ .Values.name }}`. */
@@ -8,7 +9,7 @@ export interface KubernetesResource {
 	[key: string]: unknown;
 }
 
-interface ResourceQuantities {
+export interface ResourceQuantities {
 	cpu?: string;
 	memory?: string;
 }
@@ -52,13 +53,6 @@ export interface Deployment {
  * index.
  */
 function createSearchIndexCronJob(schedule: string): KubernetesResource {
-	/** So that `deploy.sh` finds the jobs, which keeps the secrets they use. */
-	const labels = {
-		"app.kubernetes.io/name": "search-index",
-		"app.kubernetes.io/instance": "{{ .Values.name }}",
-		"app.kubernetes.io/managed-by": "{{ .Values.managedBy }}",
-	};
-
 	return {
 		apiVersion: "batch/v1",
 		kind: "CronJob",
@@ -73,49 +67,12 @@ function createSearchIndexCronJob(schedule: string): KubernetesResource {
 			timeZone: "Europe/Vienna",
 			/** Runs must not overlap, because one could switch the alias to a collection that another deletes. */
 			concurrencyPolicy: "Forbid",
-			jobTemplate: {
-				metadata: { labels },
-				spec: {
-					backoffLimit: 2,
-					/** Also deletes the jobs that deployments create, which the history limits of the cronjob do not. */
-					ttlSecondsAfterFinished: 7 * 24 * 60 * 60,
-					template: {
-						metadata: { labels },
-						spec: {
-							restartPolicy: "Never",
-							automountServiceAccountToken: false,
-							securityContext: {
-								runAsNonRoot: true,
-								runAsUser: 1000,
-								runAsGroup: 1000,
-								fsGroup: 1000,
-								seccompProfile: { type: "RuntimeDefault" },
-							},
-							containers: [
-								{
-									name: "search-index",
-									image: "{{ .Values.image }}",
-									command: ["bun", "jobs/search-index.js"],
-									envFrom: [
-										{ secretRef: { name: '{{ include "app.envSecretName" . }}' } },
-										{ secretRef: { name: '{{ include "app.jobEnvSecretName" . }}' } },
-									],
-									securityContext: {
-										allowPrivilegeEscalation: false,
-										readOnlyRootFilesystem: true,
-										capabilities: { drop: ["ALL"] },
-									},
-									resources: { requests: { cpu: "50m", memory: "128Mi" }, limits: { memory: "512Mi" } },
-									/** Writable, unlike the root filesystem. A path in the container, not on this system. */
-									// oxlint-disable-next-line bun/no-literal-temp-dir
-									volumeMounts: [{ name: "tmp", mountPath: "/tmp" }],
-								},
-							],
-							volumes: [{ name: "tmp", emptyDir: {} }],
-						},
-					},
-				},
-			},
+			jobTemplate: createJobTemplate({
+				name: "search-index",
+				command: ["bun", "jobs/search-index.js"],
+				backoffLimit: 2,
+				resources: { requests: { cpu: "50m", memory: "128Mi" }, limits: { memory: "512Mi" } },
+			}),
 		},
 	};
 }

@@ -4,6 +4,15 @@
 {{- $labels := include "app.labels" $ | fromYaml }}
 {{- $metadata := $resource.metadata }}
 {{- $_ := set $metadata "labels" (merge (omit $labels "app.kubernetes.io/name") (dig "labels" (dict) $metadata) $labels) }}
+{{- if eq (dig "annotations" "acdh.oeaw.ac.at/run-before-rollout" "" $metadata) "true" }}
+{{- if ne $resource.kind "Job" }}
+{{- fail (printf "%s %s cannot run before the rollout, because it is not a Job" $resource.kind $metadata.name) }}
+{{- end }}
+{{- /* `deploy.sh` waits until the job finishes. */}}
+{{- if not (dig "spec" "activeDeadlineSeconds" 0 $resource) }}
+{{- fail (printf "Job %s runs before the rollout, so it needs `activeDeadlineSeconds`" $metadata.name) }}
+{{- end }}
+{{- end }}
 ---
 {{ toYaml $resource }}
 {{- end }}

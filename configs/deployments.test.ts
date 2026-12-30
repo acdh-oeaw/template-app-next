@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { type Deployment, deployments, getChartValues } from "#/configs/deployments.ts";
+import { createJobTemplate } from "#/configs/jobs.ts";
 import { fromRoot } from "#/configs/paths.ts";
 
 const all: Array<Deployment> = Object.values(deployments);
@@ -216,6 +217,41 @@ describe.skipIf(Bun.which("helm") == null && process.env.CI == null)("chart", ()
 		expect(JSON.stringify(find(resources, "Deployment"))).not.toContain(jobSecret.metadata.name);
 		expect(JSON.stringify(find(resources, "Job"))).toContain(`"name":"${jobSecret.metadata.name}"`);
 		expect(JSON.stringify(find(resources, "Job"))).toContain(`"name":"${appSecret.metadata.name}"`);
+	});
+
+	describe("jobs that run before the rollout", () => {
+		const annotations = { "acdh.oeaw.ac.at/run-before-rollout": "true" };
+		const options = {
+			name: "migrate",
+			command: ["bun", "jobs/migrate.js"],
+			backoffLimit: 0,
+			resources: { requests: {}, limits: {} },
+		};
+		const metadata = { name: "{{ .Values.name }}-migrate", annotations };
+
+		test("render with the image and the variables of the app", () => {
+			const { spec } = createJobTemplate({ ...options, activeDeadlineSeconds: 600 });
+			const resources = render({ ...base, extraResources: [{ apiVersion: "batch/v1", kind: "Job", metadata, spec }] });
+			const job = find(resources, "Job");
+
+			expect(job.metadata).toMatchObject({ name: "frontend-migrate", annotations });
+			expect(JSON.stringify(job)).toContain('"image":"ghcr.io/acdh-oeaw/app@sha256:0"');
+			expect(JSON.stringify(job)).toContain(`"name":"${findSecret(resources, "frontend-env-").metadata.name}"`);
+		});
+
+		test("need a deadline, because the deployment waits for them", () => {
+			const { spec } = createJobTemplate(options);
+
+			expect(() =>
+				render({ ...base, extraResources: [{ apiVersion: "batch/v1", kind: "Job", metadata, spec }] }),
+			).toThrow(/activeDeadlineSeconds/);
+		});
+
+		test("cannot be of another kind", () => {
+			const cronJob = { apiVersion: "batch/v1", kind: "CronJob", metadata, spec: {} };
+
+			expect(() => render({ ...base, extraResources: [cronJob] })).toThrow(/not a Job/);
+		});
 	});
 
 	/** Kubernetes rejects longer names of cronjobs, whose jobs add a suffix. */

@@ -28,12 +28,20 @@ export interface OptOutFeature {
 export interface OptInFeature {
 	kind: "opt-in";
 	description: string;
-	/** Installed with `bun add`, because the patch leaves out `package.json` and `bun.lock`, which change too often. */
+	/**
+	 * Installed with `bun add`, because the patch leaves out `package.json` and `bun.lock`, which change too often. Add a
+	 * version range, like `package@^1.0.0`, when a new version could break the patch.
+	 */
 	dependencies: ReadonlyArray<string>;
 	/** Installed with `bun add --dev`. */
 	devDependencies: ReadonlyArray<string>;
 	/** Added to `package.json`, which the patch leaves out. */
 	scripts?: Readonly<Record<string, string>>;
+	/**
+	 * Of the messages that the feature adds, by language, like `{ de: { News: "Aktuelles" } }`, because the patch leaves
+	 * out `messages/`.
+	 */
+	translations?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 	/** Changes that the patch cannot make, like setting a GitHub secret. */
 	steps: ReadonlyArray<string>;
 }
@@ -55,6 +63,27 @@ export const features = {
 		composeServices: [],
 		steps: [
 			"Remove the Matomo server from `webServer` in `configs/playwright.config.ts`, and the `NEXT_PUBLIC_MATOMO_*` variables from the `env` of the app server there.",
+		],
+	},
+	cms: {
+		kind: "opt-in",
+		description:
+			"Content that editors change at `/admin`, in each locale of the app, with `@acdh-oeaw/cms`. Stored as json files in the GitHub repository. Includes a news collection as an example.",
+		dependencies: ["@acdh-oeaw/cms@^0.4.0", "sharp"],
+		devDependencies: [],
+		translations: {
+			de: {
+				"Exit preview": "Vorschau beenden",
+				News: "Aktuelles",
+				Preview: "Vorschau",
+				"There are no news yet.": "Es gibt noch keine Meldungen.",
+				"You are viewing unpublished changes.": "Sie sehen unveröffentlichte Änderungen.",
+			},
+		},
+		steps: [
+			"Set `CMS_GITHUB_REPOSITORY` in `configs/deployments.ts` to the repository of the app.",
+			"Replace the news collection in `lib/cms/config.ts`, `content/news/` and `app/[locale]/news/` with the content of the app, unless it has news.",
+			"Tell the user to create the GitHub OAuth app, the access token and the secrets in `docs/features/cms.md` before deploying, because deployments fail without them.",
 		],
 	},
 	contact: {
@@ -79,10 +108,17 @@ export const features = {
 		kind: "opt-out",
 		description:
 			"Imprint page with the text of the ACDH imprint service, for the Redmine service id of the app. Websites need an imprint, so without it, link to one that applies to the app, or write a page.",
-		paths: ["app/[locale]/imprint/", "docs/features/imprint.md", "e2e/imprint.test.ts", "lib/imprint/"],
+		paths: [
+			"app/[locale]/imprint/",
+			"docs/features/imprint.md",
+			"e2e/imprint-server.ts",
+			"e2e/imprint.test.ts",
+			"lib/imprint/",
+		],
 		dependencies: [],
 		composeServices: [],
 		steps: [
+			"Remove the imprint server from `webServer` in `configs/playwright.config.ts`, and `IMPRINT_BASE_URL` from the `env` of the app server there. Remove both from the `image` job in `.github/workflows/validate.yaml` too.",
 			"Remove the imprint link from the expected links in `e2e/navigation.test.ts`.",
 			"Keep `SERVICE_ID`, which also labels the resources of deployments.",
 			"Tell the user that the app has no imprint anymore, and ask what to link to instead.",
