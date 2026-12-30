@@ -115,19 +115,12 @@ jobs:
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ env.RUNNER_IMAGE }}-${{ hashFiles('node_modules/@playwright/test/package.json') }}
-
-      # system dependencies are not cached, so this also needs to run on a cache hit.
-      - run: bun run test:e2e:install
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
           path: .next/cache
           key: next-${{ env.RUNNER_IMAGE }}-${{ hashFiles('bun.lock') }}-${{ github.sha }}
           restore-keys: next-${{ env.RUNNER_IMAGE }}-${{ hashFiles('bun.lock') }}-
 
-      - run: bun run test:e2e ${{ inputs.update-snapshots && '--update-snapshots=changed' || '' }}
+      # not a job container, which cannot start the services above.
+      - run: bun run test:e2e:docker ${{ inputs.update-snapshots && '--update-snapshots=changed' || '' }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() && inputs.update-snapshots && matrix.feature == 'none' }}

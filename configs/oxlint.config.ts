@@ -211,6 +211,7 @@ const config = {
 				fromRoot("lib/env/**"),
 				fromRoot("scripts/env-deploy.ts"),
 				fromRoot("scripts/env-sync.ts"),
+				fromRoot("scripts/e2e-docker.ts"),
 				fromRoot("scripts/search-index.ts"),
 			],
 			rules: {
@@ -255,7 +256,7 @@ const config = {
 		{
 			files: ["playwright.config.ts"],
 			rules: {
-				"node/no-process-env": ["error", { allowedVariables: ["CI", "E2E_PORT"] }],
+				"node/no-process-env": ["error", { allowedVariables: ["CI", "E2E_PORT", "PLAYWRIGHT_CONTAINER"] }],
 				"node/no-top-level-await": "off",
 			},
 		},

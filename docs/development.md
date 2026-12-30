@@ -57,9 +57,23 @@ bun run test:e2e
 ```
 
 Visual snapshots from `toHaveScreenshot()` depend on the operating system, fonts and browser builds, so they are only
-compared in CI, and local runs skip these assertions. To create or update them, push the branch, then run the following
-command with the [GitHub CLI](https://cli.github.com) installed. It runs the workflow with `update-snapshots`, waits for
-it, and replaces `e2e/snapshots/` with the result for you to review and commit.
+compared in the [Playwright container image](https://playwright.dev/docs/docker), which CI also uses, and other local runs
+skip these assertions. With [Docker](https://docs.docker.com/get-started/get-docker/) installed, and the
+[local services](#local-services) started, run the tests in the same image. Arguments are passed to `playwright test`:
+
+```sh
+bun run test:e2e:docker
+bun run test:e2e:docker --update-snapshots=changed
+bun run test:e2e:docker e2e/navigation.test.ts --project chromium
+```
+
+The image has the version of the installed `@playwright/test`. `node_modules`, `.next` and the Bun cache of the container
+are in Docker volumes, so the first run takes longer. The container uses the network of the host to reach the services,
+which needs to be [enabled in Docker Desktop](https://docs.docker.com/engine/network/drivers/host/#docker-desktop).
+
+Without Docker, push the branch, then run the following command with the [GitHub CLI](https://cli.github.com) installed.
+It runs the workflow with `update-snapshots`, waits for it, and replaces `e2e/snapshots/` with the result for you to
+review and commit.
 
 ```sh
 bun run test:e2e:update-snapshots
