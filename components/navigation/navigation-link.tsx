@@ -5,12 +5,12 @@ import { type MouseEvent, type ReactNode, Suspense } from "react";
 import { Link } from "#/components/link.tsx";
 import { useOnNavigate } from "#/components/navigation/navigation-context.tsx";
 import { getAriaCurrent } from "#/lib/navigation/get-aria-current.ts";
-import type { Href } from "#/lib/navigation/href.ts";
+import type { ExternalHref, Href } from "#/lib/navigation/href.ts";
 import { usePathname } from "#/lib/navigation/navigation-hooks.ts";
 
 interface NavigationLinkProps {
 	children: ReactNode;
-	href: Href;
+	href: ExternalHref | Href;
 }
 
 /** Also for links to the current page, which do not change the pathname, but not for those opened elsewhere. */

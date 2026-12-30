@@ -17,6 +17,8 @@ disclosure, from [`components/navigation/navigation-menu.tsx`](../components/nav
 as a dropdown on large screens, and expands in place in the mobile menu. Its links must follow its button in the DOM, not
 be rendered in a portal, because Tab moves from the button into them.
 
+Links, also those in a menu, can point to other sites, with `externalHref("https://example.org")` as their `href`.
+
 That file is the root layout, so a nested layout cannot remove the shell. If some pages need a different one, like a
 full-height page with its own scroll area and a different footer, move the current shell into a route group:
 
