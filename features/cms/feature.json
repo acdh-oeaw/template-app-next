@@ -1,0 +1,22 @@
+{
+	"description": "Content that editors change at `/admin`, in each locale of the app, with `@acdh-oeaw/cms`. Stored as json files in the GitHub repository. Includes a news collection as an example.",
+	"steps": [
+		"Add `CMS_GITHUB_REPOSITORY`, with the repository of the app, like `acdh-oeaw/my-app`, to the `env` of each deployment in `configs/deployments.ts`.",
+		"Replace the news collection in `lib/cms/config.ts`, `content/news/` and `app/[locale]/news/` with the content of the app, unless it has news.",
+		"Tell the user to create the GitHub OAuth app, the access token and the secrets in `docs/features/cms.md` before deploying, because deployments fail without them."
+	],
+	"dependencies": ["@acdh-oeaw/cms@^0.4.0", "sharp@^0.35.6"],
+	"devDependencies": [],
+	"scripts": {},
+	"translations": {
+		"de": {
+			"All news": "Alle Meldungen",
+			"Exit preview": "Vorschau beenden",
+			"News": "Aktuelles",
+			"Preview": "Vorschau",
+			"There are no news yet.": "Es gibt noch keine Meldungen.",
+			"This news item does not exist, or has not been translated to this language.": "Diese Meldung existiert nicht oder wurde nicht in diese Sprache übersetzt.",
+			"You are viewing unpublished changes.": "Sie sehen unveröffentlichte Änderungen."
+		}
+	}
+}

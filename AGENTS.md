@@ -181,13 +181,18 @@ The search uses `@acdh-oeaw/typesense-lib`, not the official `typesense` client.
 
 ## Optional features
 
-`configs/features.ts` lists the optional features. Opt-out features are in the template, and apps remove those they don't need: follow `.claude/skills/remove-feature/SKILL.md`. Opt-in features are patches in `features/`, and apps add those they need: follow `.claude/skills/add-feature/SKILL.md`. To set up a new app from the template, which adds and removes features, follow `.claude/skills/template-setup/SKILL.md`. To update an app with later changes of the template, follow `.claude/skills/update-template/SKILL.md`.
+`configs/features.ts` lists the optional features that are part of the template, and apps remove those they don't need: follow `.claude/skills/remove-feature/SKILL.md`. The features in `features/` of the template are not, and apps add those they need: follow `.claude/skills/add-feature/SKILL.md`. To set up a new app from the template, which adds and removes features, follow `.claude/skills/template-setup/SKILL.md`. To update an app with later changes of the template, follow `.claude/skills/update-template/SKILL.md`. See `docs/optional-features.md`.
 
-Make a feature opt-out when most apps keep it, and opt-in otherwise, like one that needs infrastructure that few apps use.
+Make a feature part of the template when most apps keep it, and add it to `features/` otherwise, like one that needs infrastructure that few apps use.
 
-- When adding an opt-out feature, list it there, and keep its references findable by `bun check`: import its code and env schema, and link to its pages with `href()`, so that deleting its paths leaves type errors. List only what `bun check` cannot find in `steps`. Then remove the feature once on a throwaway branch, to check that the steps are complete
-- To create or change an opt-in feature, run `bun run feature edit <name>`, which applies its patch, change the feature like other code, then run `bun run feature save <name>`, which writes the patch and reverts the changes. Only change the feature in between, because `save` puts every change into the patch. A new feature needs its entry in `configs/features.ts` first, and the patch replaces it with an opt-out entry, so that apps can remove the feature again. Include the variables of its end-to-end tests in the `env` of the `e2e` job in `.github/workflows/validate.yaml`
-- CI of the template runs the checks and end-to-end tests once for each opt-in feature, with its patch applied, and `configs/opt-in-features.test.ts` checks that the matrix lists them. Both don't run in apps, and the test is skipped locally, unless `GITHUB_REPOSITORY` is set to `acdh-oeaw/template-app-next`. When a change breaks a patch, update it in the same commit: run `bun run feature edit <name>`, resolve the conflicts, then run `bun run feature edit <name> --continue` and `bun run feature save <name>`
+- When adding a feature to the template, list it in `configs/features.ts`, and keep its references findable by `bun check`: import its code and env schema, and link to its pages with `href()`, so that deleting its paths leaves type errors. List only what `bun check` cannot find in `steps`. Then remove the feature once on a throwaway branch, to check that the steps are complete
+- To create or change a feature in `features/`, run `bun run feature edit <name>`, which adds it to the template, change it like other code, then run `bun run feature save <name>`, which writes it to `features/<name>/` and reverts the changes. Only change the feature in between, because `save` includes every change. Include the variables of its end-to-end tests in the `env` of the `e2e` job in `.github/workflows/validate.yaml`
+- Keep edits of existing files small, because each can conflict with changes of an app. Leave out what every app has to set itself, like values in `configs/deployments.ts`, unless the checks need it, and list it in `steps`
+- CI of the template runs the checks and end-to-end tests once for each feature in `features/`, and `scripts/features/available-features.test.ts` checks that the matrix lists them. Both don't run in apps, and the test is skipped locally, unless `GITHUB_REPOSITORY` is set to `acdh-oeaw/template-app-next`. When a change breaks a patch, update it in the same commit: run `bun run feature edit <name>`, resolve the conflicts, then run `bun run feature edit <name> --continue` and `bun run feature save <name>`
+
+## Backwards compatibility
+
+In the template, don't add backwards compatibility for apps that were created from an earlier version, like fallbacks for old files or options. Apps adapt when they take over a change.
 
 ## Code comments
 

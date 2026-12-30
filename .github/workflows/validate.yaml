@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # `none`, and in the template also each opt-in feature in `configs/features.ts`, which `bun test` checks.
+        # `none`, and in the template also each feature in `features/`, which `bun test` checks.
         feature: ${{ fromJSON(github.repository == 'acdh-oeaw/template-app-next' && '["none", "cms", "storybook"]' || '["none"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,7 +43,18 @@ jobs:
       - uses: ./.github/actions/setup
 
       - if: ${{ matrix.feature != 'none' }}
-        run: bun run feature apply "$FEATURE" --exact
+        run: bun run feature add "$FEATURE"
+        env:
+          FEATURE: ${{ matrix.feature }}
+
+      # checks that removing the feature restores the template, before other steps generate files.
+      - if: ${{ matrix.feature != 'none' }}
+        run: |
+          git -c user.name=ci -c user.email=ci@localhost commit --quiet --no-verify --message "add $FEATURE"
+          bun run feature remove "$FEATURE"
+          git diff --exit-code HEAD~1 -- . ":!bun.lock" ":!configs/template.json"
+          git reset --quiet --hard
+          bun install --frozen-lockfile
         env:
           FEATURE: ${{ matrix.feature }}
 
@@ -68,7 +79,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # `none`, and in the template also each opt-in feature in `configs/features.ts`, which `bun test` checks.
+        # `none`, and in the template also each feature in `features/`, which `bun test` checks.
         feature: ${{ fromJSON(github.repository == 'acdh-oeaw/template-app-next' && '["none", "cms", "storybook"]' || '["none"]') }}
     env:
       # `bun run env:sync` does not create `.env.local` in CI.
@@ -93,12 +104,12 @@ jobs:
       # the variables of the patched workflow, because the job reads those of the workflow it started with.
       - if: ${{ matrix.feature != 'none' }}
         run: |
-          bun run feature apply "$FEATURE" --exact
+          bun run feature add "$FEATURE"
           bun run --silent feature ci-env >> "$GITHUB_ENV"
         env:
           FEATURE: ${{ matrix.feature }}
 
-      # not service containers, which start before the patch of a feature can add one.
+      # not service containers, which start before a feature can add one.
       - if: ${{ hashFiles('docker/compose.yaml') != '' }}
         run: docker compose --file docker/compose.yaml up --detach --wait
 

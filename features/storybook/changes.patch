@@ -1,0 +1,93 @@
+diff --git a/.github/workflows/validate.yaml b/.github/workflows/validate.yaml
+index 1f53643..44b3079 100644
+--- a/.github/workflows/validate.yaml
++++ b/.github/workflows/validate.yaml
+@@ -71,6 +71,10 @@ jobs:
+           - run: bun run styles:check
+           - run: bun run types:check
+           - run: bun run test:unit
++          - run: bun run storybook:build
++            env:
++              # `bun run env:sync` does not create `.env.local` in CI.
++              NEXT_PUBLIC_APP_BASE_URL: http://localhost:3000
+ 
+   e2e:
+     name: End-to-end tests (${{ matrix.feature }})
+diff --git a/.gitignore b/.gitignore
+index 754dfcf..aaf7fe2 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -38,6 +38,9 @@ test-results/
+ **/playwright/.auth/
+ **/playwright/.cache/
+ 
++# storybook
++storybook-static/
++
+ # misc
+ .DS_Store
+ .idea/
+diff --git a/AGENTS.md b/AGENTS.md
+index 7c6b095..3539f4d 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -65,6 +65,13 @@ Pages that only the end-to-end tests need, like one that uses a convention no pa
+ - Fixtures are pages like any other, so `bun check` type checks them and their routes are in the route types. Don't add them to the sitemap or the navigation, or give them metadata, which Next.js resolves even for a page that calls `notFound()`
+ - Use plain strings, not `t()`, so that they don't need translations, and next-intl doesn't extract them into `messages/*.po`
+ 
++## Storybook
++
++Use `bun run storybook` to develop components in isolation. Put a story in a `*.stories.tsx` file next to its component, with CSF Factories: import `preview` from `#/.storybook/preview.tsx`, and create stories with `preview.meta()` and `meta.story()`, without a default export. The toolbar switches the locale, so don't add a story for each locale.
++
++- Update Storybook with `bun update`. When a major version needs migrations, run `bunx storybook upgrade`, and decline the agent skills
++- Don't install Storybook's agent skills, or its section in this file, unless asked: their workflow competes with the conventions here. Print a skill without installing it with `bunx storybook skills <id>`
++
+ ## Type checking
+ 
+ Use `bun check` to type check the project. It reads `tsconfig.json` and reports the same errors as `tsc`.
+diff --git a/configs/oxlint.config.ts b/configs/oxlint.config.ts
+index a841f5c..7e338a4 100644
+--- a/configs/oxlint.config.ts
++++ b/configs/oxlint.config.ts
+@@ -207,6 +207,7 @@ const config = {
+ 			files: [
+ 				fromRoot("next.config.ts"),
+ 				fromRoot("instrumentation.ts"),
++				fromRoot(".storybook/main.ts"),
+ 				fromRoot("e2e/env.ts"),
+ 				fromRoot("lib/env/**"),
+ 				fromRoot("scripts/env-deploy.ts"),
+@@ -247,7 +248,13 @@ const config = {
+ 		},
+ 		{
+ 			/** A glob without a slash matches the file name in any directory. */
+-			files: ["*.config.ts", fromRoot(".eloqnt/config.ts"), fromRoot("lib/i18n/request.ts")],
++			files: [
++				"*.config.ts",
++				fromRoot(".eloqnt/config.ts"),
++				fromRoot(".storybook/main.ts"),
++				fromRoot(".storybook/preview.tsx"),
++				fromRoot("lib/i18n/request.ts"),
++			],
+ 			rules: {
+ 				"import/no-default-export": "off",
+ 			},
+diff --git a/tsconfig.json b/tsconfig.json
+index 80de78f..6fd868f 100644
+--- a/tsconfig.json
++++ b/tsconfig.json
+@@ -1,6 +1,13 @@
+ {
+ 	"$schema": "https://www.schemastore.org/tsconfig.json",
+ 	"extends": "./configs/typescript.config.json",
+-	"include": ["**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
++	"include": [
++		"**/*.ts",
++		"**/*.tsx",
++		".storybook/**/*.ts",
++		".storybook/**/*.tsx",
++		".next/types/**/*.ts",
++		".next/dev/types/**/*.ts"
++	],
+ 	"exclude": ["features", "node_modules", "out", "public"]
+ }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { getAriaCurrent } from "#/lib/navigation/get-aria-current.ts";
-import type { Href } from "#/lib/navigation/href.ts";
+import { externalHref, type Href } from "#/lib/navigation/href.ts";
 
 function check(pathname: string, href: string) {
 	return getAriaCurrent(pathname as Href, href as Href);
@@ -27,5 +27,10 @@ describe("getAriaCurrent", () => {
 	test("does not mark links to other pages", () => {
 		expect(check("/about", "/accessibility")).toBeUndefined();
 		expect(check("/postscript", "/posts")).toBeUndefined();
+	});
+
+	test("does not mark external links with the pathname of the current page", () => {
+		expect(getAriaCurrent("/about" as Href, externalHref("https://example.org/about"))).toBeUndefined();
+		expect(getAriaCurrent("/posts/1" as Href, externalHref("https://example.org/posts"))).toBeUndefined();
 	});
 });

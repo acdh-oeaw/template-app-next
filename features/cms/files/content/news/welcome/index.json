@@ -1,0 +1,53 @@
+{
+	"date": "2026-12-27",
+	"sections": [
+		{
+			"id": "introduction",
+			"type": "text",
+			"data": {
+				"translations": {
+					"en-GB": {
+						"content": {
+							"type": "doc",
+							"content": [
+								{
+									"type": "paragraph",
+									"content": [
+										{
+											"type": "text",
+											"text": "This news item is an example. Sign in at /admin to change it."
+										}
+									]
+								}
+							]
+						}
+					},
+					"de-AT": {
+						"content": {
+							"type": "doc",
+							"content": [
+								{
+									"type": "paragraph",
+									"content": [
+										{
+											"type": "text",
+											"text": "Diese Meldung ist ein Beispiel. Sie kann unter /admin bearbeitet werden."
+										}
+									]
+								}
+							]
+						}
+					}
+				}
+			}
+		}
+	],
+	"translations": {
+		"en-GB": {
+			"title": "Welcome"
+		},
+		"de-AT": {
+			"title": "Willkommen"
+		}
+	}
+}
