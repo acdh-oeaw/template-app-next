@@ -35,6 +35,11 @@ export async function Footer(props: Readonly<FooterProps>): Promise<ReactNode> {
 		youtube: "YouTube",
 	};
 
+	const profiles = [
+		{ name: meta.title, links: meta.social },
+		{ name: meta.publisher.name, links: meta.publisher.social },
+	].filter((profile) => profile.links.length > 0);
+
 	return (
 		<footer className="flex flex-wrap items-center justify-between gap-4 p-4">
 			<ul className="flex flex-wrap gap-4">
@@ -45,9 +50,9 @@ export async function Footer(props: Readonly<FooterProps>): Promise<ReactNode> {
 					<Link href={href({ pathname: "/accessibility" })}>{t("Accessibility statement")}</Link>
 				</li>
 			</ul>
-			{meta.social.length > 0 ? (
-				<ul aria-label={t("Social media")} className="flex flex-wrap gap-2">
-					{meta.social.map((link) => (
+			{profiles.map(({ name, links }) => (
+				<ul key={name} aria-label={t("Social media of {name}", { name })} className="flex flex-wrap gap-2">
+					{links.map((link) => (
 						<li key={link.href}>
 							<Link className="block p-2" href={externalHref(link.href)}>
 								<SocialMediaIcon kind={link.kind} />
@@ -56,7 +61,7 @@ export async function Footer(props: Readonly<FooterProps>): Promise<ReactNode> {
 						</li>
 					))}
 				</ul>
-			) : null}
+			))}
 			<ColorSchemeSwitcher />
 		</footer>
 	);

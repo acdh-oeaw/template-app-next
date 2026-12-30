@@ -57,12 +57,11 @@ test.describe("robots.txt", () => {
 	});
 
 	if (env.SEARCH_ENGINE_INDEXING === "allowed") {
-		test("links to the sitemap with an absolute url", async ({ request }) => {
+		test("links to the sitemap with an absolute url", async ({ baseURL, request }) => {
 			const response = await request.get("/robots.txt", { maxRedirects: 0 });
 			const sitemap = /^Sitemap: (.+)$/m.exec(await response.text())?.[1];
 
-			expect(sitemap).toMatch(/^https?:\/\//);
-			expect(new URL(sitemap ?? "").pathname).toBe("/sitemap.xml");
+			expect(sitemap).toBe(new URL("/sitemap.xml", baseURL).href);
 		});
 	} else {
 		test("does not link to the sitemap", async ({ request }) => {
@@ -94,14 +93,15 @@ test.describe("x-robots-tag", () => {
 });
 
 test.describe("sitemap.xml", () => {
-	test("lists all pages in all locales", async ({ page }) => {
+	test("lists all pages in all locales", async ({ baseURL, page }) => {
 		const response = await page.request.get("/sitemap.xml", { maxRedirects: 0 });
 		expect(response.headers()["content-type"]).toContain("application/xml");
 
 		const entries = await getSitemap(page);
-		const listed = entries.map((entry) => new URL(entry.url).pathname);
+		const listed = entries.map((entry) => entry.url);
+		const expected = sitemapPages.map((pathname) => new URL(pathname, baseURL).href);
 
-		expect(listed.toSorted()).toStrictEqual(sitemapPages.toSorted());
+		expect(listed.toSorted()).toStrictEqual(expected.toSorted());
 	});
 
 	test("alternates are reciprocal", async ({ page }) => {

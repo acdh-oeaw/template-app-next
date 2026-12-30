@@ -2,17 +2,27 @@ import { defineConfig, devices } from "@playwright/test";
 import * as v from "valibot";
 
 import { matomoSiteId } from "#/e2e/analytics.ts";
+import { findFreePort } from "#/e2e/port.ts";
 import { searchCollection } from "#/e2e/search.ts";
+import { googleSiteVerification } from "#/e2e/site-verification.ts";
 
-const port = v.parse(
-	v.optional(v.pipe(v.string(), v.toNumber(), v.integer(), v.minValue(1), v.maxValue(65_535)), "3000"),
-	process.env.PORT,
+const pinnedPort = v.parse(
+	v.optional(v.pipe(v.string(), v.toNumber(), v.integer(), v.minValue(1), v.maxValue(65_533))),
+	process.env.E2E_PORT,
 );
+const port = pinnedPort ?? (await findFreePort(3));
+/** Test workers load this file again, and must use the same port. */
+process.env.E2E_PORT = String(port);
+
 const baseURL = `http://localhost:${String(port)}`;
 const matomoPort = port + 1;
 const matomoBaseUrl = `http://localhost:${String(matomoPort)}/`;
+const imprintPort = port + 2;
+const imprintBaseUrl = `http://localhost:${String(imprintPort)}/`;
 
 const isCI = process.env.CI === "true";
+/** Only a server on a port that was set explicitly is known to be a test server of this app. */
+const reuseExistingServer = !isCI && pinnedPort != null;
 
 export default defineConfig({
 	testDir: "../e2e",
@@ -33,7 +43,13 @@ export default defineConfig({
 			command: `bun e2e/matomo-server.ts ${String(matomoPort)}`,
 			cwd: "..",
 			url: `${matomoBaseUrl}matomo.js`,
-			reuseExistingServer: !isCI,
+			reuseExistingServer,
+		},
+		{
+			command: `bun e2e/imprint-server.ts ${String(imprintPort)}`,
+			cwd: "..",
+			url: imprintBaseUrl,
+			reuseExistingServer,
 		},
 		{
 			/** The standalone output that the `Dockerfile` serves, not `next start`, which runs from the project folder. */
@@ -42,12 +58,15 @@ export default defineConfig({
 			env: {
 				BUILD_MODE: "standalone",
 				BUILD_TARGET: "e2e",
+				GOOGLE_SITE_VERIFICATION: googleSiteVerification,
 				/**
 				 * Not a loopback ip like 127.0.0.1, which breaks the rewrites of the i18n proxy.
 				 *
 				 * @see {@link https://github.com/vercel/next.js/issues/94745}
 				 */
 				HOSTNAME: "0.0.0.0",
+				IMPRINT_BASE_URL: imprintBaseUrl,
+				NEXT_PUBLIC_APP_BASE_URL: baseURL,
 				NEXT_PUBLIC_MATOMO_BASE_URL: matomoBaseUrl,
 				NEXT_PUBLIC_MATOMO_ID: matomoSiteId,
 				PORT: String(port),
@@ -55,7 +74,7 @@ export default defineConfig({
 			},
 			url: baseURL,
 			timeout: 3 * 60 * 1000,
-			reuseExistingServer: !isCI,
+			reuseExistingServer,
 		},
 	],
 

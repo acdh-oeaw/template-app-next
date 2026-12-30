@@ -31,12 +31,7 @@ const linkPaths = [
 		message: "Use `Link` from `#/components/link.tsx`.",
 	},
 	{
-		name: "react-aria-components",
-		importNames: ["Link"],
-		message: "Use `Link` from `#/components/link.tsx`.",
-	},
-	{
-		name: "react-aria-components/Link",
+		name: "#/components/ui/link.tsx",
 		message: "Use `Link` from `#/components/link.tsx`.",
 	},
 	{
@@ -76,6 +71,34 @@ const restrictedPatterns = [
 	{
 		group: ["./**", "../**"],
 		message: "Use a subpath import (`#/*`).",
+	},
+];
+
+/** Only the ui layer knows the component library, so that replacing it leaves the rest of the app unchanged. */
+const uiLibraryPattern = {
+	group: [
+		"react-aria",
+		"react-aria/**",
+		"react-aria-components",
+		"react-aria-components/**",
+		"react-stately",
+		"react-stately/**",
+		"@react-aria/**",
+		"@react-stately/**",
+		"@react-types/**",
+	],
+	message: "Use a component from `#/components/ui/`, or add one there.",
+};
+
+/** The ui layer is independent of the app and the framework. */
+const appPatterns = [
+	{
+		group: ["next", "next/**", "next-intl", "next-intl/**"],
+		message: "The ui layer is framework-agnostic. Pass what a component needs, like translations, as props.",
+	},
+	{
+		group: ["#/app/**", "#/components/**", "!#/components/ui/**", "#/lib/**", "#/services/**"],
+		message: "The ui layer is independent of the app. Pass what a component needs as props.",
 	},
 ];
 
@@ -137,7 +160,10 @@ const config = {
 	rules: {
 		"no-restricted-imports": [
 			"error",
-			{ paths: [...restrictedPaths, ...linkPaths, ...navigationPaths, ...envPaths], patterns: restrictedPatterns },
+			{
+				paths: [...restrictedPaths, ...linkPaths, ...navigationPaths, ...envPaths],
+				patterns: [...restrictedPatterns, uiLibraryPattern],
+			},
 		],
 	},
 	overrides: [
@@ -148,7 +174,7 @@ const config = {
 					"error",
 					{
 						paths: [...restrictedPaths, ...linkPaths, ...navigationPaths, ...envPaths],
-						patterns: [...restrictedPatterns, configsPattern],
+						patterns: [...restrictedPatterns, configsPattern, uiLibraryPattern],
 					},
 				],
 			},
@@ -160,7 +186,7 @@ const config = {
 					"error",
 					{
 						paths: [...restrictedPaths, ...navigationPaths, ...envPaths],
-						patterns: [...restrictedPatterns, configsPattern],
+						patterns: [...restrictedPatterns, configsPattern, uiLibraryPattern],
 					},
 				],
 			},
@@ -170,7 +196,10 @@ const config = {
 			rules: {
 				"no-restricted-imports": [
 					"error",
-					{ paths: [...restrictedPaths, ...linkPaths, ...envPaths], patterns: restrictedPatterns },
+					{
+						paths: [...restrictedPaths, ...linkPaths, ...envPaths],
+						patterns: [...restrictedPatterns, uiLibraryPattern],
+					},
 				],
 			},
 		},
@@ -202,6 +231,22 @@ const config = {
 			},
 		},
 		{
+			files: [fromRoot("components/ui/**")],
+			rules: {
+				"no-restricted-imports": [
+					"error",
+					{ paths: restrictedPaths, patterns: [...restrictedPatterns, configsPattern, ...appPatterns] },
+				],
+			},
+		},
+		/** Tests the localized strings of React Aria. */
+		{
+			files: [fromRoot("app/[[]locale]/e2e/react-aria-strings/**")],
+			rules: {
+				"no-restricted-imports": ["error", { paths: restrictedPaths, patterns: restrictedPatterns }],
+			},
+		},
+		{
 			/** A glob without a slash matches the file name in any directory. */
 			files: ["*.config.ts", fromRoot(".eloqnt/config.ts"), fromRoot("lib/i18n/request.ts")],
 			rules: {
@@ -211,7 +256,8 @@ const config = {
 		{
 			files: ["playwright.config.ts"],
 			rules: {
-				"node/no-process-env": ["error", { allowedVariables: ["CI", "PORT"] }],
+				"node/no-process-env": ["error", { allowedVariables: ["CI", "E2E_PORT"] }],
+				"node/no-top-level-await": "off",
 			},
 		},
 		{

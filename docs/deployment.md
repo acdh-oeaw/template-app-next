@@ -69,8 +69,9 @@ The deploy action only depends on its inputs, so that it can move to a repositor
    can be read by workflows on any branch, also by those of pull requests from branches of the repository, which run
    their own version of the workflow files.
 
-4. Only allow changes to the branches that deploy through pull requests, because the branch policy of an environment
-   checks the branch, not who pushed to it:
+4. Only allow changes to the branches that deploy through pull requests that pass the
+   [checks](development.md#continuous-integration), because the branch policy of an environment checks the branch, not
+   who pushed to it:
 
    ```sh
    gh api --method POST "repos/{owner}/{repo}/rulesets" --input - <<'EOF'
@@ -91,11 +92,21 @@ The deploy action only depends on its inputs, so that it can move to a repositor
            "require_last_push_approval": false,
            "required_review_thread_resolution": false
          }
+       },
+       {
+         "type": "required_status_checks",
+         "parameters": {
+           "strict_required_status_checks_policy": false,
+           "do_not_enforce_on_create": true,
+           "required_status_checks": [{ "context": "All checks", "integration_id": 15368 }]
+         }
        }
      ]
    }
    EOF
    ```
+
+   The `integration_id` is the one of GitHub Actions, so that nothing else can report the check.
 
    With more than one maintainer, set `required_approving_review_count` to `1`, so that a change needs a review before
    it deploys.
@@ -188,7 +199,10 @@ The chart and `deploy.sh` expect these in the cluster:
 - `className`: `traefik` works for every host. `traefik-proxy-protocol` forwards the addresses of clients, but the proxy in
   front of the cluster must send the host there. Otherwise the url responds with a 404 page of the cluster, and
   cert-manager gets no certificate, so ask the administrators of the cluster first. With `traefik`, the app sees the
-  address of a proxy instead, so all clients share one limit when rate limiting by address, like in the contact form
+  address of a proxy instead, so all clients share one limit when rate limiting by address, like in the contact form. After
+  changing the class of an existing deployment, delete its certificate with
+  `kubectl delete certificate <name>-tls -n <namespace>`, so that cert-manager recreates it with the new class. Otherwise
+  renewals can fail, which only shows when the old certificate expires
 - `tls`: with `terminatedBy: "cluster"`, cert-manager requests a certificate from `certIssuer`, which is `acdh-prod` for
   `oeaw.ac.at` domains, and `letsencrypt-prod` for others, and Traefik redirects http to https. Use
   `terminatedBy: "upstream"` for the few domains whose tls is terminated before the cluster, by the computing center of
@@ -399,11 +413,20 @@ Rate limiting finds the client address in the `x-forwarded-for` header, so set `
 reverse proxies in front of the app, like `1` behind a Kubernetes ingress. Otherwise clients can choose their address.
 Deployments set it in `configs/deployments.ts`.
 
+On the ACDH cluster, use `1` with `traefik-proxy-protocol`, although there is another proxy in front of the cluster:
+Traefik replaces the `x-forwarded-for` header of the client, so it only has one address. With a higher number, the app
+finds no address, and rate limited actions fail.
+
 Search engines may not index the app unless `SEARCH_ENGINE_INDEXING` is `allowed`: every response sets
 `x-robots-tag: noindex, nofollow`, and `robots.txt` leaves out the sitemap. `robots.txt` still allows crawling, because
 a crawler that may not fetch a page never sees its `noindex`, and can list the url when other sites link to it. Set it
 in `configs/deployments.ts` only for the production deployment on its public domain. The build reads it, so changing it
 needs a new image.
+
+To verify the app in Google Search Console, prefer a domain property, which is verified with a DNS record and needs no
+change to the app. Without access to the DNS, add a url-prefix property, choose the HTML tag method, and set
+`GOOGLE_SITE_VERIFICATION` in `configs/deployments.ts` to the `content` of the tag. It is not a secret, because every
+page includes it. The build reads it, so it needs a new image. Keep it set, because Google checks it again regularly.
 
 The default store of rate limiters is in memory, so each replica counts on its own. With several replicas, use a
 shared store, like Valkey, see `RateLimitStore` in [`lib/rate-limit/rate-limiter.ts`](../lib/rate-limit/rate-limiter.ts).

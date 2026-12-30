@@ -18,7 +18,7 @@ export interface ActionStateError {
 	/** New for each response, so that the same state twice in a row is still a new state. */
 	id: string;
 	message: string;
-	/** Keyed by field name, the shape of `validationErrors` of React Aria's `<Form>`. */
+	/** Keyed by field name, the shape of `validationErrors` of `<Form>`. */
 	fieldErrors: FieldErrors;
 	/** The submitted values, for the `defaultValue` of each field, because a form resets after its action. */
 	values: FormValues;
