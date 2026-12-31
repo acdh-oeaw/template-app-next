@@ -21,7 +21,7 @@ describe("searchDocuments", () => {
 			isCurated: false,
 		};
 		const collection = createFakeCollection(() =>
-			Promise.resolve({ found: 41, outOf: 50, page: 2, hits: [hit], facets: {} }),
+			Promise.resolve({ found: 41, outOf: 50, page: 2, perPage: 20, totalPages: 3, hits: [hit], facets: {} }),
 		);
 
 		const result = await searchDocuments({ query: "vienna", page: 2 }, { collection });

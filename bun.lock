@@ -5,7 +5,7 @@
     "": {
       "name": "@acdh-oeaw/template-app-next",
       "dependencies": {
-        "@acdh-oeaw/typesense-lib": "^0.1.0",
+        "@acdh-oeaw/typesense-lib": "^0.3.0",
         "@opentelemetry/api": "^1.10.0",
         "@opentelemetry/context-async-hooks": "^3.2.0",
         "@opentelemetry/core": "^3.2.0",
@@ -55,7 +55,7 @@
     "eslint-plugin-regexp@3.3.3": { "optionalPeers": ["eslint"] },
   },
   "packages": {
-    "@acdh-oeaw/typesense-lib": ["@acdh-oeaw/typesense-lib@0.1.0", "", { "peerDependencies": { "valibot": "^1.6.0" } }, "sha512-DWQW+3Y566X+NxaWFCyugUXua4iPhY7BJcAHOAECG80b6hZWksV4+C/++IYxUm60Y9cUHAG7tAbCejgTc/T2GA=="],
+    "@acdh-oeaw/typesense-lib": ["@acdh-oeaw/typesense-lib@0.3.0", "", { "peerDependencies": { "valibot": "^1.6.0" } }, "sha512-qM46U16NTC6qyaXP6Ka7RUhH1Ayybk3M4BTkzNrmNNVsOby6kF6KC4A4MdBFrUpbxanInrtH22Lf6vw6ATJNKg=="],
 
     "@alloc/quick-lru": ["@alloc/quick-lru@5.3.0", "", {}, "sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA=="],
 
