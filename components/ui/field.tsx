@@ -1,10 +1,30 @@
 "use client";
 
 import { FieldError as SdkFieldError, FieldLabel as SdkFieldLabel } from "@ui-sdk/react/field";
-import { createContext, type ReactNode, use } from "react";
+import { createContext, type ReactNode, use, useState } from "react";
 
-/** The error from the server for the field around a `<FieldError>`. */
-export const ServerErrorContext = createContext<string | undefined>(undefined);
+interface FieldErrorState {
+	/** The error from the server for the field. */
+	serverError: string | undefined;
+	/** Changes when the field is validated, not while typing. */
+	validationId: number;
+}
+
+export const FieldErrorContext = createContext<FieldErrorState>({ serverError: undefined, validationId: 0 });
+
+interface ValidationMessageProps {
+	message: string;
+}
+
+/**
+ * Keeps the first message. The library updates it while typing, and announces it, so screen readers would read a
+ * message after each character.
+ */
+function ValidationMessage(props: Readonly<ValidationMessageProps>): ReactNode {
+	const [message] = useState(props.message);
+
+	return message;
+}
 
 interface LabelProps {
 	children: ReactNode;
@@ -26,7 +46,11 @@ interface FieldErrorProps {
 export function FieldError(props: Readonly<FieldErrorProps>): ReactNode {
 	const { children, ...rest } = props;
 
-	const serverError = use(ServerErrorContext);
+	const { serverError, validationId } = use(FieldErrorContext);
 
-	return <SdkFieldError {...rest}>{(state) => children ?? serverError ?? state.message}</SdkFieldError>;
+	return (
+		<SdkFieldError {...rest}>
+			{(state) => children ?? serverError ?? <ValidationMessage key={validationId} message={state.message} />}
+		</SdkFieldError>
+	);
 }

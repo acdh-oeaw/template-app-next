@@ -5,7 +5,7 @@ import { Input as SdkInput, type InputOptions as SdkInputOptions } from "@ui-sdk
 import { Textarea as SdkTextarea } from "@ui-sdk/react/textarea";
 import { type ComponentProps, createContext, type ReactNode, use, useState } from "react";
 
-import { ServerErrorContext } from "#/components/ui/field.tsx";
+import { FieldErrorContext } from "#/components/ui/field.tsx";
 import { useServerError } from "#/components/ui/form.tsx";
 
 interface TextFieldProps {
@@ -24,6 +24,7 @@ interface TextFieldProps {
 
 /** The library only passes the name and the disabled state of a field to its input. */
 interface TextFieldState extends Pick<TextFieldProps, "defaultValue" | "type" | "value"> {
+	onValidate: () => void;
 	onValueChange: NonNullable<SdkInputOptions["onValueChange"]>;
 	required: boolean | undefined;
 }
@@ -45,6 +46,11 @@ export function TextField(props: Readonly<TextFieldProps>): ReactNode {
 	const { children, className, defaultValue, isDisabled, isRequired, name, onChange, type = "text", value } = props;
 
 	const serverError = useServerError(name);
+	const [validationId, setValidationId] = useState(0);
+
+	function onValidate(): void {
+		setValidationId((id) => id + 1);
+	}
 
 	const onValueChange: TextFieldState["onValueChange"] = (value, details) => {
 		/** React resets the form after its action, together with the new errors. */
@@ -63,11 +69,11 @@ export function TextField(props: Readonly<TextFieldProps>): ReactNode {
 			invalid={serverError.message != null ? true : undefined}
 			name={name}
 		>
-			<ServerErrorContext value={serverError.message}>
-				<TextFieldContext value={{ defaultValue, onValueChange, required: isRequired, type, value }}>
+			<FieldErrorContext value={{ serverError: serverError.message, validationId }}>
+				<TextFieldContext value={{ defaultValue, onValidate, onValueChange, required: isRequired, type, value }}>
 					{children}
 				</TextFieldContext>
-			</ServerErrorContext>
+			</FieldErrorContext>
 		</SdkField>
 	);
 }
@@ -78,16 +84,33 @@ type FieldAttribute = "defaultValue" | "disabled" | "name" | "onChange" | "requi
 type InputProps = Omit<ComponentProps<"input">, FieldAttribute>;
 
 export function Input(props: Readonly<InputProps>): ReactNode {
-	const state = useTextField();
+	const { onBlur, onInvalid, ...rest } = props;
 
-	return <SdkInput {...props} {...state} />;
+	const { onValidate, ...state } = useTextField();
+
+	return (
+		<SdkInput
+			{...rest}
+			{...state}
+			onBlur={(event) => {
+				onBlur?.(event);
+				onValidate();
+			}}
+			onInvalid={(event) => {
+				onInvalid?.(event);
+				onValidate();
+			}}
+		/>
+	);
 }
 
 /** The library has its own `onSubmit`, which is called with the value. */
 type TextAreaProps = Omit<ComponentProps<"textarea">, FieldAttribute | "onSubmit">;
 
 export function TextArea(props: Readonly<TextAreaProps>): ReactNode {
-	const { type: _type, ...state } = useTextField();
+	const { onBlur, onInvalid, ...rest } = props;
+
+	const { onValidate, type: _type, ...state } = useTextField();
 
 	/**
 	 * React sets the `defaultValue` of an uncontrolled textarea on every render. The library renders while handling the
@@ -98,8 +121,16 @@ export function TextArea(props: Readonly<TextAreaProps>): ReactNode {
 
 	return (
 		<SdkTextarea
-			{...props}
+			{...rest}
 			{...state}
+			onBlur={(event) => {
+				onBlur?.(event);
+				onValidate();
+			}}
+			onInvalid={(event) => {
+				onInvalid?.(event);
+				onValidate();
+			}}
 			onValueChange={(value, details) => {
 				setValue(value);
 				state.onValueChange(value, details);
