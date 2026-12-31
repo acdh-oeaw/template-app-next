@@ -41,6 +41,7 @@ export const features = {
 			"docs/features/contact-form.md",
 			"e2e/contact.test.ts",
 			"e2e/mailpit.ts",
+			"e2e/screen-reader/contact.test.ts",
 			"lib/mail/",
 			"services/contact/",
 		],
