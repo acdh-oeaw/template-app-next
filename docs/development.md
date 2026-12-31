@@ -68,6 +68,23 @@ bun run test:e2e:update-snapshots
 To download the snapshots of a run that has already finished, for example after a failed download, pass its id with
 `--run <id>`.
 
+### Screen reader tests
+
+The tests in [`e2e/screen-reader/`](../e2e/screen-reader/) check what [NVDA](https://www.nvaccess.org) says in Chrome,
+with [Guidepup](https://www.guidepup.dev). Add one for how parts of the app work together, like focus and announcements
+after a navigation, not for each page or component.
+
+NVDA only runs on Windows, so they have their own [workflow](../.github/workflows/screen-reader.yaml), without the local
+services. It is not required to pass, because screen readers sometimes miss a key press. When a test fails, look at
+`spoken-phrases.txt` in its report. On Windows, run them with the following commands. The setup changes settings of
+Windows, and the tests need the keyboard and the focused window.
+
+```sh
+bunx @guidepup/setup setup
+bunx @guidepup/setup install nvda
+bun run test:e2e:screen-reader
+```
+
 ## Continuous integration
 
 [`.github/workflows/validate.yaml`](../.github/workflows/validate.yaml) runs static checks and end-to-end tests on pull
