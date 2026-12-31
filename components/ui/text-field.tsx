@@ -28,11 +28,17 @@ export function TextField(props: Readonly<TextFieldProps>): ReactNode {
 type FieldAttribute = "defaultValue" | "disabled" | "name" | "onChange" | "required" | "type" | "value";
 
 /**
- * React Aria only validates again on the native `change` event, when the field loses focus. Clear errors while typing
- * instead, because removing them on blur moves a button away from the pointer that presses it, so the click is lost.
+ * React Aria only clears errors on the native `change` event, when the field loses focus. This moves a button away from
+ * the pointer that presses it, so the click is lost. Clear an error while typing instead, but only once the value is
+ * valid, because screen readers read a message that changes after each character. Errors from the server, which are
+ * custom errors, clear with the first change, because only the server can check the value again.
+ *
+ * @see {@link https://github.com/adobe/react-spectrum/issues/6983}
  */
-function revalidate(element: HTMLInputElement | HTMLTextAreaElement): void {
-	if (element.getAttribute("aria-invalid") === "true") {
+function clearCorrectedError(element: HTMLInputElement | HTMLTextAreaElement): void {
+	const { customError, valid } = element.validity;
+
+	if (element.getAttribute("aria-invalid") === "true" && (valid || customError)) {
 		element.dispatchEvent(new Event("change"));
 	}
 }
@@ -47,7 +53,7 @@ export function Input(props: Readonly<InputProps>): ReactNode {
 			{...rest}
 			onInput={(event: InputEvent<HTMLInputElement>) => {
 				onInput?.(event);
-				revalidate(event.currentTarget);
+				clearCorrectedError(event.currentTarget);
 			}}
 		/>
 	);
@@ -63,7 +69,7 @@ export function TextArea(props: Readonly<TextAreaProps>): ReactNode {
 			{...rest}
 			onInput={(event: InputEvent<HTMLTextAreaElement>) => {
 				onInput?.(event);
-				revalidate(event.currentTarget);
+				clearCorrectedError(event.currentTarget);
 			}}
 		/>
 	);

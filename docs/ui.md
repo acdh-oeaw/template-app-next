@@ -27,7 +27,10 @@ Types cannot describe all of the interface. An implementation with another libra
 end-to-end tests check:
 
 - Field errors show when the form is submitted, or when the server returns them, and the first field that fails native
-  validation gets focus. An error clears while typing, as soon as it is corrected, not when the field loses focus
+  validation gets focus
+- An error clears while typing, as soon as the value is valid, not when the field loses focus, because then the layout
+  shifts while a button is pressed. An error from the server clears with the first change
+- The message of an error does not change while typing, because screen readers read it again after each character
 
 ## Replacing React Aria
 
