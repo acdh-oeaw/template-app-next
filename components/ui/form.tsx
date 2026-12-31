@@ -8,7 +8,11 @@ interface FormProps extends Pick<ComponentProps<"form">, "action" | "children" |
 	validationErrors?: Record<string, Array<string>> | undefined;
 }
 
-/** Focuses the first invalid field when it is submitted. */
+/**
+ * Focuses the first invalid field when it is submitted, but not for errors from the server.
+ *
+ * @see {@link https://github.com/adobe/react-spectrum/issues/9256}
+ */
 export function Form(props: Readonly<FormProps>): ReactNode {
 	return <AriaForm {...props} />;
 }
