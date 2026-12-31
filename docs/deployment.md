@@ -146,7 +146,7 @@ request is closed, or loses the label. Pull requests from forks have no previews
 the namespace of development, and each has its own certificate and search index.
 
 Deployments of a pull request run one after the other. After several quick pushes, the first and the last are deployed, and
-those in between are skipped, because they are not the latest commit anymore.
+those in between are skipped, because they are not the latest commit anymore. Deleting waits in the same queue.
 
 To set them up:
 
