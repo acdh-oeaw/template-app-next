@@ -13,6 +13,15 @@
 {{- fail (printf "Job %s runs before the rollout, so it needs `activeDeadlineSeconds`" $metadata.name) }}
 {{- end }}
 {{- end }}
+{{- if eq (dig "annotations" "acdh.oeaw.ac.at/run-before-delete" "" $metadata) "true" }}
+{{- if ne $resource.kind "CronJob" }}
+{{- fail (printf "%s %s cannot run before deleting, because it is not a CronJob" $resource.kind $metadata.name) }}
+{{- end }}
+{{- /* the action that deletes previews waits until the job finishes. */}}
+{{- if not (dig "spec" "jobTemplate" "spec" "activeDeadlineSeconds" 0 $resource) }}
+{{- fail (printf "CronJob %s runs before deleting, so it needs `activeDeadlineSeconds`" $metadata.name) }}
+{{- end }}
+{{- end }}
 ---
 {{ toYaml $resource }}
 {{- end }}

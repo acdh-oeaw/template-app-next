@@ -33,6 +33,7 @@ Define containers for third-party services in local development, like a Typesens
 
 - `bun run env:deploy` provides the variables in `lib/env/schema.ts`, so don't list them in the workflow. Set values that differ between deployments, and are not secret, in `configs/deployments.ts`, and others in GitHub. Set `phases` in the metadata of a server variable that is read while prerendering, like `v.metadata({ phases: ["build", "runtime"] })`. The image is public, so the build must not need secrets
 - `configs/deployments.ts` is the only configuration of each deployment, including the values of the chart. Add resources that only this app needs, like a cronjob, to `extraResources` there, not to the chart
+- Pull requests with the label `preview` are deployed with `createPreviewDeployment()`. When a deployment stores data outside of the cluster, like a search index, add a cronjob with the annotation `acdh.oeaw.ac.at/run-before-delete: "true"` that deletes it, like `createSearchDeleteCronJob()`
 - The deploy action, with its chart, only depends on its inputs, so that it can move to a repository that ACDH apps share. Don't read files of the app in it. When adding a value to the chart, add it to `values.schema.json` and to the `Deployment` type, and test it in `configs/deployments.test.ts`
 
 ## Testing

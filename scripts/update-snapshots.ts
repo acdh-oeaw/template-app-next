@@ -1,4 +1,4 @@
-import { cp, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -7,7 +7,8 @@ import { $ } from "bun";
 import * as v from "valibot";
 
 const workflow = "validate.yaml";
-const artifactName = "snapshots";
+/** One artifact for each browser, with only its snapshots. */
+const artifactPattern = "snapshots-*";
 const snapshotsDir = "e2e/snapshots";
 
 const runIdSchema = v.pipe(v.string(), v.toNumber(), v.integer(), v.minValue(1));
@@ -62,9 +63,10 @@ async function main(): Promise<void> {
 
 	const downloadDir = await mkdtemp(join(tmpdir(), "snapshots-"));
 	try {
-		await $`gh run download ${runId} --name ${artifactName} --dir ${downloadDir}`;
-		await rm(snapshotsDir, { recursive: true, force: true });
-		await cp(downloadDir, snapshotsDir, { recursive: true });
+		await $`gh run download ${runId} --pattern ${artifactPattern} --dir ${downloadDir}`;
+		for (const artifact of await readdir(downloadDir)) {
+			await cp(join(downloadDir, artifact), snapshotsDir, { recursive: true });
+		}
 	} finally {
 		await rm(downloadDir, { recursive: true, force: true });
 	}

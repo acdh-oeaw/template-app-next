@@ -12,6 +12,7 @@ Deployments need the recipient, for each environment, so that messages from deve
 ```sh
 gh variable set CONTACT_FORM_RECIPIENT --env production --body <email>
 gh variable set CONTACT_FORM_RECIPIENT --env development --body <email>
+gh variable set CONTACT_FORM_RECIPIENT --env preview --body <email>
 ```
 
 The end-to-end test of the contact form checks the mail it sends with the api of Mailpit, so start it before
