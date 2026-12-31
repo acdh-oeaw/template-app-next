@@ -2,7 +2,7 @@
 
 @source not "../features";
 
-@plugin "tailwindcss-react-aria-components";
+@custom-variant selected (&[data-checked]);
 
 /** Follows `data-color-scheme` on `<html>`, and the system preference without it. */
 @custom-variant dark {

@@ -1,8 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { FieldError as AriaFieldError } from "react-aria-components/FieldError";
-import { Label as AriaLabel } from "react-aria-components/Label";
+import { FieldDescription as SdkFieldDescription, FieldLabel as SdkFieldLabel } from "@ui-sdk/react/field";
+import { createContext, type ReactNode, use } from "react";
+
+/** The error that the field shows. */
+export const FieldErrorContext = createContext<string | null>(null);
 
 interface LabelProps {
 	children: ReactNode;
@@ -11,7 +13,7 @@ interface LabelProps {
 
 /** Labels the field or group it is in. */
 export function Label(props: Readonly<LabelProps>): ReactNode {
-	return <AriaLabel {...props} />;
+	return <SdkFieldLabel {...props} />;
 }
 
 interface FieldErrorProps {
@@ -20,7 +22,19 @@ interface FieldErrorProps {
 	className?: string;
 }
 
-/** Describes the field it is in. Only renders when the field is invalid. */
+/**
+ * Describes the field it is in. Only renders when the field is invalid.
+ *
+ * Not the error of the library, which announces its message, and updates it while typing.
+ */
 export function FieldError(props: Readonly<FieldErrorProps>): ReactNode {
-	return <AriaFieldError {...props} />;
+	const { children, ...rest } = props;
+
+	const error = use(FieldErrorContext);
+
+	if (error == null) {
+		return null;
+	}
+
+	return <SdkFieldDescription {...rest}>{children ?? error}</SdkFieldDescription>;
 }

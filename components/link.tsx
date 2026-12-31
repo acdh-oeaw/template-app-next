@@ -23,10 +23,8 @@ interface LinkProps<THref extends string>
 }
 
 /**
- * The link of the ui layer provides interaction states, the `next-intl` link adds the locale prefix, and Next.js
- * handles client navigation and prefetching.
- *
- * Without a `RouterProvider`, React Aria leaves clicks to the browser, so they reach the Next.js link.
+ * The link of the ui layer handles the disabled state, the `next-intl` link adds the locale prefix, and Next.js handles
+ * client navigation and prefetching.
  *
  * External urls need no special handling: `next-intl` only prefixes pathnames, and Next.js leaves clicks on
  * cross-origin urls to the browser, and does not prefetch them.

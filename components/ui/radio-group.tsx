@@ -1,11 +1,8 @@
 "use client";
 
+import { Field as SdkField } from "@ui-sdk/react/field";
+import { Radio as SdkRadio, RadioGroup as SdkRadioGroup } from "@ui-sdk/react/radio";
 import type { ReactNode } from "react";
-import {
-	RadioButton as AriaRadioButton,
-	RadioField as AriaRadioField,
-	RadioGroup as AriaRadioGroup,
-} from "react-aria-components/RadioGroup";
 
 interface RadioGroupProps<TValue extends string> {
 	/** A `<Label>`, and a `<Radio>` for each option. */
@@ -20,15 +17,24 @@ interface RadioGroupProps<TValue extends string> {
 }
 
 export function RadioGroup<TValue extends string>(props: Readonly<RadioGroupProps<TValue>>): ReactNode {
-	const { onChange, ...rest } = props;
+	const { children, className, isDisabled, onChange, orientation = "vertical", value } = props;
 
 	return (
-		<AriaRadioGroup
-			{...rest}
-			onChange={(value) => {
-				onChange?.(value as TValue);
-			}}
-		/>
+		/** Only a field connects a label to the group. It has no box, so that `className` lays out the label too. */
+		<SdkField className="contents" disabled={isDisabled}>
+			<SdkRadioGroup
+				aria-orientation={orientation}
+				className={className}
+				onValueChange={(value) => {
+					if (value != null) {
+						onChange?.(value);
+					}
+				}}
+				value={value}
+			>
+				{children}
+			</SdkRadioGroup>
+		</SdkField>
 	);
 }
 
@@ -44,8 +50,8 @@ export function Radio(props: Readonly<RadioProps>): ReactNode {
 	const { children, className, isDisabled, value } = props;
 
 	return (
-		<AriaRadioField isDisabled={isDisabled} value={value}>
-			<AriaRadioButton className={className}>{children}</AriaRadioButton>
-		</AriaRadioField>
+		<SdkRadio className={className} disabled={isDisabled} value={value}>
+			{children}
+		</SdkRadio>
 	);
 }
