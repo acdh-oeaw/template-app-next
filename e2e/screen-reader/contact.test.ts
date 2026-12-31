@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 
 import { waitForHydration } from "#/e2e/hydration.ts";
-import { listen, test } from "#/e2e/screen-reader/nvda.ts";
+import { pressEnter, test } from "#/e2e/screen-reader/nvda.ts";
 
 test.describe("contact form", () => {
 	test("announces errors from the server, and the invalid field", async ({ page, nvda }) => {
@@ -16,13 +16,10 @@ test.describe("contact form", () => {
 		await main.getByRole("textbox", { name: "Email address" }).fill("ada@example.com");
 		await main.getByRole("textbox", { name: "Message" }).fill("Hello!");
 		await button.focus();
-		const getSpoken = await listen(nvda, () => page.keyboard.press("Enter"));
+		const spoken = await pressEnter(nvda);
 
 		await expect(main.getByRole("textbox", { name: "Name" })).toHaveAttribute("aria-invalid", "true");
-		await expect.poll(getSpoken, { timeout: 10_000 }).toMatch(/please correct the highlighted fields/i);
-
-		await main.getByRole("textbox", { name: "Name" }).focus();
-		await nvda.perform(nvda.keyboardCommands.reportCurrentFocus);
-		await expect.poll(getSpoken, { timeout: 10_000 }).toMatch(/^(?=.*name)(?=.*invalid entry)(?=.*enter your name)/im);
+		expect(spoken).toMatch(/please correct the highlighted fields/i);
+		expect(spoken).toMatch(/name, .*invalid entry.*enter your name/i);
 	});
 });

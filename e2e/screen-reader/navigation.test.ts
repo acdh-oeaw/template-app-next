@@ -1,17 +1,15 @@
 import { expect } from "@playwright/test";
 
 import { waitForHydration } from "#/e2e/hydration.ts";
-import { listen, test } from "#/e2e/screen-reader/nvda.ts";
+import { pressEnter, test } from "#/e2e/screen-reader/nvda.ts";
 
 test.describe("navigation", () => {
 	test("announces landmarks", async ({ page, nvda }) => {
 		await page.goto("/en");
 		await nvda.navigateToWebContent();
 
-		const getSpoken = await listen(nvda, () =>
-			nvda.navigateNextLandmarkUntil(/content ?info/i, { maxNavigationAttempts: 10 }),
-		);
-		const spoken = await getSpoken();
+		await nvda.navigateNextLandmarkUntil(/content ?info/i, { maxNavigationAttempts: 10 });
+		const spoken = (await nvda.spokenPhraseLog()).join("\n");
 
 		expect(spoken).toMatch(/\bmain, navigation landmark/i);
 		expect(spoken).toMatch(/\blanguage, navigation landmark/i);
@@ -25,10 +23,10 @@ test.describe("navigation", () => {
 		/** The first element of the page, where NVDA starts to read. */
 		expect(await nvda.lastSpokenPhrase()).toMatch(/skip to main content/i);
 
-		const getSpoken = await listen(nvda, () => nvda.act());
+		const spoken = await pressEnter(nvda);
 
 		await expect(page.getByRole("main")).toBeFocused();
-		await expect.poll(getSpoken, { timeout: 10_000 }).toMatch(/main landmark/i);
+		expect(spoken).toMatch(/main landmark/i);
 	});
 
 	test("announces the new page after a client navigation", async ({ page, nvda }) => {
@@ -37,9 +35,9 @@ test.describe("navigation", () => {
 		await nvda.navigateToWebContent();
 
 		await nvda.navigateNextLinkUntil(/accessibility statement/i, { maxNavigationAttempts: 30 });
-		const getSpoken = await listen(nvda, () => nvda.act());
+		const spoken = await pressEnter(nvda);
 
 		await expect(page.getByRole("heading", { level: 1, name: "Accessibility statement" })).toBeVisible();
-		await expect.poll(getSpoken, { timeout: 10_000 }).toMatch(/^accessibility statement$/im);
+		expect(spoken).toMatch(/accessibility statement acdh app/i);
 	});
 });
