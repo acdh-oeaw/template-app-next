@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, InputEvent, ReactNode } from "react";
 import { Input as AriaInput } from "react-aria-components/Input";
 import { TextArea as AriaTextArea } from "react-aria-components/TextArea";
 import { TextField as AriaTextField } from "react-aria-components/TextField";
@@ -27,14 +27,50 @@ export function TextField(props: Readonly<TextFieldProps>): ReactNode {
 /** The field sets these. */
 type FieldAttribute = "defaultValue" | "disabled" | "name" | "onChange" | "required" | "type" | "value";
 
+/**
+ * React Aria only clears errors on the native `change` event, when the field loses focus. This moves a button away from
+ * the pointer that presses it, so the click is lost. Clear an error while typing instead, but only once the value is
+ * valid, because screen readers read a message that changes after each character. Errors from the server, which are
+ * custom errors, clear with the first change, because only the server can check the value again.
+ *
+ * @see {@link https://github.com/adobe/react-spectrum/issues/6983}
+ */
+function clearCorrectedError(element: HTMLInputElement | HTMLTextAreaElement): void {
+	const { customError, valid } = element.validity;
+
+	if (element.getAttribute("aria-invalid") === "true" && (valid || customError)) {
+		element.dispatchEvent(new Event("change"));
+	}
+}
+
 type InputProps = Omit<ComponentProps<"input">, FieldAttribute>;
 
 export function Input(props: Readonly<InputProps>): ReactNode {
-	return <AriaInput {...props} />;
+	const { onInput, ...rest } = props;
+
+	return (
+		<AriaInput
+			{...rest}
+			onInput={(event: InputEvent<HTMLInputElement>) => {
+				onInput?.(event);
+				clearCorrectedError(event.currentTarget);
+			}}
+		/>
+	);
 }
 
 type TextAreaProps = Omit<ComponentProps<"textarea">, FieldAttribute>;
 
 export function TextArea(props: Readonly<TextAreaProps>): ReactNode {
-	return <AriaTextArea {...props} />;
+	const { onInput, ...rest } = props;
+
+	return (
+		<AriaTextArea
+			{...rest}
+			onInput={(event: InputEvent<HTMLTextAreaElement>) => {
+				onInput?.(event);
+				clearCorrectedError(event.currentTarget);
+			}}
+		/>
+	);
 }

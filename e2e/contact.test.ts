@@ -37,6 +37,84 @@ test.describe("contact form", () => {
 		await expect(page.getByRole("main").getByRole("textbox", { name: "Message" })).toHaveValue("Hello!");
 	});
 
+	test("clears an error from the server with the first change", async ({ page }) => {
+		await gotoHydrated(page);
+		await fillForm(page, { name: "   ", email: "ada@example.com", message: "Hello!" });
+		await page.getByRole("main").getByRole("button", { name: "Send" }).click();
+
+		const name = page.getByRole("main").getByRole("textbox", { name: "Name" });
+		await expect(name).toHaveAttribute("aria-invalid", "true");
+
+		await name.focus();
+		await page.keyboard.type("A");
+		await expect(name).not.toHaveAttribute("aria-invalid", "true");
+		await expect(name).toBeFocused();
+	});
+
+	test("focuses the field when submitting an unchanged error from the server again", async ({ page }) => {
+		await gotoHydrated(page);
+		await fillForm(page, { name: "   ", email: "ada@example.com", message: "Hello!" });
+		const main = page.getByRole("main");
+		await main.getByRole("button", { name: "Send" }).click();
+		await expect(main.getByRole("textbox", { name: "Name" })).toHaveAttribute("aria-invalid", "true");
+
+		const requests: Array<string> = [];
+		page.on("request", (request) => {
+			if (request.method() === "POST") {
+				requests.push(request.url());
+			}
+		});
+		await main.getByRole("button", { name: "Send" }).click();
+
+		await expect(main.getByRole("textbox", { name: "Name" })).toBeFocused();
+		await expect(main.getByRole("textbox", { name: "Name" })).toHaveAccessibleDescription("Enter your name.");
+		expect(requests).toStrictEqual([]);
+	});
+
+	test("clears the error of a field once it is corrected, without changing the message before", async ({ page }) => {
+		await gotoHydrated(page);
+		const main = page.getByRole("main");
+		await main.getByRole("button", { name: "Send" }).click();
+
+		const email = main.getByRole("textbox", { name: "Email address" });
+		await expect(email).toHaveAttribute("aria-invalid", "true");
+		const message = await email.evaluate((input: HTMLInputElement) => input.validationMessage);
+		await expect(email).toHaveAccessibleDescription(message);
+
+		await email.focus();
+		await page.keyboard.type("ada");
+		await expect(email).toHaveAttribute("aria-invalid", "true");
+		/** Screen readers read a message that changes after each character, even though the browser has another one. */
+		await expect(email).toHaveAccessibleDescription(message);
+		await expect(email).not.toHaveJSProperty("validationMessage", message);
+
+		await page.keyboard.type("@example");
+		await expect(email).not.toHaveAttribute("aria-invalid", "true");
+
+		/** Not valid until the next character, but this is not an error yet. */
+		await page.keyboard.type(".");
+		await expect(email).not.toHaveJSProperty("validationMessage", "");
+		await expect(email).not.toHaveAttribute("aria-invalid", "true");
+
+		await page.keyboard.type("com");
+		await expect(email).not.toHaveAttribute("aria-invalid", "true");
+		await expect(email).toBeFocused();
+	});
+
+	/** When errors only clear on blur, pressing the button moves it away from the pointer, and the click is lost. */
+	test("sends with the first click after correcting errors", async ({ page }) => {
+		await gotoHydrated(page);
+		const main = page.getByRole("main");
+		await main.getByRole("button", { name: "Send" }).click();
+		await expect(main.getByRole("textbox", { name: "Message" })).toHaveAttribute("aria-invalid", "true");
+
+		await fillForm(page, { name: "   ", email: "ada@example.com", message: "Hello!" });
+		await main.getByRole("button", { name: "Send" }).click();
+
+		/** From the server, so the form was sent. */
+		await expect(main.getByRole("alert")).toHaveText("Please correct the highlighted fields. Enter your name.");
+	});
+
 	test.describe("with Mailpit as smtp server", () => {
 		test.beforeAll(async ({ request }) => {
 			await assertMailpitIsRunning(request);

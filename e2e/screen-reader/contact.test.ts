@@ -17,7 +17,7 @@ test.describe("contact form", () => {
 		/** Submits the form too, but focus is not on the button. */
 		await main.getByRole("textbox", { name: "Email address" }).focus();
 
-		expect(await pressEnter(nvda)).toMatch(/please correct the highlighted fields\. enter your name\./i);
+		expect(await pressEnter(nvda)).toMatch(/please correct the highlighted fields\. enter your name\.$/i);
 
 		/** The browser does not submit the form again while the field has an error, so React Aria focuses the field. */
 		expect(await pressEnter(nvda)).toMatch(/name, .*invalid entry.*enter your name/i);
