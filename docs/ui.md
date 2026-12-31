@@ -31,6 +31,10 @@ end-to-end tests check:
 - An error clears while typing, as soon as the value is valid, not when the field loses focus, because then the layout
   shifts while a button is pressed. An error from the server clears with the first change
 - The message of an error does not change while typing, because screen readers read it again after each character
+- After an error is corrected, the field does not show another one until it loses focus, or the form is submitted
+- Submitting a form again with an unchanged error from the server focuses the field, and sends no request
+- The components do not announce errors. Focus moves to the field, which has the error as its description, or the app
+  announces them, like `<ActionErrorAlert>` for errors from the server. Otherwise they are read twice
 
 ## Replacing React Aria
 

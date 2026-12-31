@@ -51,6 +51,26 @@ test.describe("contact form", () => {
 		await expect(name).toBeFocused();
 	});
 
+	test("focuses the field when submitting an unchanged error from the server again", async ({ page }) => {
+		await gotoHydrated(page);
+		await fillForm(page, { name: "   ", email: "ada@example.com", message: "Hello!" });
+		const main = page.getByRole("main");
+		await main.getByRole("button", { name: "Send" }).click();
+		await expect(main.getByRole("textbox", { name: "Name" })).toHaveAttribute("aria-invalid", "true");
+
+		const requests: Array<string> = [];
+		page.on("request", (request) => {
+			if (request.method() === "POST") {
+				requests.push(request.url());
+			}
+		});
+		await main.getByRole("button", { name: "Send" }).click();
+
+		await expect(main.getByRole("textbox", { name: "Name" })).toBeFocused();
+		await expect(main.getByRole("textbox", { name: "Name" })).toHaveAccessibleDescription("Enter your name.");
+		expect(requests).toStrictEqual([]);
+	});
+
 	test("clears the error of a field once it is corrected, without changing the message before", async ({ page }) => {
 		await gotoHydrated(page);
 		const main = page.getByRole("main");
@@ -68,7 +88,15 @@ test.describe("contact form", () => {
 		await expect(email).toHaveAccessibleDescription(message);
 		await expect(email).not.toHaveJSProperty("validationMessage", message);
 
-		await page.keyboard.type("@example.com");
+		await page.keyboard.type("@example");
+		await expect(email).not.toHaveAttribute("aria-invalid", "true");
+
+		/** Not valid until the next character, but this is not an error yet. */
+		await page.keyboard.type(".");
+		await expect(email).not.toHaveJSProperty("validationMessage", "");
+		await expect(email).not.toHaveAttribute("aria-invalid", "true");
+
+		await page.keyboard.type("com");
 		await expect(email).not.toHaveAttribute("aria-invalid", "true");
 		await expect(email).toBeFocused();
 	});
