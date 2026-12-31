@@ -202,8 +202,8 @@ The chart and `deploy.sh` expect these in the cluster:
 - `className`: `traefik` works for every host. `traefik-proxy-protocol` forwards the addresses of clients, but the proxy in
   front of the cluster must send the host there. Otherwise the url responds with a 404 page of the cluster, and
   cert-manager gets no certificate, so ask the administrators of the cluster first. With `traefik`, the app sees the
-  address of a proxy instead, so all clients share one limit when rate limiting by address, like in the contact form. After
-  changing the class of an existing deployment, delete its certificate with
+  address of a proxy instead, so [rate limits by address](#rate-limiting) must stay off. After changing the class of an
+  existing deployment, delete its certificate with
   `kubectl delete certificate <name>-tls -n <namespace>`, so that cert-manager recreates it with the new class. Otherwise
   renewals can fail, which only shows when the old certificate expires
 - `tls`: with `terminatedBy: "cluster"`, cert-manager requests a certificate from `certIssuer`, which is `acdh-prod` for
@@ -412,14 +412,6 @@ In GitHub Actions, [`.github/actions/build-image`](../.github/actions/build-imag
 
 Server variables that are only read at runtime are passed to the container, not to `docker build`.
 
-Rate limiting finds the client address in the `x-forwarded-for` header, so set `TRUSTED_PROXY_COUNT` to the number of
-reverse proxies in front of the app, like `1` behind a Kubernetes ingress. Otherwise clients can choose their address.
-Deployments set it in `configs/deployments.ts`.
-
-On the ACDH cluster, use `1` with `traefik-proxy-protocol`, although there is another proxy in front of the cluster:
-Traefik replaces the `x-forwarded-for` header of the client, so it only has one address. With a higher number, the app
-finds no address, and rate limited actions fail.
-
 Search engines may not index the app unless `SEARCH_ENGINE_INDEXING` is `allowed`: every response sets
 `x-robots-tag: noindex, nofollow`, and `robots.txt` leaves out the sitemap. `robots.txt` still allows crawling, because
 a crawler that may not fetch a page never sees its `noindex`, and can list the url when other sites link to it. Set it
@@ -430,6 +422,21 @@ To verify the app in Google Search Console, prefer a domain property, which is v
 change to the app. Without access to the DNS, add a url-prefix property, choose the HTML tag method, and set
 `GOOGLE_SITE_VERIFICATION` in `configs/deployments.ts` to the `content` of the tag. It is not a secret, because every
 page includes it. The build reads it, so it needs a new image. Keep it set, because Google checks it again regularly.
+
+## Rate limiting
+
+Rate limits by address, like the one of the contact form, are off by default, because with the ingress class `traefik`
+the app does not receive the addresses of clients, so all of them would share one limit. Limits by another key, like the
+id of a user, are always on. To turn on limits by address:
+
+1. Ask the administrators of the cluster whether the host can use the ingress class `traefik-proxy-protocol`
+2. After they approve, set `className: "traefik-proxy-protocol"` for the deployment in
+   [`configs/deployments.ts`](../configs/deployments.ts), see [Ingress](#ingress) for what to do when it already exists
+3. Set `TRUSTED_PROXY_COUNT: "1"` in its `env`. This is the number of reverse proxies that append to the
+   `x-forwarded-for` header. It is `1` on the ACDH cluster, although there is another proxy in front of it, because
+   Traefik replaces the header of the client, so it only has one address. With a higher number than there are addresses,
+   the app finds none, and rate limited actions fail
+4. Deploy, and check that the app receives the addresses of clients in `x-forwarded-for`, and not the one of a proxy
 
 The default store of rate limiters is in memory, so each replica counts on its own. With several replicas, use a
 shared store, like Valkey, see `RateLimitStore` in [`lib/rate-limit/rate-limiter.ts`](../lib/rate-limit/rate-limiter.ts).

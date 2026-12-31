@@ -12,8 +12,15 @@ import type { ServerActionContext } from "#/lib/server-actions/create-server-act
 /**
  * Throws an `ActionError` when the client exceeded the limit, so call it in `guard`. The key defaults to the address of
  * the client. Pass another key, like the id of the user after authorization, to limit each user instead.
+ *
+ * Without a trusted proxy, the address of the client is not known, so only calls with a key are limited. Otherwise all
+ * clients could share one limit, and lock each other out.
  */
 export async function rateLimit(context: ServerActionContext, limiter: RateLimiter, key?: string): Promise<void> {
+	if (key == null && env.TRUSTED_PROXY_COUNT === 0) {
+		return;
+	}
+
 	const result = await limiter.consume(key ?? (await getClientKey()));
 
 	if (result.status === "limited") {

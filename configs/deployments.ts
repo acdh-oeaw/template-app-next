@@ -27,7 +27,7 @@ export interface Deployment {
 	ingress: {
 		/** `restricted` when GitHub cannot reach the app, like behind a login, so deploying does not check its url. */
 		access: "public" | "restricted";
-		/** Only `traefik-proxy-protocol` forwards the addresses of clients, which rate limiting by address needs. */
+		/** Only `traefik-proxy-protocol` forwards the addresses of clients, which `TRUSTED_PROXY_COUNT` needs. */
 		className: "traefik" | "traefik-proxy-protocol";
 		/** Take precedence over the annotations of the chart. */
 		annotations?: Record<string, string>;
@@ -119,7 +119,6 @@ export const deployments = {
 		env: {
 			NEXT_PUBLIC_APP_BASE_URL: "https://template-app-next.acdh-dev.oeaw.ac.at",
 			OTEL_SERVICE_NAME: "template-app-next",
-			TRUSTED_PROXY_COUNT: "1",
 		},
 	},
 	/** Not in the namespace of production, so that nothing that cleans up here can affect it. */
@@ -135,7 +134,6 @@ export const deployments = {
 		env: {
 			NEXT_PUBLIC_APP_BASE_URL: "https://template-app-next-development.acdh-dev.oeaw.ac.at",
 			OTEL_SERVICE_NAME: "template-app-next-development",
-			TRUSTED_PROXY_COUNT: "1",
 			TYPESENSE_COLLECTION: "template-app-next-development",
 		},
 	},
@@ -163,7 +161,6 @@ export function createPreviewDeployment(pullRequest: number): Deployment {
 		env: {
 			NEXT_PUBLIC_APP_BASE_URL: `https://${id}.acdh-dev.oeaw.ac.at`,
 			OTEL_SERVICE_NAME: id,
-			TRUSTED_PROXY_COUNT: "1",
 			TYPESENSE_COLLECTION: id,
 		},
 	};

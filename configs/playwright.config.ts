@@ -70,6 +70,8 @@ export default defineConfig({
 				NEXT_PUBLIC_MATOMO_BASE_URL: matomoBaseUrl,
 				NEXT_PUBLIC_MATOMO_ID: matomoSiteId,
 				PORT: String(port),
+				/** Turns on rate limiting by address. Tests set the address in `x-forwarded-for`. */
+				TRUSTED_PROXY_COUNT: "1",
 				TYPESENSE_COLLECTION: searchCollection,
 			},
 			url: baseURL,

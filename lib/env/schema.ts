@@ -57,7 +57,7 @@ export const serverEnvSchema = v.object({
 			v.digits(),
 			v.transform(Number),
 			v.description(
-				"Number of reverse proxies in front of the app that append to the `x-forwarded-for` header, used to find the client address for rate limiting. Without a trusted proxy, clients can choose their address.",
+				"Number of reverse proxies in front of the app that append to the `x-forwarded-for` header, used to find the client address for rate limiting. With 0, rate limits by address are off, because the client address is not known.",
 			),
 		),
 		"0",

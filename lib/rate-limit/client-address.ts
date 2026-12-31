@@ -3,16 +3,16 @@ import { isIPv4, isIPv6 } from "node:net";
 /**
  * The address of the client, from the `x-forwarded-for` header. Each proxy appends the address it received the request
  * from, so the entry `trustedProxyCount` from the end was added by the outermost trusted proxy, and entries before it
- * can be chosen by the client. Next.js sets the header to the address of the connection only when it is missing, so
- * without a trusted proxy a client can choose its address.
+ * can be chosen by the client. Without a trusted proxy, a client can choose all of them, so there is no address to
+ * use.
  */
 export function getClientAddress(forwardedFor: string | null, trustedProxyCount: number): string | null {
-	if (forwardedFor == null) {
+	if (forwardedFor == null || trustedProxyCount < 1) {
 		return null;
 	}
 
 	const entries = forwardedFor.split(",").map((entry) => entry.trim());
-	const address = entries.at(-Math.max(trustedProxyCount, 1));
+	const address = entries.at(-trustedProxyCount);
 
 	return address == null || address === "" ? null : address;
 }
