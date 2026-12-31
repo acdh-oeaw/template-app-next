@@ -26,6 +26,11 @@ are the sharp edges, grouped by the layer that could resolve them.
   detail of React Aria that belongs behind it?
 - `Radio` is a `<button role="radio">`, not a label around an input. Both fit the interface, but css or tests that expect
   an `<input>` do not
+- After an error is corrected, UI SDK shows an error again while typing, like for `a@b.` on the way to `a@b.at`, and
+  announces it. React Aria waits until the field loses focus. Not resolved here: the library only hides an error with
+  `invalid={false}`, and going back resets whether it shows errors at all
+- UI SDK announces field errors itself, React Aria does not. The app announces those from the server with
+  `ActionErrorAlert`, so with UI SDK they are read twice. Either the ui layer announces errors, or the app does
 - After a server error, React Aria blocks submitting the unchanged form, and focuses the field. Here it is submitted again
 
 ## Styles
@@ -52,7 +57,9 @@ are the sharp edges, grouped by the layer that could resolve them.
 Differences in behavior that types do not show. Both implementations pass the new tests.
 
 - When errors clear was not specified. React Aria cleared them on blur, which moved the "Send" button away from the
-  pointer, so the first click after correcting errors was lost. They now clear while typing: #146
+  pointer, so the first click after correcting errors was lost. They now clear while typing, once the value is valid: #146
+- UI SDK updates the message of an error while typing, and NVDA read a full sentence, twice, after each character. The
+  message now stays the same until the field is validated again: #146
 - The focused option of the color scheme switcher had no visible focus indicator with React Aria, because it is on a
   visually hidden input. A focus indicator is now part of what `Radio` provides: #147
 

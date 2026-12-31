@@ -21,7 +21,7 @@ interface ValidationMessageProps {
  * message after each character.
  */
 function ValidationMessage(props: Readonly<ValidationMessageProps>): ReactNode {
-	const [message] = useState(props.message);
+	const [message, _setMessage] = useState(props.message);
 
 	return message;
 }
