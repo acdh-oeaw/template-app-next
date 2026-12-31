@@ -35,9 +35,11 @@ jobs:
       }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
-    # shared with deleting the preview. not cancelled, because that can stop a deployment halfway.
+    # shared with deleting the preview. not cancelled, because that can stop a deployment halfway. all jobs wait, because
+    # by default a new one replaces the one that waits, which can be the one that deletes the preview.
     concurrency:
       group: preview-${{ github.event.pull_request.number }}
+      queue: max
     environment:
       name: preview
       url: ${{ steps.env.outputs.base-url }}
@@ -49,32 +51,36 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       PULL_REQUEST: ${{ github.event.pull_request.number }}
     steps:
-      # the pull request can be closed while this job waits, and then nothing would delete the preview until the night.
+      # the pull request can be closed while this job waits, and then nothing would delete the preview until the night. it
+      # can also get new commits, which must not be replaced, like when an old run is repeated, or approved late.
       - id: status
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          is_active="$(
-            gh pr view "$PULL_REQUEST" --json state,labels |
-              jq --arg label "$LABEL" '.state == "OPEN" and any(.labels[]; .name == $label)'
+          is_current="$(
+            gh pr view "$PULL_REQUEST" --json state,labels,headRefOid |
+              jq --arg label "$LABEL" --arg sha "$HEAD_SHA" \
+                '.state == "OPEN" and any(.labels[]; .name == $label) and .headRefOid == $sha'
           )"
-          echo "is-active=$is_active" >> "$GITHUB_OUTPUT"
+          echo "is-current=$is_current" >> "$GITHUB_OUTPUT"
 
-      - if: ${{ steps.status.outputs.is-active == 'true' }}
+      - if: ${{ steps.status.outputs.is-current == 'true' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - if: ${{ steps.status.outputs.is-active == 'true' }}
+      - if: ${{ steps.status.outputs.is-current == 'true' }}
         uses: ./.github/actions/setup
 
       - id: env
-        if: ${{ steps.status.outputs.is-active == 'true' }}
+        if: ${{ steps.status.outputs.is-current == 'true' }}
         env:
           DEPLOY_SECRETS: ${{ toJSON(secrets) }}
           DEPLOY_VARIABLES: ${{ toJSON(vars) }}
         run: bun run env:deploy --pull-request "$PULL_REQUEST" --out-dir "$RUNNER_TEMP/env"
 
       - id: image
-        if: ${{ steps.status.outputs.is-active == 'true' }}
+        if: ${{ steps.status.outputs.is-current == 'true' }}
         uses: ./.github/actions/build-image
         with:
           dotenv-file: ${{ steps.env.outputs.build-env-file }}
@@ -83,7 +89,7 @@ jobs:
           provenance: "false"
           tag-prefix: pr-${{ github.event.pull_request.number }}-
 
-      - if: ${{ steps.status.outputs.is-active == 'true' }}
+      - if: ${{ steps.status.outputs.is-current == 'true' }}
         uses: ./.github/actions/deploy
         with:
           env-file: ${{ steps.env.outputs.runtime-env-file }}
@@ -93,7 +99,7 @@ jobs:
           values-file: ${{ steps.env.outputs.values-file }}
 
       # once, because GitHub only links the latest deployment of an environment, which all previews share.
-      - if: ${{ steps.status.outputs.is-active == 'true' }}
+      - if: ${{ steps.status.outputs.is-current == 'true' }}
         env:
           BASE_URL: ${{ steps.env.outputs.base-url }}
         run: |
@@ -161,6 +167,7 @@ jobs:
         pull-request: ${{ fromJSON(needs.find.outputs.pull-requests) }}
     concurrency:
       group: preview-${{ matrix.pull-request }}
+      queue: max
     permissions:
       contents: read
       packages: write
