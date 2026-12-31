@@ -1,3 +1,4 @@
+import { clsx } from "clsx/lite";
 import type { ComponentProps, ReactNode } from "react";
 
 interface IconButtonProps extends Omit<
@@ -18,7 +19,7 @@ export function IconButton(props: Readonly<IconButtonProps>): ReactNode {
 
 	return (
 		// oxlint-disable-next-line react/button-has-type -- the prop only allows valid types
-		<button {...rest} className={`touch-area relative cursor-pointer ${className ?? ""}`} type={type}>
+		<button {...rest} className={clsx("touch-area relative cursor-pointer", className)} type={type}>
 			<span aria-hidden={true}>{children}</span>
 			<span className="sr-only">{label}</span>
 		</button>
