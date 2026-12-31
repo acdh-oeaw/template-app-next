@@ -23,13 +23,15 @@ const imprintBaseUrl = `http://localhost:${String(imprintPort)}/`;
 const isCI = process.env.CI === "true";
 /** Only a server on a port that was set explicitly is known to be a test server of this app. */
 const reuseExistingServer = !isCI && pinnedPort != null;
+/** Set by `scripts/e2e-docker.ts`, which ci also uses. */
+const isPlaywrightContainer = process.env.PLAYWRIGHT_CONTAINER === "true";
 
 export default defineConfig({
 	testDir: "../e2e",
 	outputDir: "../test-results",
 	snapshotPathTemplate: "{testDir}/snapshots/{testFilePath}-snapshots/{arg}-{projectName}-{platform}{ext}",
-	/** Snapshots differ between machines, so baselines are only created and compared on the ci runner. */
-	ignoreSnapshots: !isCI,
+	/** Snapshots differ between machines, so baselines are only created and compared in the container image. */
+	ignoreSnapshots: !isPlaywrightContainer,
 	updateSnapshots: "none",
 
 	fullyParallel: true,
