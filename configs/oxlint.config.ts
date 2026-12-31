@@ -212,6 +212,7 @@ const config = {
 				fromRoot("scripts/env-deploy.ts"),
 				fromRoot("scripts/env-sync.ts"),
 				fromRoot("scripts/e2e-docker.ts"),
+				fromRoot("scripts/search-delete.ts"),
 				fromRoot("scripts/search-index.ts"),
 			],
 			rules: {

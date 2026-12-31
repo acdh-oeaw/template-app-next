@@ -72,7 +72,7 @@ are in Docker volumes, so the first run takes longer. The container uses the net
 which needs to be [enabled in Docker Desktop](https://docs.docker.com/engine/network/drivers/host/#docker-desktop).
 
 Without Docker, push the branch, then run the following command with the [GitHub CLI](https://cli.github.com) installed.
-It runs the workflow with `update-snapshots`, waits for it, and replaces `e2e/snapshots/` with the result for you to
+It runs the workflow with `update-snapshots`, waits for it, and updates `e2e/snapshots/` with the result for you to
 review and commit.
 
 ```sh

@@ -1,5 +1,5 @@
 diff --git a/.github/workflows/validate.yaml b/.github/workflows/validate.yaml
-index 1f53643..44b3079 100644
+index c933ae7..b8dac63 100644
 --- a/.github/workflows/validate.yaml
 +++ b/.github/workflows/validate.yaml
 @@ -71,6 +71,10 @@ jobs:
@@ -12,7 +12,7 @@ index 1f53643..44b3079 100644
 +              NEXT_PUBLIC_APP_BASE_URL: http://localhost:3000
  
    e2e:
-     name: End-to-end tests (${{ matrix.feature }})
+     name: End-to-end tests (${{ matrix.feature }}, ${{ matrix.browser }})
 diff --git a/.gitignore b/.gitignore
 index 754dfcf..aaf7fe2 100644
 --- a/.gitignore
@@ -28,7 +28,7 @@ index 754dfcf..aaf7fe2 100644
  .DS_Store
  .idea/
 diff --git a/AGENTS.md b/AGENTS.md
-index 7c6b095..3539f4d 100644
+index 72e76da..a6bb66a 100644
 --- a/AGENTS.md
 +++ b/AGENTS.md
 @@ -65,6 +65,13 @@ Pages that only the end-to-end tests need, like one that uses a convention no pa

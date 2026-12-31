@@ -95,6 +95,7 @@ export const features = {
 			"e2e/search.test.ts",
 			"e2e/search.ts",
 			"lib/typesense/",
+			"scripts/search-delete.ts",
 			"scripts/search-index.ts",
 			"services/search/",
 		],
@@ -102,12 +103,12 @@ export const features = {
 		composeServices: ["typesense"],
 		steps: [
 			"Remove the Typesense variables from the `e2e` job in `.github/workflows/validate.yaml`.",
-			"Remove the `search:index` script from `package.json`, and `scripts/search-index.ts` from the overrides in `configs/oxlint.config.ts`.",
+			"Remove the `search:index` script from `package.json`, and `scripts/search-delete.ts` and `scripts/search-index.ts` from the overrides in `configs/oxlint.config.ts`.",
 			"Remove the search link from the expected links in `e2e/navigation.test.ts`, and the `/en/search` pages from `e2e/accessibility.test.ts`.",
 			"Remove the `typesense` volume from `docker/compose.yaml`.",
-			"Remove `createSearchIndexCronJob()`, and the `extraResources` that use it, from `configs/deployments.ts`.",
+			"Remove `createSearchIndexCronJob()` and `createSearchDeleteCronJob()`, and the `extraResources` that use it, from `configs/deployments.ts`.",
 			"Remove the Typesense section from `AGENTS.md`.",
-			"Remove `scripts/search-index.ts` from `Dockerfile` and `.dockerignore`. Also remove the `COPY` of `jobs/` from `Dockerfile`, unless another script is bundled into it.",
+			"Remove `scripts/search-delete.ts` and `scripts/search-index.ts` from `Dockerfile` and `.dockerignore`. Also remove the `COPY` of `jobs/` from `Dockerfile`, unless another script is bundled into it.",
 		],
 	},
 } satisfies Record<string, Feature>;

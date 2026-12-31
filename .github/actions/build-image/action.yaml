@@ -12,6 +12,13 @@ inputs:
     description: Whether to push the image. Set `false` to only check that it builds.
     default: "true"
 
+  provenance:
+    description: Value for the input with the same name of `docker/build-push-action`, whose default applies without it.
+    default: ""
+  tag-prefix:
+    description: Prefix of the image tag, to find images by.
+    default: ""
+
 outputs:
   image:
     description: Image reference with the digest, when it was pushed.
@@ -49,9 +56,10 @@ runs:
       uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
       with:
         context: .
+        provenance: ${{ inputs.provenance }}
         push: ${{ inputs.push }}
         # environments build different images of the same commit, so the commit is not a unique tag.
-        tags: ${{ steps.config.outputs.name }}:${{ steps.config.outputs.deployment-id }}
+        tags: ${{ steps.config.outputs.name }}:${{ inputs.tag-prefix }}${{ steps.config.outputs.deployment-id }}
         labels: |
           org.opencontainers.image.revision=${{ github.sha }}
           org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
