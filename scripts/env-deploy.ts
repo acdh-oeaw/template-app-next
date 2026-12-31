@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 
 import * as v from "valibot";
 
-import { type Deployment, deployments, getChartValues } from "#/configs/deployments.ts";
+import { createPreviewDeployment, type Deployment, deployments, getChartValues } from "#/configs/deployments.ts";
 import { type EnvValues, selectDeployEnv, serializeDotenv } from "#/lib/env/deploy.ts";
 import { EnvError } from "#/lib/env/parse.ts";
 
@@ -23,16 +23,26 @@ function parseValues(key: string, input: string | undefined): EnvValues {
 
 const { values } = parseArgs({
 	args: Bun.argv.slice(2),
-	options: { environment: { type: "string" }, "out-dir": { type: "string" } },
+	options: { environment: { type: "string" }, "out-dir": { type: "string" }, "pull-request": { type: "string" } },
 });
 
-const environment = v.parse(
-	v.picklist(Object.keys(deployments) as Array<keyof typeof deployments>),
-	values.environment,
-);
-const outDir = v.parse(v.string(), values["out-dir"]);
+/** Either the environment, or the pull request to preview. */
+function getDeployment(environment: string | undefined, pullRequest: string | undefined): Deployment {
+	if (environment != null && pullRequest != null) {
+		throw new Error("Pass either `--environment` or `--pull-request`.");
+	}
 
-const deployment: Deployment = deployments[environment];
+	if (pullRequest != null) {
+		return createPreviewDeployment(
+			v.parse(v.pipe(v.string(), v.digits(), v.toNumber(), v.integer(), v.minValue(1)), pullRequest),
+		);
+	}
+
+	return deployments[v.parse(v.picklist(Object.keys(deployments) as Array<keyof typeof deployments>), environment)];
+}
+
+const outDir = v.parse(v.string(), values["out-dir"]);
+const deployment = getDeployment(values.environment, values["pull-request"]);
 
 try {
 	const env = selectDeployEnv([

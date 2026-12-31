@@ -33,6 +33,10 @@ every night and once after each deployment, so that a new deployment, or one wit
 schedule. The `Dockerfile` bundles [`scripts/search-index.ts`](../../scripts/search-index.ts) for it, because the image only
 contains the Next.js server. Until the collection exists, the page says that the search index is not available yet.
 
+[Previews](../deployment.md#previews-of-pull-requests) have their own collection. When a preview is deleted,
+`createSearchDeleteCronJob()` deletes the collection and its alias, with
+[`scripts/search-delete.ts`](../../scripts/search-delete.ts).
+
 The end-to-end tests index their own documents into a separate alias, with the suffix `-e2e`, in
 [`e2e/search.setup.ts`](../../e2e/search.setup.ts), so start Typesense before `bun run test:e2e`.
 
@@ -54,11 +58,17 @@ index='["collections:list", "collections:create", "collections:delete", "documen
 
 create_key "template-app-next production, search" "$search" "template-app-next"
 create_key "template-app-next production, index" "$index" "template-app-next(_[0-9]+)?"
-create_key "template-app-next development, search" "$search" "template-app-next-(development|pr-[0-9]+)"
-create_key "template-app-next development, index" "$index" "template-app-next-(development|pr-[0-9]+)(_[0-9]+)?"
+create_key "template-app-next development, search" "$search" "template-app-next-development"
+create_key "template-app-next development, index" "$index" "template-app-next-development(_[0-9]+)?"
+
+# previews also delete their alias
+index_preview="${index%]}, \"aliases:get\", \"aliases:delete\"]"
+
+create_key "template-app-next previews, search" "$search" "template-app-next-pr-[0-9]+"
+create_key "template-app-next previews, index" "$index_preview" "template-app-next-pr-[0-9]+(_[0-9]+)?"
 ```
 
-The expressions for development also match preview deployments, and none match collections of the other environment. A
+None of the expressions match collections of another environment. A
 prefix like `template-app-next.*` would. Typesense does not limit aliases to collections, so an index key can switch the
 alias of any app on the server. Keep it as safe as an admin key.
 
@@ -68,4 +78,6 @@ gh secret set TYPESENSE_SEARCH_API_KEY --env production
 gh secret set TYPESENSE_SEARCH_API_KEY --env development
 gh secret set TYPESENSE_INDEX_API_KEY --env production
 gh secret set TYPESENSE_INDEX_API_KEY --env development
+gh secret set TYPESENSE_SEARCH_API_KEY --env preview
+gh secret set TYPESENSE_INDEX_API_KEY --env preview
 ```

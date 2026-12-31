@@ -1,0 +1,37 @@
+name: Find stale previews
+description: Find previews in the cluster, and their images, whose pull request is closed or lost its label.
+
+inputs:
+  github-token:
+    description: Token with permission to read packages and pull requests.
+    required: true
+  kube-config:
+    description: Base64-encoded kubeconfig.
+    required: true
+  label:
+    description: Label of pull requests with a preview.
+    required: true
+  name-prefix:
+    description: Prefix of the names of previews, before the number of the pull request.
+    required: true
+  namespace:
+    description: Namespace of the previews.
+    required: true
+
+outputs:
+  pull-requests:
+    description: Json array with the numbers of the pull requests.
+    value: ${{ steps.find.outputs.pull-requests }}
+
+runs:
+  using: composite
+  steps:
+    - id: find
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        KUBE_CONFIG: ${{ inputs.kube-config }}
+        LABEL: ${{ inputs.label }}
+        NAME_PREFIX: ${{ inputs.name-prefix }}
+        NAMESPACE: ${{ inputs.namespace }}
+      run: '"$GITHUB_ACTION_PATH/find.sh"'

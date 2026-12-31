@@ -1,0 +1,38 @@
+name: Delete preview
+description: >-
+  Delete everything that the deploy action created for the preview of a pull request, after running its cronjobs with the
+  annotation `acdh.oeaw.ac.at/run-before-delete: "true"` once, and delete its images.
+
+inputs:
+  github-token:
+    description: Token with permission to write packages.
+    required: true
+  image-tag-prefix:
+    description: Images whose tags all start with this are deleted, like `pr-1-`.
+    required: true
+  kube-config:
+    description: Base64-encoded kubeconfig.
+    required: true
+  name:
+    description: Name of the deployment, which must end with `-pr-<number>`.
+    required: true
+  namespace:
+    description: Namespace of the deployment.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        KUBE_CONFIG: ${{ inputs.kube-config }}
+        NAME: ${{ inputs.name }}
+        NAMESPACE: ${{ inputs.namespace }}
+      run: '"$GITHUB_ACTION_PATH/delete.sh"'
+
+    # last, because the jobs that run before deleting need the image.
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        TAG_PREFIX: ${{ inputs.image-tag-prefix }}
+      run: '"$GITHUB_ACTION_PATH/delete-images.sh"'

@@ -42,7 +42,7 @@ RUN --mount=type=secret,id=dotenv,target=/app/.env.production.local,required=tru
 
 # scripts that jobs of the deployment run, like indexing, as single files, because the standalone output only contains
 # what `server.js` imports.
-RUN bun build ./scripts/search-index.ts --target bun --outdir ./jobs
+RUN bun build ./scripts/search-index.ts ./scripts/search-delete.ts --target bun --outdir ./jobs
 
 # serve
 FROM oven/bun:${BUN_VERSION}-alpine AS serve
