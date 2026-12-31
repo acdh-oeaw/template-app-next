@@ -72,4 +72,19 @@ test.describe("analytics", () => {
 			referrer: new URL("/en", baseURL).href,
 		});
 	});
+
+	test("waits for the title of a page that was not prefetched", async ({ page }) => {
+		await page.route("**/*", async (route) => {
+			const isPrefetch = "next-router-prefetch" in route.request().headers();
+			await (isPrefetch ? route.abort() : route.continue());
+		});
+		await page.goto("/en");
+		await expect.poll(async () => (await getPageViews(page)).length).toBe(1);
+
+		await page.getByRole("banner").getByRole("link", { name: "About" }).click();
+		await expect.poll(async () => (await getPageViews(page)).length).toBe(2);
+
+		const pageViews = await getPageViews(page);
+		expect(pageViews[1]!.title).toMatch(/^About/);
+	});
 });

@@ -9,6 +9,8 @@ declare global {
 
 let previousUrl: string | null = null;
 let previousRoute: string | null = null;
+/** Tracks the page view that still waits for its title. */
+let trackPending: (() => void) | null = null;
 
 /** Without cookies, so that no consent banner is needed. */
 export function initMatomo(baseUrl: string, siteId: string): void {
@@ -28,6 +30,35 @@ export function initMatomo(baseUrl: string, siteId: string): void {
 	script.async = true;
 	script.src = new URL("./matomo.js", baseUrl).href;
 	document.head.append(script);
+}
+
+/**
+ * Calls back with the title of the page. After a client navigation to a page that was not prefetched, Next.js removes
+ * the previous title before it adds the new one. Returns a function that stops waiting, and calls back without a
+ * title.
+ */
+function waitForTitle(callback: (title: string) => void): (() => void) | null {
+	if (document.title !== "") {
+		callback(document.title);
+		return null;
+	}
+
+	const observer = new MutationObserver(() => {
+		if (document.title !== "") {
+			finish();
+		}
+	});
+
+	function finish(title = document.title): void {
+		observer.disconnect();
+		callback(title);
+	}
+
+	observer.observe(document.head, { characterData: true, childList: true, subtree: true });
+
+	return () => {
+		finish("");
+	};
 }
 
 /**
@@ -51,12 +82,21 @@ export function trackPageView(route: string): void {
 	const url = new URL(window.location.href);
 	url.hash = "";
 
-	if (previousUrl != null) {
-		queue.push(["setReferrerUrl", previousUrl]);
-	}
-	queue.push(["setCustomUrl", url.href]);
-	queue.push(["setDocumentTitle", document.title]);
-	queue.push(["trackPageView"]);
+	/** The title is now the one of another page. */
+	trackPending?.();
+
+	const referrer = previousUrl;
+
+	trackPending = waitForTitle((title) => {
+		trackPending = null;
+
+		if (referrer != null) {
+			queue.push(["setReferrerUrl", referrer]);
+		}
+		queue.push(["setCustomUrl", url.href]);
+		queue.push(["setDocumentTitle", title]);
+		queue.push(["trackPageView"]);
+	});
 
 	previousUrl = url.href;
 	previousRoute = route;
