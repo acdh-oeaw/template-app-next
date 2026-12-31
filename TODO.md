@@ -163,7 +163,9 @@
   - [ ] Implement as a patch, replace the workaround in `components/locale-switcher/`, and add e2e tests
 - [ ] Pages
   - [x] Imprint, from the ACDH imprint service
-  - [ ] Accessibility declaration
+  - [ ] Accessibility statement: the page only has a heading. Follow
+        https://github.com/acdh-oeaw/template-app-nuxt/pull/132. Blocked until the legal department of the OEAW
+        (Rechtsabteilung) has advised on it, which we asked for by email
 - [ ] Text typed into a React Aria `TextField` before hydration seems to be lost (seen once in the server action e2e
       tests, which now wait for hydration). Reproduce on a slow connection, and check whether it affects other fields
 - [ ] Devcontainer, issue templates

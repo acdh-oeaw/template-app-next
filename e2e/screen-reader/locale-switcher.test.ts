@@ -28,6 +28,8 @@ test.describe("locale switcher", () => {
 
 		await expect(page.getByRole("heading", { level: 1, name: "Erklärung zur Barrierefreiheit" })).toBeVisible();
 		await expect.poll(() => getSpoken(nvda, start), { timeout: 10_000 }).toMatch(/Erklärung zur Barrierefreiheit/);
+		await expect(page.getByRole("link", { name: "Deutsch", exact: true })).toBeFocused();
+		await nvda.perform(nvda.keyboardCommands.reportCurrentFocus);
 		await expect
 			.poll(() => getSpoken(nvda, start), { timeout: 10_000 })
 			.toMatch(/^(?=.*deutsch)(?=.*link)(?=.*current page)/im);
