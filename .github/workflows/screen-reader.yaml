@@ -1,0 +1,64 @@
+name: Screen reader
+
+# not part of the validate workflow, and not a required check, because screen readers sometimes miss a key press.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  nvda:
+    name: NVDA
+    # only in the template, not in apps that are created from it.
+    if: ${{ github.repository == 'acdh-oeaw/template-app-next' }}
+    # nvda only runs on windows.
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      # `bun run env:sync` does not create `.env.local` in CI. the services are not started, so tests cannot use them.
+      NEXT_PUBLIC_APP_BASE_URL: http://localhost:3000
+      SERVICE_ID: "21966"
+      CONTACT_FORM_RECIPIENT: contact@example.com
+      EMAIL_FROM: noreply@example.com
+      EMAIL_SMTP_HOST: localhost
+      EMAIL_SMTP_PORT: "1025"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://localhost:4318
+      OTEL_SERVICE_NAME: template-app-next
+      TYPESENSE_INDEX_API_KEY: e2e
+      TYPESENSE_SEARCH_API_KEY: e2e
+      TYPESENSE_URL: http://localhost:8108
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      # changes settings of windows, so that nvda starts without prompts.
+      - run: bunx @guidepup/setup@0.30.0 setup --ci
+
+      - run: bunx @guidepup/setup@0.30.0 install nvda
+
+      - run: bun run test:e2e:screen-reader
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: screen-reader-report
+          path: playwright-report/
+          retention-days: 7

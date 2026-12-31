@@ -26,6 +26,8 @@ const reuseExistingServer = !isCI && pinnedPort != null;
 
 export default defineConfig({
 	testDir: "../e2e",
+	/** Need a screen reader, see `playwright-screen-reader.config.ts`. */
+	testIgnore: "screen-reader/**",
 	outputDir: "../test-results",
 	snapshotPathTemplate: "{testDir}/snapshots/{testFilePath}-snapshots/{arg}-{projectName}-{platform}{ext}",
 	/** Snapshots differ between machines, so baselines are only created and compared on the ci runner. */
