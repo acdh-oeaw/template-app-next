@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, InputEvent, ReactNode } from "react";
 import { Input as AriaInput } from "react-aria-components/Input";
 import { TextArea as AriaTextArea } from "react-aria-components/TextArea";
 import { TextField as AriaTextField } from "react-aria-components/TextField";
@@ -27,14 +27,44 @@ export function TextField(props: Readonly<TextFieldProps>): ReactNode {
 /** The field sets these. */
 type FieldAttribute = "defaultValue" | "disabled" | "name" | "onChange" | "required" | "type" | "value";
 
+/**
+ * React Aria only validates again on the native `change` event, when the field loses focus. Clear errors while typing
+ * instead, because removing them on blur moves a button away from the pointer that presses it, so the click is lost.
+ */
+function revalidate(element: HTMLInputElement | HTMLTextAreaElement): void {
+	if (element.getAttribute("aria-invalid") === "true") {
+		element.dispatchEvent(new Event("change"));
+	}
+}
+
 type InputProps = Omit<ComponentProps<"input">, FieldAttribute>;
 
 export function Input(props: Readonly<InputProps>): ReactNode {
-	return <AriaInput {...props} />;
+	const { onInput, ...rest } = props;
+
+	return (
+		<AriaInput
+			{...rest}
+			onInput={(event: InputEvent<HTMLInputElement>) => {
+				onInput?.(event);
+				revalidate(event.currentTarget);
+			}}
+		/>
+	);
 }
 
 type TextAreaProps = Omit<ComponentProps<"textarea">, FieldAttribute>;
 
 export function TextArea(props: Readonly<TextAreaProps>): ReactNode {
-	return <AriaTextArea {...props} />;
+	const { onInput, ...rest } = props;
+
+	return (
+		<AriaTextArea
+			{...rest}
+			onInput={(event: InputEvent<HTMLTextAreaElement>) => {
+				onInput?.(event);
+				revalidate(event.currentTarget);
+			}}
+		/>
+	);
 }

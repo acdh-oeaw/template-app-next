@@ -37,6 +37,37 @@ test.describe("contact form", () => {
 		await expect(page.getByRole("main").getByRole("textbox", { name: "Message" })).toHaveValue("Hello!");
 	});
 
+	test("clears the error of a field while it is corrected", async ({ page }) => {
+		await gotoHydrated(page);
+		const main = page.getByRole("main");
+		await main.getByRole("button", { name: "Send" }).click();
+
+		const email = main.getByRole("textbox", { name: "Email address" });
+		await expect(email).toHaveAttribute("aria-invalid", "true");
+
+		await email.focus();
+		await page.keyboard.type("ada");
+		await expect(email).toHaveAttribute("aria-invalid", "true");
+
+		await page.keyboard.type("@example.com");
+		await expect(email).not.toHaveAttribute("aria-invalid", "true");
+		await expect(email).toBeFocused();
+	});
+
+	/** When errors only clear on blur, pressing the button moves it away from the pointer, and the click is lost. */
+	test("sends with the first click after correcting errors", async ({ page }) => {
+		await gotoHydrated(page);
+		const main = page.getByRole("main");
+		await main.getByRole("button", { name: "Send" }).click();
+		await expect(main.getByRole("textbox", { name: "Message" })).toHaveAttribute("aria-invalid", "true");
+
+		await fillForm(page, { name: "   ", email: "ada@example.com", message: "Hello!" });
+		await main.getByRole("button", { name: "Send" }).click();
+
+		/** From the server, so the form was sent. */
+		await expect(main.getByRole("alert")).toHaveText("Please correct the highlighted fields.");
+	});
+
 	test.describe("with Mailpit as smtp server", () => {
 		test.beforeAll(async ({ request }) => {
 			await assertMailpitIsRunning(request);

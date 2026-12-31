@@ -21,6 +21,14 @@ when the app needs them.
 [`components/link.tsx`](../components/link.tsx) is not part of the layer: it combines its link with the typed urls and
 the localized navigation of the app.
 
+## Behavior
+
+Types cannot describe all of the interface. An implementation with another library must also behave like this, which the
+end-to-end tests check:
+
+- Field errors show when the form is submitted, or when the server returns them, and the first field that fails native
+  validation gets focus. An error clears while typing, as soon as it is corrected, not when the field loses focus
+
 ## Replacing React Aria
 
 1. Implement the exports of `components/ui/` with the other library, with the same props. `bun check` reports what does
