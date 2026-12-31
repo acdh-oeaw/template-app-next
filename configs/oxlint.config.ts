@@ -76,17 +76,7 @@ const restrictedPatterns = [
 
 /** Only the ui layer knows the component library, so that replacing it leaves the rest of the app unchanged. */
 const uiLibraryPattern = {
-	group: [
-		"react-aria",
-		"react-aria/**",
-		"react-aria-components",
-		"react-aria-components/**",
-		"react-stately",
-		"react-stately/**",
-		"@react-aria/**",
-		"@react-stately/**",
-		"@react-types/**",
-	],
+	group: ["@ui-sdk/**"],
 	message: "Use a component from `#/components/ui/`, or add one there.",
 };
 
@@ -237,13 +227,6 @@ const config = {
 					"error",
 					{ paths: restrictedPaths, patterns: [...restrictedPatterns, configsPattern, ...appPatterns] },
 				],
-			},
-		},
-		/** Tests the localized strings of React Aria. */
-		{
-			files: [fromRoot("app/[[]locale]/e2e/react-aria-strings/**")],
-			rules: {
-				"no-restricted-imports": ["error", { paths: restrictedPaths, patterns: restrictedPatterns }],
 			},
 		},
 		{

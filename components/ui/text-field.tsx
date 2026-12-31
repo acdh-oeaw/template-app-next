@@ -1,9 +1,12 @@
 "use client";
 
-import type { ComponentProps, ReactNode } from "react";
-import { Input as AriaInput } from "react-aria-components/Input";
-import { TextArea as AriaTextArea } from "react-aria-components/TextArea";
-import { TextField as AriaTextField } from "react-aria-components/TextField";
+import { Field as SdkField } from "@ui-sdk/react/field";
+import { Input as SdkInput, type InputOptions as SdkInputOptions } from "@ui-sdk/react/input";
+import { Textarea as SdkTextarea } from "@ui-sdk/react/textarea";
+import { type ComponentProps, createContext, type ReactNode, use, useState } from "react";
+
+import { ServerErrorContext } from "#/components/ui/field.tsx";
+import { useServerError } from "#/components/ui/form.tsx";
 
 interface TextFieldProps {
 	/** A `<Label>`, an `<Input>` or `<TextArea>`, and a `<FieldError>`. */
@@ -19,9 +22,54 @@ interface TextFieldProps {
 	value?: string;
 }
 
+/** The library only passes the name and the disabled state of a field to its input. */
+interface TextFieldState extends Pick<TextFieldProps, "defaultValue" | "type" | "value"> {
+	onValueChange: NonNullable<SdkInputOptions["onValueChange"]>;
+	required: boolean | undefined;
+}
+
+const TextFieldContext = createContext<TextFieldState | null>(null);
+
+function useTextField(): TextFieldState {
+	const state = use(TextFieldContext);
+
+	if (state == null) {
+		throw new Error("`<Input>` and `<TextArea>` must be inside of a `<TextField>`.");
+	}
+
+	return state;
+}
+
 /** Connects the parts inside, and passes its state, like the name and value, to the input. */
 export function TextField(props: Readonly<TextFieldProps>): ReactNode {
-	return <AriaTextField {...props} />;
+	const { children, className, defaultValue, isDisabled, isRequired, name, onChange, type = "text", value } = props;
+
+	const serverError = useServerError(name);
+
+	const onValueChange: TextFieldState["onValueChange"] = (value, details) => {
+		/** React resets the form after its action, together with the new errors. */
+		if (details.reason !== "reset") {
+			serverError.dismiss();
+		}
+
+		onChange?.(value);
+	};
+
+	return (
+		<SdkField
+			className={className}
+			disabled={isDisabled}
+			/** `false` would hide the errors of the native validation. */
+			invalid={serverError.message != null ? true : undefined}
+			name={name}
+		>
+			<ServerErrorContext value={serverError.message}>
+				<TextFieldContext value={{ defaultValue, onValueChange, required: isRequired, type, value }}>
+					{children}
+				</TextFieldContext>
+			</ServerErrorContext>
+		</SdkField>
+	);
 }
 
 /** The field sets these. */
@@ -30,11 +78,33 @@ type FieldAttribute = "defaultValue" | "disabled" | "name" | "onChange" | "requi
 type InputProps = Omit<ComponentProps<"input">, FieldAttribute>;
 
 export function Input(props: Readonly<InputProps>): ReactNode {
-	return <AriaInput {...props} />;
+	const state = useTextField();
+
+	return <SdkInput {...props} {...state} />;
 }
 
-type TextAreaProps = Omit<ComponentProps<"textarea">, FieldAttribute>;
+/** The library has its own `onSubmit`, which is called with the value. */
+type TextAreaProps = Omit<ComponentProps<"textarea">, FieldAttribute | "onSubmit">;
 
 export function TextArea(props: Readonly<TextAreaProps>): ReactNode {
-	return <AriaTextArea {...props} />;
+	const { type: _type, ...state } = useTextField();
+
+	/**
+	 * React sets the `defaultValue` of an uncontrolled textarea on every render. The library renders while handling the
+	 * `input` event, when Firefox still replaces the value with the default if the first edit is text inserted by a
+	 * script, like with Playwright's `fill()`.
+	 */
+	const [value, setValue] = useState(state.defaultValue ?? "");
+
+	return (
+		<SdkTextarea
+			{...props}
+			{...state}
+			onValueChange={(value, details) => {
+				setValue(value);
+				state.onValueChange(value, details);
+			}}
+			value={state.value ?? value}
+		/>
+	);
 }

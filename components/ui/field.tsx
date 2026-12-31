@@ -1,8 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { FieldError as AriaFieldError } from "react-aria-components/FieldError";
-import { Label as AriaLabel } from "react-aria-components/Label";
+import { FieldError as SdkFieldError, FieldLabel as SdkFieldLabel } from "@ui-sdk/react/field";
+import { createContext, type ReactNode, use } from "react";
+
+/** The error from the server for the field around a `<FieldError>`. */
+export const ServerErrorContext = createContext<string | undefined>(undefined);
 
 interface LabelProps {
 	children: ReactNode;
@@ -11,7 +13,7 @@ interface LabelProps {
 
 /** Labels the field or group it is in. */
 export function Label(props: Readonly<LabelProps>): ReactNode {
-	return <AriaLabel {...props} />;
+	return <SdkFieldLabel {...props} />;
 }
 
 interface FieldErrorProps {
@@ -22,5 +24,9 @@ interface FieldErrorProps {
 
 /** Describes the field it is in. Only renders when the field is invalid. */
 export function FieldError(props: Readonly<FieldErrorProps>): ReactNode {
-	return <AriaFieldError {...props} />;
+	const { children, ...rest } = props;
+
+	const serverError = use(ServerErrorContext);
+
+	return <SdkFieldError {...rest}>{(state) => children ?? serverError ?? state.message}</SdkFieldError>;
 }

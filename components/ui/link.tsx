@@ -1,7 +1,6 @@
 "use client";
 
 import type { ComponentProps, MouseEventHandler, ReactElement, ReactNode, Ref } from "react";
-import { Link as AriaLink } from "react-aria-components/Link";
 
 export interface LinkProps {
 	"aria-current"?: ComponentProps<"a">["aria-current"];
@@ -22,20 +21,15 @@ export interface LinkProps {
 	target?: string;
 }
 
-/** Sets the interaction state of the link as attributes, like `data-focus-visible` and `data-pressed`. */
+/** Style interaction states with css, like `focus-visible:`. The component library has no link. */
 export function Link(props: Readonly<LinkProps>): ReactNode {
-	const { render, ...rest } = props;
+	const { isDisabled = false, render, ...rest } = props;
 
-	return (
-		<AriaLink
-			{...rest}
-			render={(domProps) => {
-				if (!("href" in domProps)) {
-					return <span {...domProps} />;
-				}
+	if (isDisabled) {
+		const { href: _href, onClick: _onClick, rel: _rel, target: _target, ...spanProps } = rest;
 
-				return render(domProps);
-			}}
-		/>
-	);
+		return <span {...spanProps} aria-disabled={true} role="link" />;
+	}
+
+	return render(rest);
 }
