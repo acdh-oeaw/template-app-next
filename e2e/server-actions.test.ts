@@ -37,6 +37,36 @@ test.describe("server actions", () => {
 		await expect(page.getByRole("main").getByRole("alert")).toHaveText("Please correct the highlighted fields.");
 	});
 
+	test("focus the first invalid field, and keep its error", async ({ page }) => {
+		await gotoHydrated(page, pathname);
+		await getNicknameField(page).fill("A nickname that is too long");
+		await page.getByRole("main").getByRole("button", { name: "Succeed", exact: true }).focus();
+		await page.keyboard.press("Enter");
+
+		await expect(getNameField(page)).toBeFocused();
+		await expect(getNameField(page)).toHaveAccessibleDescription("Enter a name.");
+		await expect(getNicknameField(page)).toHaveAttribute("aria-invalid", "true");
+	});
+
+	test("don't move focus when it has left the submit button before the response", async ({ page }) => {
+		const { promise: isFocusMoved, resolve: respond } = Promise.withResolvers<undefined>();
+		await page.route(`**${pathname}`, async (route) => {
+			if (route.request().method() === "POST") {
+				await isFocusMoved;
+			}
+
+			await route.continue();
+		});
+		await gotoHydrated(page, pathname);
+		await page.getByRole("main").getByRole("button", { name: "Succeed", exact: true }).focus();
+		await page.keyboard.press("Enter");
+		await getNicknameField(page).focus();
+		respond(undefined);
+
+		await expect(getNameField(page)).toHaveAttribute("aria-invalid", "true");
+		await expect(getNicknameField(page)).toBeFocused();
+	});
+
 	test("translate the messages of checks without a message", async ({ page }) => {
 		await gotoHydrated(page, "/de/e2e/server-action");
 		await getNameField(page).fill("Ada");

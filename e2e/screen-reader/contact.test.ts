@@ -20,9 +20,6 @@ test.describe("contact form", () => {
 
 		await expect(main.getByRole("textbox", { name: "Name" })).toHaveAttribute("aria-invalid", "true");
 		expect(spoken).toMatch(/please correct the highlighted fields/i);
-
-		await main.getByRole("textbox", { name: "Name" }).focus();
-		await nvda.perform(nvda.keyboardCommands.reportCurrentFocus, { capture: true });
-		expect(await nvda.lastSpokenPhrase()).toMatch(/^(?=.*name)(?=.*invalid entry)(?=.*enter your name)/i);
+		expect(spoken).toMatch(/name, .*invalid entry.*enter your name/i);
 	});
 });
