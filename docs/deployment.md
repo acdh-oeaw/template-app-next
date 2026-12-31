@@ -145,6 +145,9 @@ request is closed, or loses the label. Pull requests from forks have no previews
 `createPreviewDeployment()` in [`configs/deployments.ts`](../configs/deployments.ts) has the configuration. Previews are in
 the namespace of development, and each has its own certificate and search index.
 
+Deployments of a pull request run one after the other. After several quick pushes, the first and the last are deployed, and
+those in between are skipped, because they are not the latest commit anymore.
+
 To set them up:
 
 ```sh
