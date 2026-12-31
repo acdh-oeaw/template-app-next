@@ -3,7 +3,16 @@
 import { Field as SdkField } from "@ui-sdk/react/field";
 import { Input as SdkInput, type InputOptions as SdkInputOptions } from "@ui-sdk/react/input";
 import { Textarea as SdkTextarea } from "@ui-sdk/react/textarea";
-import { type ComponentProps, createContext, type ReactNode, use, useState } from "react";
+import {
+	type ComponentProps,
+	createContext,
+	type ReactNode,
+	type SyntheticEvent,
+	use,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 
 import { FieldErrorContext } from "#/components/ui/field.tsx";
 import { useServerError } from "#/components/ui/form.tsx";
@@ -22,9 +31,13 @@ interface TextFieldProps {
 	value?: string;
 }
 
+type FieldElement = HTMLInputElement | HTMLTextAreaElement;
+
 /** The library only passes the name and the disabled state of a field to its input. */
 interface TextFieldState extends Pick<TextFieldProps, "defaultValue" | "type" | "value"> {
-	onValidate: () => void;
+	onBlur: (element: FieldElement) => void;
+	onInput: (element: FieldElement) => void;
+	onInvalid: (event: SyntheticEvent<FieldElement>) => void;
 	onValueChange: NonNullable<SdkInputOptions["onValueChange"]>;
 	required: boolean | undefined;
 }
@@ -41,38 +54,73 @@ function useTextField(): TextFieldState {
 	return state;
 }
 
-/** Connects the parts inside, and passes its state, like the name and value, to the input. */
+function isFirstInvalid(element: FieldElement): boolean {
+	const elements = Array.from(element.form?.elements ?? []) as Array<Partial<FieldElement>>;
+
+	return elements.find((element) => element.validity?.valid === false) === element;
+}
+
+/**
+ * Connects the parts inside, and passes its state, like the name and value, to the input.
+ *
+ * Decides itself when to show an error, because the library validates again after each character.
+ */
 export function TextField(props: Readonly<TextFieldProps>): ReactNode {
 	const { children, className, defaultValue, isDisabled, isRequired, name, onChange, type = "text", value } = props;
 
+	const ref = useRef<HTMLDivElement>(null);
 	const serverError = useServerError(name);
-	const [validationId, setValidationId] = useState(0);
+	const [nativeError, setNativeError] = useState<string | null>(null);
+	const error = serverError.message ?? nativeError;
 
-	function onValidate(): void {
-		setValidationId((id) => id + 1);
-	}
+	/** The browser does not submit the form again until the error from the server is dismissed. */
+	useEffect(() => {
+		ref.current?.querySelector<FieldElement>("input, textarea")?.setCustomValidity(serverError.message ?? "");
+	}, [serverError.message]);
 
-	const onValueChange: TextFieldState["onValueChange"] = (value, details) => {
-		/** React resets the form after its action, together with the new errors. */
-		if (details.reason !== "reset") {
-			serverError.dismiss();
-		}
+	const state: TextFieldState = {
+		defaultValue,
+		onBlur(element) {
+			if (nativeError != null) {
+				setNativeError(element.validity.valid ? null : element.validationMessage);
+			}
+		},
+		onInput(element) {
+			if (element.validity.valid) {
+				setNativeError(null);
+			}
+		},
+		onInvalid(event) {
+			const element = event.currentTarget;
 
-		onChange?.(value);
+			/** Shows the error in the page instead of the browser's popup. */
+			event.preventDefault();
+
+			if (serverError.message == null) {
+				setNativeError(element.validationMessage);
+			}
+
+			if (isFirstInvalid(element)) {
+				element.focus();
+			}
+		},
+		onValueChange(value, details) {
+			/** React resets the form after its action, together with the new errors. */
+			if (details.reason !== "reset") {
+				serverError.dismiss();
+			}
+
+			onChange?.(value);
+		},
+		required: isRequired,
+		type,
+		value,
 	};
 
 	return (
-		<SdkField
-			className={className}
-			disabled={isDisabled}
-			/** `false` would hide the errors of the native validation. */
-			invalid={serverError.message != null ? true : undefined}
-			name={name}
-		>
-			<FieldErrorContext value={{ serverError: serverError.message, validationId }}>
-				<TextFieldContext value={{ defaultValue, onValidate, onValueChange, required: isRequired, type, value }}>
-					{children}
-				</TextFieldContext>
+		<SdkField ref={ref} className={className} disabled={isDisabled} invalid={error != null} name={name}>
+			<FieldErrorContext value={error}>
+				<TextFieldContext value={state}>{children}</TextFieldContext>
 			</FieldErrorContext>
 		</SdkField>
 	);
@@ -84,22 +132,30 @@ type FieldAttribute = "defaultValue" | "disabled" | "name" | "onChange" | "requi
 type InputProps = Omit<ComponentProps<"input">, FieldAttribute>;
 
 export function Input(props: Readonly<InputProps>): ReactNode {
-	const { onBlur, onInvalid, ...rest } = props;
+	const { onBlur, onInput, onInvalid, ...rest } = props;
 
-	const { onValidate, ...state } = useTextField();
+	const field = useTextField();
 
 	return (
 		<SdkInput
 			{...rest}
-			{...state}
+			defaultValue={field.defaultValue}
 			onBlur={(event) => {
 				onBlur?.(event);
-				onValidate();
+				field.onBlur(event.currentTarget);
+			}}
+			onInput={(event) => {
+				onInput?.(event);
+				field.onInput(event.currentTarget);
 			}}
 			onInvalid={(event) => {
 				onInvalid?.(event);
-				onValidate();
+				field.onInvalid(event);
 			}}
+			onValueChange={field.onValueChange}
+			required={field.required}
+			type={field.type}
+			value={field.value}
 		/>
 	);
 }
@@ -108,34 +164,39 @@ export function Input(props: Readonly<InputProps>): ReactNode {
 type TextAreaProps = Omit<ComponentProps<"textarea">, FieldAttribute | "onSubmit">;
 
 export function TextArea(props: Readonly<TextAreaProps>): ReactNode {
-	const { onBlur, onInvalid, ...rest } = props;
+	const { onBlur, onInput, onInvalid, ...rest } = props;
 
-	const { onValidate, type: _type, ...state } = useTextField();
+	const field = useTextField();
 
 	/**
 	 * React sets the `defaultValue` of an uncontrolled textarea on every render. The library renders while handling the
 	 * `input` event, when Firefox still replaces the value with the default if the first edit is text inserted by a
 	 * script, like with Playwright's `fill()`.
 	 */
-	const [value, setValue] = useState(state.defaultValue ?? "");
+	const [value, setValue] = useState(field.defaultValue ?? "");
 
 	return (
 		<SdkTextarea
 			{...rest}
-			{...state}
+			defaultValue={field.defaultValue}
 			onBlur={(event) => {
 				onBlur?.(event);
-				onValidate();
+				field.onBlur(event.currentTarget);
+			}}
+			onInput={(event) => {
+				onInput?.(event);
+				field.onInput(event.currentTarget);
 			}}
 			onInvalid={(event) => {
 				onInvalid?.(event);
-				onValidate();
+				field.onInvalid(event);
 			}}
 			onValueChange={(value, details) => {
 				setValue(value);
-				state.onValueChange(value, details);
+				field.onValueChange(value, details);
 			}}
-			value={state.value ?? value}
+			required={field.required}
+			value={field.value ?? value}
 		/>
 	);
 }

@@ -10,15 +10,16 @@ are the sharp edges, grouped by the layer that could resolve them.
 
 ## UI layer: resolved here, permanent cost of this library
 
-| Sharp edge                                                                                                                             | What the prototype does                                                                         |
-| -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| A form has no `validationErrors`. Server errors are set on each field, and the app has to clear them                                   | `Form` provides them in a context, and drops the error of a field when it is edited             |
-| A form reset calls `onValueChange` too, so clearing errors there would drop the new ones, because React resets a form after its action | Ignore changes with the reason `reset`                                                          |
-| A field only passes `name` and `disabled` to its input, not `type`, `required` or the value                                            | `TextField` passes them in a context                                                            |
-| Only a field connects a label to a radio group, but our `<Label>` is inside the group                                                  | `RadioGroup` renders a field with `display: contents` around it                                 |
-| `Textarea` replaces the native `onSubmit` with its own                                                                                 | Not in our props                                                                                |
-| There is no link component                                                                                                             | A native link. `data-pressed` and `data-focus-visible` are gone, so style links with css states |
-| Built-in strings are English, like "Loading", "Choose date" or "Previous month". React Aria translates its own                         | Not needed yet. Components that have them must require translated labels as props               |
+| Sharp edge                                                                                                                             | What the prototype does                                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| A form has no `validationErrors`. Server errors are set on each field, and the app has to clear them                                   | `Form` provides them in a context, and drops the error of a field when it is edited                                                        |
+| The `FieldError` of the library validates again after each character, and announces its message                                        | `TextField` decides when to show an error, and `FieldError` renders it as a description. Of the validation of the library, nothing is left |
+| A form reset calls `onValueChange` too, so clearing errors there would drop the new ones, because React resets a form after its action | Ignore changes with the reason `reset`                                                                                                     |
+| A field only passes `name` and `disabled` to its input, not `type`, `required` or the value                                            | `TextField` passes them in a context                                                                                                       |
+| Only a field connects a label to a radio group, but our `<Label>` is inside the group                                                  | `RadioGroup` renders a field with `display: contents` around it                                                                            |
+| `Textarea` replaces the native `onSubmit` with its own                                                                                 | Not in our props                                                                                                                           |
+| There is no link component                                                                                                             | A native link. `data-pressed` and `data-focus-visible` are gone, so style links with css states                                            |
+| Built-in strings are English, like "Loading", "Choose date" or "Previous month". React Aria translates its own                         | Not needed yet. Components that have them must require translated labels as props                                                          |
 
 ## UI layer: decisions on the interface
 
@@ -26,12 +27,6 @@ are the sharp edges, grouped by the layer that could resolve them.
   detail of React Aria that belongs behind it?
 - `Radio` is a `<button role="radio">`, not a label around an input. Both fit the interface, but css or tests that expect
   an `<input>` do not
-- After an error is corrected, UI SDK shows an error again while typing, like for `a@b.` on the way to `a@b.at`, and
-  announces it. React Aria waits until the field loses focus. Not resolved here: the library only hides an error with
-  `invalid={false}`, and going back resets whether it shows errors at all
-- UI SDK announces field errors itself, React Aria does not. The app announces those from the server with
-  `ActionErrorAlert`, so with UI SDK they are read twice. Either the ui layer announces errors, or the app does
-- After a server error, React Aria blocks submitting the unchanged form, and focuses the field. Here it is submitted again
 
 ## Styles
 
@@ -58,17 +53,19 @@ Differences in behavior that types do not show. Both implementations pass the ne
 
 - When errors clear was not specified. React Aria cleared them on blur, which moved the "Send" button away from the
   pointer, so the first click after correcting errors was lost. They now clear while typing, once the value is valid: #146
-- UI SDK updates the message of an error while typing, and NVDA read a full sentence, twice, after each character. The
-  message now stays the same until the field is validated again: #146
+- UI SDK updates the message of an error while typing, shows a corrected error again before the value is complete, and
+  announces both. NVDA read a full sentence, twice, after each character, and errors from the server twice. When errors
+  show, and that the app announces them, is now specified: #146
+- After an error from the server, UI SDK submitted the unchanged form again. React Aria focuses the field, which is now
+  specified: #146
 - The focused option of the color scheme switcher had no visible focus indicator with React Aria, because it is on a
   visually hidden input. A focus indicator is now part of what `Radio` provides: #147
 
 ## Measured in Chromium
 
-|                              | React Aria                      | UI SDK         |
-| ---------------------------- | ------------------------------- | -------------- |
-| JavaScript of `/en`, gzipped | 192 kB                          | 200 kB         |
-| Field errors from the server | in the description of the field | also announced |
+|                              | React Aria | UI SDK |
+| ---------------------------- | ---------- | ------ |
+| JavaScript of `/en`, gzipped | 192 kB     | 200 kB |
 
-NVDA runs in ci, for the contact form and navigation. Not tested: other screen readers, right-to-left text, and components that the template does not use, like a dialog or a
-combobox, where most of the value of a component library is.
+NVDA runs in ci, for the contact form and navigation. Not tested: other screen readers, right-to-left text, and components that
+the template does not use, like a dialog or a combobox, where most of the value of a component library is.
