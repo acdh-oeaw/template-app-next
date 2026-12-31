@@ -127,6 +127,20 @@ test.describe("color scheme", () => {
 		await expect(page.locator("html")).toHaveAttribute("data-color-scheme", "light");
 	});
 
+	/** Compares pixels, because the focused element can be visually hidden, so that its own outline is not visible. */
+	test("shows which option is focused with the keyboard", async ({ page }) => {
+		await page.goto("/en");
+		await expect(getRadio(page, "System")).toBeEnabled();
+
+		const switcher = page.getByRole("contentinfo").getByRole("radiogroup");
+		const before = await switcher.screenshot();
+		await getRadio(page, "System").focus();
+		await expect(getRadio(page, "System")).toBeFocused();
+		const after = await switcher.screenshot();
+
+		expect(after.equals(before)).toBe(false);
+	});
+
 	test("logs no errors", async ({ page }) => {
 		const errors: Array<string> = [];
 		page.on("console", (message) => {

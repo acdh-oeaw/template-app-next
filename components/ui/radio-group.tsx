@@ -1,5 +1,6 @@
 "use client";
 
+import { clsx } from "clsx/lite";
 import type { ReactNode } from "react";
 import {
 	RadioButton as AriaRadioButton,
@@ -45,7 +46,10 @@ export function Radio(props: Readonly<RadioProps>): ReactNode {
 
 	return (
 		<AriaRadioField isDisabled={isDisabled} value={value}>
-			<AriaRadioButton className={className}>{children}</AriaRadioButton>
+			{/* The outline of the browser is on the input, which React Aria hides visually. */}
+			<AriaRadioButton className={clsx("focus-visible:outline-2 focus-visible:outline-offset-2", className)}>
+				{children}
+			</AriaRadioButton>
 		</AriaRadioField>
 	);
 }
