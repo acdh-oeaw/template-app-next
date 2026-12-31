@@ -36,6 +36,8 @@ export function initMatomo(baseUrl: string, siteId: string): void {
  * Calls back with the title of the page. After a client navigation to a page that was not prefetched, Next.js removes
  * the previous title before it adds the new one. Returns a function that stops waiting, and calls back without a
  * title.
+ *
+ * @see {@link https://github.com/vercel/next.js/issues/102582}
  */
 function waitForTitle(callback: (title: string) => void): (() => void) | null {
 	if (document.title !== "") {
