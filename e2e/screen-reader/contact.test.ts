@@ -4,7 +4,7 @@ import { waitForHydration } from "#/e2e/hydration.ts";
 import { pressEnter, test } from "#/e2e/screen-reader/nvda.ts";
 
 test.describe("contact form", () => {
-	test("announces errors from the server, also when they are the same again", async ({ page, nvda }) => {
+	test("announces errors from the server", async ({ page, nvda }) => {
 		await page.goto("/en/contact");
 		const main = page.getByRole("main");
 		await waitForHydration(main.getByRole("button", { name: "Send" }));
@@ -18,6 +18,14 @@ test.describe("contact form", () => {
 		await main.getByRole("textbox", { name: "Email address" }).focus();
 
 		expect(await pressEnter(nvda)).toMatch(/please correct the highlighted fields\. enter your name\./i);
+
+		/** The browser does not submit the form again while the field has an error, so React Aria focuses the field. */
+		expect(await pressEnter(nvda)).toMatch(/name, .*invalid entry.*enter your name/i);
+		await expect(main.getByRole("textbox", { name: "Name" })).toBeFocused();
+
+		/** Changing the field clears its error, so the form is submitted, and the server returns the same error again. */
+		await main.getByRole("textbox", { name: "Name" }).fill("  ");
+		await main.getByRole("textbox", { name: "Email address" }).focus();
 		expect(await pressEnter(nvda)).toMatch(/please correct the highlighted fields\. enter your name\./i);
 	});
 });
