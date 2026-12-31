@@ -3,7 +3,9 @@
 [`app/[locale]/contact/`](../../app/[locale]/contact/) is an example of the [layering in `AGENTS.md`](../../AGENTS.md#services): the
 server action validates, rate limits and translates, and calls `sendContactMessage()` from
 [`services/contact/`](../../services/contact/), which sends the mail with nodemailer, through the `Mailer` from
-[`lib/mail/`](../../lib/mail/). A hidden honeypot field catches simple bots.
+[`lib/mail/`](../../lib/mail/). A hidden honeypot field catches simple bots. The limit of 5 messages per hour for each
+address is off until the deployment [turns on rate limits by address](../deployment.md#rate-limiting).
+
 The `EMAIL_*` variables default to the smtp server of the ÖAW, which accepts mail from the ACDH cluster without
 credentials, and sends from `noreply@oeaw.ac.at`.
 

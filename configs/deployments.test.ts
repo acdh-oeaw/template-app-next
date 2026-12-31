@@ -23,6 +23,10 @@ function getRedirectHosts({ ingress }: Deployment): Array<string> {
 	return ingress.tls.terminatedBy === "cluster" ? (ingress.tls.redirectHosts ?? []) : [];
 }
 
+function trustsProxyWithoutAddresses({ env, ingress }: Deployment): boolean {
+	return ingress.className === "traefik" && Number(env.TRUSTED_PROXY_COUNT ?? 0) > 0;
+}
+
 test("deployments have different hosts", () => {
 	const hosts = all.flatMap((deployment) => [
 		new URL(deployment.env.NEXT_PUBLIC_APP_BASE_URL).host,
@@ -35,6 +39,11 @@ test("deployments have different hosts", () => {
 /** Also in different namespaces, so that moving them into one is safe. */
 test("deployments have different names", () => {
 	expect(getDuplicates(all.map(({ name }) => name))).toStrictEqual([]);
+});
+
+/** Otherwise all clients share the address of a proxy, and one rate limit. */
+test("deployments only trust proxies that forward the addresses of clients", () => {
+	expect(all.filter((deployment) => trustsProxyWithoutAddresses(deployment)).map(({ name }) => name)).toStrictEqual([]);
 });
 
 describe("previews", () => {

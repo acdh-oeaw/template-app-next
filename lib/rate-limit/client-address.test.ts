@@ -8,8 +8,8 @@ describe("getClientAddress", () => {
 		expect(getClientAddress("203.0.113.1, 198.51.100.1, 10.0.0.1", 2)).toBe("198.51.100.1");
 	});
 
-	test("returns the last entry without a trusted proxy", () => {
-		expect(getClientAddress("203.0.113.1", 0)).toBe("203.0.113.1");
+	test("returns `null` without a trusted proxy, because clients can choose every entry", () => {
+		expect(getClientAddress("203.0.113.1", 0)).toBeNull();
 	});
 
 	test("returns `null` when there are fewer entries than trusted proxies", () => {
