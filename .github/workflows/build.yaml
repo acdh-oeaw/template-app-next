@@ -1,0 +1,46 @@
+name: Build
+
+on:
+  workflow_call:
+    outputs:
+      image:
+        description: Image reference with the digest.
+        value: ${{ jobs.build.outputs.image }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and push image
+    if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/development' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    environment:
+      name: ${{ github.ref == 'refs/heads/main' && 'production' || 'development' }}
+      # only for its variables and secrets, because the image is not deployed when a check fails.
+      deployment: false
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - id: env
+        env:
+          DEPLOY_SECRETS: ${{ toJSON(secrets) }}
+          DEPLOY_VARIABLES: ${{ toJSON(vars) }}
+          ENVIRONMENT: ${{ github.ref == 'refs/heads/main' && 'production' || 'development' }}
+        run: bun run env:deploy --environment "$ENVIRONMENT" --out-dir "$RUNNER_TEMP/env"
+
+      - id: image
+        uses: ./.github/actions/build-image
+        with:
+          dotenv-file: ${{ steps.env.outputs.build-env-file }}
+          github-token: ${{ github.token }}

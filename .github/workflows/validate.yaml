@@ -192,13 +192,22 @@ jobs:
           IMAGE: ${{ needs.image.result }}
           EXPECTED_IMAGE: ${{ github.event_name == 'pull_request' && 'success' || 'skipped' }}
 
-  build-deploy:
-    name: Build and deploy
+  # does not wait for the checks, but only the deployment uses the image.
+  build:
+    name: Build
     if: ${{ github.event_name == 'push' }}
-    needs: [check, e2e]
     permissions:
       contents: read
       packages: write
     # the workflow selects the variables and secrets that the app needs by name.
     secrets: inherit
-    uses: ./.github/workflows/build-deploy.yaml
+    uses: ./.github/workflows/build.yaml
+
+  deploy:
+    name: Deploy
+    if: ${{ github.event_name == 'push' }}
+    needs: [check, e2e, build]
+    secrets: inherit
+    uses: ./.github/workflows/deploy.yaml
+    with:
+      image: ${{ needs.build.outputs.image }}

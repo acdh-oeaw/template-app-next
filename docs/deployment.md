@@ -7,7 +7,9 @@ after the checks and end-to-end tests pass. To redeploy, like after changing a v
 gh workflow run build-deploy.yaml --ref main
 ```
 
-[`.github/workflows/build-deploy.yaml`](../.github/workflows/build-deploy.yaml) runs these steps:
+[`.github/workflows/build.yaml`](../.github/workflows/build.yaml) builds the image while the checks and tests run, so an
+image can be in the registry without being deployed. [`.github/workflows/deploy.yaml`](../.github/workflows/deploy.yaml)
+deploys it once they pass. Together, they run these steps, the first one in both:
 
 1. `bun run env:deploy` selects the variables in [`lib/env/schema.ts`](../lib/env/schema.ts) from
    [`configs/deployments.ts`](../configs/deployments.ts), and from GitHub variables and secrets with the same name. It fails
