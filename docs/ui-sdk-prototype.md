@@ -1,8 +1,12 @@
 # Prototype: UI SDK instead of React Aria
 
 This branch implements [`components/ui/`](../components/ui/) with [UI SDK](https://ui-sdk.dev) (`0.1.0-beta.26`) instead
-of React Aria. No page or form changed, only a comment in `components/link.tsx`. These are the sharp edges, grouped by
-the layer that could resolve them.
+of React Aria. No page or form changed, only a comment in `components/link.tsx`.
+
+The goal is an interface that the app relies on, and that different component libraries can implement. This branch stays
+open as a second implementation, to find where the interface is missing something, or has details of React Aria in it.
+Resolve what it finds on `main`, with an end-to-end test that both implementations pass, then rebase this branch. These
+are the sharp edges, grouped by the layer that could resolve them.
 
 ## UI layer: resolved here, permanent cost of this library
 
@@ -22,7 +26,6 @@ the layer that could resolve them.
   detail of React Aria that belongs behind it?
 - `Radio` is a `<button role="radio">`, not a label around an input. Both fit the interface, but css or tests that expect
   an `<input>` do not
-- When errors clear is not specified. React Aria clears them on blur, this prototype while typing
 - After a server error, React Aria blocks submitting the unchanged form, and focuses the field. Here it is submitted again
 
 ## Styles
@@ -44,13 +47,14 @@ the layer that could resolve them.
   state instead. The contact form tests fail without this
 - `RadioGroup` renders `disabled` on a `<div>`, where it is not valid html
 
-## Also on `main`, with React Aria
+## Fixed in pull requests to `main`
 
-- **The first click on "Send" is lost after correcting errors.** Errors clear on blur, so pressing the button moves it
-  away from the pointer before the click. To reproduce, submit the empty contact form, fill it in, and click "Send" once.
-  Reserving space for errors, or clearing them while typing, would fix it
-- **The focused option of the color scheme switcher has no visible focus indicator.** The outline is on the visually
-  hidden input. The label needs a `focus-visible:` style. In the prototype, the outline is on the option itself
+Differences in behavior that types do not show. Both implementations pass the new tests.
+
+- When errors clear was not specified. React Aria cleared them on blur, which moved the "Send" button away from the
+  pointer, so the first click after correcting errors was lost. They now clear while typing: #146
+- The focused option of the color scheme switcher had no visible focus indicator with React Aria, because it is on a
+  visually hidden input. A focus indicator is now part of what `Radio` provides: #147
 
 ## Measured in Chromium
 
@@ -59,5 +63,5 @@ the layer that could resolve them.
 | JavaScript of `/en`, gzipped | 192 kB                          | 200 kB         |
 | Field errors from the server | in the description of the field | also announced |
 
-Not tested: a real screen reader, right-to-left text, and components that the template does not use, like a dialog or a
+NVDA runs in ci, for the contact form and navigation. Not tested: other screen readers, right-to-left text, and components that the template does not use, like a dialog or a
 combobox, where most of the value of a component library is.
