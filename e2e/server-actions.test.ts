@@ -34,7 +34,9 @@ test.describe("server actions", () => {
 		const name = getNameField(page);
 		await expect(name).toHaveAttribute("aria-invalid", "true");
 		await expect(name).toHaveAccessibleDescription("Enter a name.");
-		await expect(page.getByRole("main").getByRole("alert")).toHaveText("Please correct the highlighted fields.");
+		await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+			"Please correct the highlighted fields. Enter a name.",
+		);
 	});
 
 	test("translate the messages of checks without a message", async ({ page }) => {
@@ -99,7 +101,7 @@ test.describe("server actions", () => {
 		await getNameField(page).fill("Ada");
 		await submit(page, "Fail expectedly");
 
-		await expect(page.getByRole("main").getByRole("alert")).toHaveText("This name is taken.");
+		await expect(page.getByRole("main").getByRole("alert")).toHaveText("This name is taken. Choose another name.");
 		await expect(getNameField(page)).toHaveAccessibleDescription("Choose another name.");
 		await expect(getNameField(page)).toHaveValue("Ada");
 	});
@@ -110,7 +112,7 @@ test.describe("server actions", () => {
 		await getPasswordField(page).fill("secret");
 		await submit(page, "Fail expectedly");
 
-		await expect(page.getByRole("main").getByRole("alert")).toHaveText("This name is taken.");
+		await expect(page.getByRole("main").getByRole("alert")).toHaveText("This name is taken. Choose another name.");
 		await expect(getNameField(page)).toHaveValue("Ada");
 		await expect(getPasswordField(page)).toHaveValue("");
 	});
@@ -175,7 +177,7 @@ test.describe("server actions", () => {
 			await getNameField(page).fill("Ada");
 			await submit(page, "Fail expectedly");
 
-			await expect(page.getByRole("main").getByRole("alert")).toHaveText("This name is taken.");
+			await expect(page.getByRole("main").getByRole("alert")).toHaveText("This name is taken. Choose another name.");
 			await expect(getNameField(page)).toHaveValue("Ada");
 		});
 	});

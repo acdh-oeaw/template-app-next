@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 
 import { serverActionFixture } from "#/app/[locale]/e2e/server-action/actions.ts";
+import { ActionErrorAlert } from "#/components/action-error-alert.tsx";
 import { FieldError, Label } from "#/components/ui/field.tsx";
 import { Form } from "#/components/ui/form.tsx";
 import { Input, TextField } from "#/components/ui/text-field.tsx";
@@ -35,7 +36,7 @@ export function ServerActionForm(): React.ReactNode {
 				<FieldError />
 			</TextField>
 
-			{state.status === "error" ? <p role="alert">{state.message}</p> : null}
+			{state.status === "error" ? <ActionErrorAlert state={state} /> : null}
 			{state.status === "success" ? (
 				<p role="status">
 					Saved {state.data.name}
