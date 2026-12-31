@@ -1,5 +1,6 @@
 "use client";
 
+import { clsx } from "clsx/lite";
 import { type FocusEvent, type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { NavigateContext, useOnNavigate } from "#/components/navigation/navigation-context.tsx";
@@ -93,7 +94,10 @@ export function NavigationMenu(props: Readonly<NavigationMenuProps>): ReactNode 
 			<span className="hidden noscript:inline">{label}</span>
 			<div
 				ref={panelRef}
-				className={`${state === "closed" ? "not-noscript:hidden" : ""} ps-4 pbs-2 md:not-noscript:absolute md:not-noscript:inset-s-0 md:not-noscript:inset-bs-full md:not-noscript:z-10 md:not-noscript:min-w-48 md:not-noscript:bg-canvas md:not-noscript:p-4 md:not-noscript:shadow-md`}
+				className={clsx(
+					state === "closed" && "not-noscript:hidden",
+					"ps-4 pbs-2 md:not-noscript:absolute md:not-noscript:inset-s-0 md:not-noscript:inset-bs-full md:not-noscript:z-10 md:not-noscript:min-w-48 md:not-noscript:bg-canvas md:not-noscript:p-4 md:not-noscript:shadow-md",
+				)}
 				id={id}
 			>
 				<NavigateContext value={onNavigate}>{children}</NavigateContext>
