@@ -29,6 +29,8 @@
 - [x] Playwright setup
   - [x] Accessibility checks with `axe-core`
   - [ ] Screen reader tests with `guidepup`
+    - [x] Workflow, and a test for switching the language
+    - [ ] Client navigation, errors of the contact form, landmarks and the skip link
   - [ ] Mock upstream apis, once the app reads from one, to test error states: point the api base url at a small Bun mock
         server with an env variable, so it works for `next build` and at request time; `page.route()` for browser
         requests; unit tests for mapping errors to ui. Not `experimental.testProxy`: undocumented, no new features
