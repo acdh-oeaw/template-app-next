@@ -1,0 +1,85 @@
+{
+	"date": "2026-12-28",
+	"sections": [
+		{
+			"id": "links",
+			"type": "text",
+			"data": {
+				"translations": {
+					"en-GB": {
+						"content": {
+							"type": "doc",
+							"content": [
+								{
+									"type": "paragraph",
+									"content": [
+										{
+											"type": "text",
+											"text": "Links can lead to other content, like the news item "
+										},
+										{
+											"type": "text",
+											"marks": [
+												{
+													"type": "link",
+													"attrs": {
+														"href": "entry:news/welcome"
+													}
+												}
+											],
+											"text": "Welcome"
+										},
+										{
+											"type": "text",
+											"text": "."
+										}
+									]
+								}
+							]
+						}
+					},
+					"de-AT": {
+						"content": {
+							"type": "doc",
+							"content": [
+								{
+									"type": "paragraph",
+									"content": [
+										{
+											"type": "text",
+											"text": "Links können zu anderen Inhalten führen, wie zur Meldung "
+										},
+										{
+											"type": "text",
+											"marks": [
+												{
+													"type": "link",
+													"attrs": {
+														"href": "entry:news/welcome"
+													}
+												}
+											],
+											"text": "Willkommen"
+										},
+										{
+											"type": "text",
+											"text": "."
+										}
+									]
+								}
+							]
+						}
+					}
+				}
+			}
+		}
+	],
+	"translations": {
+		"en-GB": {
+			"title": "Editing content"
+		},
+		"de-AT": {
+			"title": "Inhalte bearbeiten"
+		}
+	}
+}

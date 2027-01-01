@@ -1,4 +1,3 @@
-import { RichText } from "@acdh-oeaw/cms/components/rich-text";
 import type { Metadata } from "next";
 import { getFormatter, getLocale } from "next-intl/server";
 import { cacheLife } from "next/cache";
@@ -6,7 +5,8 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { MainContent } from "#/components/main-content.tsx";
-import { CmsImage, getContent } from "#/lib/cms/content.ts";
+import { Figure, RichText } from "#/components/rich-text.tsx";
+import { getContent } from "#/lib/cms/content.ts";
 import { createPageMetadata } from "#/lib/metadata/create-page-metadata.ts";
 import { href } from "#/lib/navigation/href.ts";
 
@@ -53,9 +53,8 @@ async function NewsItem(props: Readonly<NewsItemProps>): Promise<ReactNode> {
 
 	const { id } = props;
 
-	const locale = await getLocale();
 	const format = await getFormatter();
-	const content = await getContent({ locale });
+	const content = await getContent({ locale: await getLocale() });
 	const item = await content.entry("news", id);
 
 	if (item?.isTranslated !== true) {
@@ -68,7 +67,7 @@ async function NewsItem(props: Readonly<NewsItemProps>): Promise<ReactNode> {
 		<MainContent>
 			<h1>{title}</h1>
 			<time dateTime={date}>{format.dateTime(new Date(date), { dateStyle: "long" })}</time>
-			{image != null ? <CmsImage id={image} locale={locale} /> : null}
+			{image != null ? <Figure image={image} /> : null}
 			{sections.map((section) => (
 				<RichText key={section.id} value={section.data.content} />
 			))}

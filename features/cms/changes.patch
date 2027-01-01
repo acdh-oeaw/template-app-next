@@ -13,10 +13,10 @@ index 754dfcf..f5bf515 100644
  *.tsbuildinfo
  .stylelintcache
 diff --git a/AGENTS.md b/AGENTS.md
-index 72e76da..e5c5bd5 100644
+index 3d9888f..eaf5e5e 100644
 --- a/AGENTS.md
 +++ b/AGENTS.md
-@@ -174,6 +174,16 @@ Return expected outcomes, which the caller decides how to handle, as a discrimin
+@@ -175,6 +175,17 @@ Return expected outcomes, which the caller decides how to handle, as a discrimin
  - Don't add a Result type library. Failures reach an error boundary or `createServerAction()`, which handle them generically, so only the outcomes that callers branch on belong in the return type
  - Don't catch a failure to return it as an outcome, unless callers handle it differently from other failures
  
@@ -25,6 +25,7 @@ index 72e76da..e5c5bd5 100644
 +Editors change the content in `content/` at `/admin`, with `@acdh-oeaw/cms`. Before changing a collection, or code that reads content, read `node_modules/@acdh-oeaw/cms/agents.md`, which matches the installed version. The setup is in `lib/cms/`, see `docs/features/cms.md`.
 +
 +- Read content with `getContent({ locale })`, in a function with `"use cache"` and `cacheLife("max")`: publishing invalidates it. Don't add `generateStaticParams` for pages of entries, see [Pages](#pages)
++- Render rich text with `<RichText>` from `components/rich-text.tsx`, not with the one of the package, which throws for links to other content. Add a component for each custom block there
 +- An entry may not be translated to the locale of the page: call `notFound()` unless `isTranslated`, and pass its `locales` as `translations` to `createPageMetadata()`, and to `getAlternateLanguages()` in `app/sitemap.ts`
 +- Add a `not-found.tsx` next to the page of an entry, which says that the entry may not be translated, because the locale switcher also links to locales without a translation
 +- When changing the fields of a collection, update its entries in `content/` in the same commit, and run `bun run content:check`: content that doesn't match fails the build
@@ -108,7 +109,7 @@ index 9dcacf2..9b332d7 100644
  				url: new URL(getPathname({ locale, href }), env.NEXT_PUBLIC_APP_BASE_URL).href,
  				alternates: { languages },
 diff --git a/configs/playwright.config.ts b/configs/playwright.config.ts
-index 6596e97..0ece028 100644
+index 283f6aa..a01f618 100644
 --- a/configs/playwright.config.ts
 +++ b/configs/playwright.config.ts
 @@ -2,15 +2,16 @@ import { defineConfig, devices } from "@playwright/test";
@@ -139,7 +140,7 @@ index 6596e97..0ece028 100644
  
  const isCI = process.env.CI === "true";
  /** Only a server on a port that was set explicitly is known to be a test server of this app. */
-@@ -51,6 +54,12 @@ export default defineConfig({
+@@ -53,6 +56,12 @@ export default defineConfig({
  			url: imprintBaseUrl,
  			reuseExistingServer,
  		},
@@ -152,7 +153,7 @@ index 6596e97..0ece028 100644
  		{
  			/** The standalone output that the `Dockerfile` serves, not `next start`, which runs from the project folder. */
  			command: "bun run --sequential build start:standalone",
-@@ -58,6 +67,9 @@ export default defineConfig({
+@@ -60,6 +69,9 @@ export default defineConfig({
  			env: {
  				BUILD_MODE: "standalone",
  				BUILD_TARGET: "e2e",
@@ -162,7 +163,7 @@ index 6596e97..0ece028 100644
  				GOOGLE_SITE_VERIFICATION: googleSiteVerification,
  				/**
  				 * Not a loopback ip like 127.0.0.1, which breaks the rewrites of the i18n proxy.
-@@ -66,6 +78,7 @@ export default defineConfig({
+@@ -68,6 +80,7 @@ export default defineConfig({
  				 */
  				HOSTNAME: "0.0.0.0",
  				IMPRINT_BASE_URL: imprintBaseUrl,
@@ -171,7 +172,7 @@ index 6596e97..0ece028 100644
  				NEXT_PUBLIC_MATOMO_BASE_URL: matomoBaseUrl,
  				NEXT_PUBLIC_MATOMO_ID: matomoSiteId,
 diff --git a/docs/deployment.md b/docs/deployment.md
-index b413a11..0bb8db0 100644
+index bdc4bc5..d201334 100644
 --- a/docs/deployment.md
 +++ b/docs/deployment.md
 @@ -113,12 +113,12 @@ The deploy action only depends on its inputs, so that it can move to a repositor
@@ -281,7 +282,7 @@ index d5a5b46..6c8a22b 100644
  	return Object.fromEntries(Object.keys(schema.entries).map((key) => [key, read(key)]));
  }
 diff --git a/lib/env/schema.ts b/lib/env/schema.ts
-index f741e74..75d6e94 100644
+index c22b312..a4ce0be 100644
 --- a/lib/env/schema.ts
 +++ b/lib/env/schema.ts
 @@ -1,6 +1,7 @@

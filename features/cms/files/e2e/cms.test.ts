@@ -111,6 +111,46 @@ test.describe("cms", () => {
 		await expect(getHeading(page, "Page not found")).toBeVisible();
 	});
 
+	test("links to other content in the language of the page", async ({ page }) => {
+		await page.goto("/de/news/editing-content");
+		await page.getByRole("main").getByRole("link", { name: "Willkommen" }).click();
+
+		await expect(page).toHaveURL(/\/de\/news\/welcome$/);
+		await expect(getHeading(page, "Willkommen")).toBeVisible();
+	});
+
+	test("shows images in the text, in the editor and on the page", async ({ page }, testInfo) => {
+		const title = `image-${testInfo.project.name}-${String(testInfo.retry)}`;
+
+		await signIn(page);
+		await createDraft(page, title);
+
+		const sections = page.getByRole("group", { name: "Sections" });
+		await sections.getByRole("button", { name: "Add section" }).click();
+		await page.getByRole("menuitem", { name: "Text" }).click();
+		await sections.getByRole("textbox", { name: "Content" }).click();
+		await sections
+			.getByRole("toolbar", { name: "Content formatting" })
+			.getByRole("button", { name: "Insert", exact: true })
+			.click();
+		await page.getByRole("menuitem", { name: "Image" }).click();
+		await sections.getByRole("button", { name: "Choose" }).click();
+
+		const chooser = page.waitForEvent("filechooser");
+		await page.getByRole("dialog").getByRole("button", { name: "Choose a file" }).click();
+		await (await chooser).setFiles("app/apple-icon.png");
+
+		const content = sections.getByRole("textbox", { name: "Content" });
+		/** Without an alternative text, images are decorative. The preview replaces the form when it is closed. */
+		await content.getByRole("button", { name: "Image", exact: true }).click();
+		await expect(content.getByRole("button", { name: "Choose" })).toBeHidden();
+		await expect(content.getByRole("presentation")).toBeVisible();
+		await publish(page);
+
+		await page.goto(`/en/news/${title}`);
+		await expect(page.getByRole("figure").getByRole("presentation")).toBeVisible();
+	});
+
 	test("resizes uploaded images", async ({ page }) => {
 		await signIn(page);
 		await page.goto("/admin/media");

@@ -10,11 +10,23 @@ declare module "@acdh-oeaw/cms/schema" {
 	}
 }
 
+/** An image in the text, which the editor shows with `lib/cms/figure-preview.tsx`. */
+export const figure = block({
+	label: "Image",
+	fields: { image: fields.image({ label: "Image" }) },
+});
+
 /**
  * Also loaded in the browser, by the admin ui, and in the proxy, so it must not import server code, or
  * `lib/navigation/navigation.ts`, which reads root params.
  */
 export const config = defineConfig({
+	/** Uploads are committed right away, and are served without a deployment, so only publishing deploys. */
+	commitMessage({ action, label }) {
+		const message = `content: ${action} ${label}`;
+
+		return action === "upload" ? `${message} [skip ci]` : message;
+	},
 	locales: { "en-GB": { label: "English" }, "de-AT": { label: "Deutsch" } },
 	collections: {
 		media: createMediaCollection({ translated: true }),
@@ -23,6 +35,7 @@ export const config = defineConfig({
 			path: "content/news",
 			slug: { from: "title" },
 			sort: { field: "date", direction: "desc" },
+			contentField: "sections",
 			fields: {
 				date: fields.date({ label: "Date" }),
 				image: optional(fields.image({ label: "Image" })),
@@ -36,7 +49,8 @@ export const config = defineConfig({
 								content: fields.richText({
 									label: "Content",
 									marks: ["bold", "italic", "link"],
-									nodes: ["heading", "bulletList", "orderedList"],
+									nodes: ["heading", "bulletList", "orderedList", "blockquote", "table"],
+									blocks: { figure },
 									linkCollections: ["news", "media"],
 								}),
 							},
