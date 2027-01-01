@@ -61,6 +61,9 @@ one for each deployment, because an app only has one webhook url:
 5. Publishing commits to the branch, which the [ruleset for deployed branches](../deployment.md#set-up-a-new-app) only
    allows through pull requests. Add the app to its bypass list.
 
+Published content is found by the [search](search.md) after the deployment that publishing starts, because only the job of
+the deployment has the key to index. The job reads the content from GitHub, like the app, and also runs every night.
+
 The webhook updates the pages right away when content is pushed to the branch, like by merging a pull request, instead of
 with the next deployment.
 
