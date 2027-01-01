@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { MainContent } from "#/components/main-content.tsx";
 import { Figure, RichText } from "#/components/rich-text.tsx";
 import { getContent } from "#/lib/cms/content.ts";
+import { getNewsFeedPathname } from "#/lib/cms/news-feed.ts";
 import { createPageMetadata } from "#/lib/metadata/create-page-metadata.ts";
 import { href } from "#/lib/navigation/href.ts";
 
@@ -22,7 +23,8 @@ export async function generateMetadata(props: Readonly<NewsItemPageProps>): Prom
 
 	const { id } = await props.params;
 
-	const content = await getContent({ locale: await getLocale() });
+	const locale = await getLocale();
+	const content = await getContent({ locale });
 	const item = await content.entry("news", id);
 
 	if (item?.isTranslated !== true) {
@@ -33,6 +35,7 @@ export async function generateMetadata(props: Readonly<NewsItemPageProps>): Prom
 		href: href({ pathname: "/news/[id]", params: { id } }),
 		title: item.data.title,
 		translations: item.locales,
+		types: { "application/rss+xml": getNewsFeedPathname(locale) },
 	});
 }
 

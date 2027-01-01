@@ -9,6 +9,10 @@ Entries are translated to the locales of the app. An entry that is not translate
 locale switcher still links to it, so [`not-found.tsx`](../../app/[locale]/news/[id]/not-found.tsx) says that the entry
 may not be translated.
 
+[`app/[locale]/news/feed.xml/`](../../app/[locale]/news/feed.xml/route.ts) is an rss feed of the latest news items in
+each language, like `/en/news/feed.xml`, with an excerpt of their text. The news pages link to it. To also link to it with
+an icon in the footer, add it to `social` in `content/<language>/metadata.json`, with the kind `rss`.
+
 The text of news items can contain images, as an example of a custom block: `figure` in `lib/cms/config.ts` defines its
 fields, [`components/rich-text.tsx`](../../components/rich-text.tsx) renders it, and
 [`lib/cms/figure-preview.tsx`](../../lib/cms/figure-preview.tsx) shows it in the editor. The form of a block can be

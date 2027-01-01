@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { Link } from "#/components/link.tsx";
 import { MainContent } from "#/components/main-content.tsx";
 import { getContent } from "#/lib/cms/content.ts";
+import { getNewsFeedPathname } from "#/lib/cms/news-feed.ts";
 import { createPageMetadata } from "#/lib/metadata/create-page-metadata.ts";
 import { href } from "#/lib/navigation/href.ts";
 
@@ -14,7 +15,11 @@ interface NewsPageProps extends PageProps<"/[locale]/news"> {}
 export async function generateMetadata(): Promise<Metadata> {
 	const t = await getTranslations();
 
-	return createPageMetadata({ href: href({ pathname: "/news" }), title: t("News") });
+	return createPageMetadata({
+		href: href({ pathname: "/news" }),
+		title: t("News"),
+		types: { "application/rss+xml": getNewsFeedPathname(await getLocale()) },
+	});
 }
 
 export default async function NewsPage(_props: Readonly<NewsPageProps>): Promise<ReactNode> {
@@ -23,6 +28,8 @@ export default async function NewsPage(_props: Readonly<NewsPageProps>): Promise
 	return (
 		<MainContent>
 			<h1>{t("News")}</h1>
+			{/* Not `<Link>`, which is for pages: it would prefetch the feed, and navigate to it on the client. */}
+			<a href={getNewsFeedPathname(await getLocale())}>{t("RSS feed")}</a>
 			<NewsList />
 		</MainContent>
 	);

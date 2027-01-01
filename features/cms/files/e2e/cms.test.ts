@@ -35,6 +35,32 @@ async function publish(page: Page): Promise<void> {
 	expect((await response).ok()).toBe(true);
 }
 
+/** Parses with `DOMParser`, so that invalid xml fails. */
+async function getFeedItems(page: Page, pathname: string): Promise<Array<{ title: string; link: string }>> {
+	const response = await page.request.get(pathname, { maxRedirects: 0 });
+	expect(response.status()).toBe(200);
+	expect(response.headers()["content-type"]).toContain("application/rss+xml");
+
+	return page.evaluate(
+		(xml) => {
+			const feed = new DOMParser().parseFromString(xml, "application/xml");
+			const error = feed.querySelector("parsererror");
+
+			if (error != null) {
+				throw new Error(error.textContent);
+			}
+
+			return Array.from(feed.querySelectorAll("item"), (item) => {
+				return {
+					title: item.querySelector("title")?.textContent ?? "",
+					link: item.querySelector("link")?.textContent ?? "",
+				};
+			});
+		},
+		await response.text(),
+	);
+}
+
 function getHeading(page: Page, name: string) {
 	return page.getByRole("heading", { level: 1, name, exact: true });
 }
@@ -117,6 +143,39 @@ test.describe("cms", () => {
 
 		await expect(page).toHaveURL(/\/de\/news\/welcome$/);
 		await expect(getHeading(page, "Willkommen")).toBeVisible();
+	});
+
+	test("links to an rss feed in the language of the page", async ({ baseURL, page }) => {
+		await page.goto("/de/news");
+
+		const pathname = "/de/news/feed.xml";
+		await expect(page.getByRole("main").getByRole("link", { name: "RSS-Feed" })).toHaveAttribute("href", pathname);
+		await expect(page.locator('head link[rel="alternate"][type="application/rss+xml"]')).toHaveAttribute(
+			"href",
+			new URL(pathname, baseURL).href,
+		);
+
+		expect(await getFeedItems(page, pathname)).toContainEqual({
+			title: "Willkommen",
+			link: new URL("/de/news/welcome", baseURL).href,
+		});
+	});
+
+	test("adds published content to the rss feed", async ({ page }, testInfo) => {
+		const title = `feed-${testInfo.project.name}-${String(testInfo.retry)}`;
+
+		async function getTitles(pathname: string): Promise<Array<string>> {
+			return (await getFeedItems(page, pathname)).map((item) => item.title);
+		}
+
+		await signIn(page);
+		await createDraft(page, title);
+		expect(await getTitles("/en/news/feed.xml")).not.toContain(title);
+
+		await publish(page);
+		expect(await getTitles("/en/news/feed.xml")).toContain(title);
+		/** Only translated to English. */
+		expect(await getTitles("/de/news/feed.xml")).not.toContain(title);
 	});
 
 	test("finds content in the language of the page", async ({ page }) => {
