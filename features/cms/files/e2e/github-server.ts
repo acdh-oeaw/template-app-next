@@ -27,6 +27,9 @@ Bun.serve({
 			case "/login/oauth/access_token": {
 				return Response.json({ access_token: "e2e" });
 			}
+			case `/api/v3/app/installations/${githubEnv.CMS_GITHUB_APP_INSTALLATION_ID}/access_tokens`: {
+				return Response.json({ token: "e2e", expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString() });
+			}
 			case "/api/v3/user": {
 				return Response.json({ id: editor.id, login: editor.login, name: editor.name, email: null, avatar_url: "" });
 			}
