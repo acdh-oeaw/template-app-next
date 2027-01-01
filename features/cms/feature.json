@@ -1,9 +1,9 @@
 {
 	"description": "Content that editors change at `/admin`, in each locale of the app, with `@acdh-oeaw/cms`. Stored as json files in the GitHub repository. Includes a news collection as an example.",
 	"steps": [
-		"Add `CMS_GITHUB_REPOSITORY`, with the repository of the app, like `acdh-oeaw/my-app`, to the `env` of each deployment in `configs/deployments.ts`.",
+		"Add `CMS_GITHUB_REPOSITORY`, with the repository of the app, like `acdh-oeaw/my-app`, to the `env` of each deployment in `configs/deployments.ts`, and `CMS_GITHUB_BRANCH: \"development\"` to the one of `development`.",
 		"Replace the news collection in `lib/cms/config.ts`, `content/news/` and `app/[locale]/news/` with the content of the app, unless it has news.",
-		"Tell the user to create the GitHub OAuth app, the access token and the secrets in `docs/features/cms.md` before deploying, because deployments fail without them."
+		"Tell the user to create the GitHub Apps and the secrets in `docs/features/cms.md` before deploying, because deployments fail without them."
 	],
 	"dependencies": ["@acdh-oeaw/cms@^0.8.0", "@tiptap/react@^3.35.2", "lucide-react@^1.94.0", "sharp@^0.35.6"],
 	"devDependencies": [],

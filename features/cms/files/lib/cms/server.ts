@@ -9,11 +9,13 @@ import { createGitHubAuthProvider } from "@acdh-oeaw/cms/auth/github";
 import { createSingleton } from "@acdh-oeaw/cms/next";
 import { createFilesystemStorage } from "@acdh-oeaw/cms/storage/filesystem";
 import {
+	createAppTokenProvider,
 	createGitHubClient,
 	createGitHubStorage,
-	createStaticTokenProvider,
 	type GitHubClient,
+	type GitHubStorage,
 } from "@acdh-oeaw/cms/storage/github";
+import { createGitHubWebhook } from "@acdh-oeaw/cms/webhooks/github";
 
 import { config } from "#/lib/cms/config.ts";
 import { isBuildPhase } from "#/lib/env/is-build-phase.ts";
@@ -30,8 +32,24 @@ function getApiUrl(): string {
 function createClient(): GitHubClient {
 	return createGitHubClient({
 		repository: env.CMS_GITHUB_REPOSITORY,
-		auth: createStaticTokenProvider(env.CMS_GITHUB_TOKEN),
+		auth: createAppTokenProvider({
+			appId: env.CMS_GITHUB_APP_ID,
+			installationId: env.CMS_GITHUB_APP_INSTALLATION_ID,
+			privateKey: env.CMS_GITHUB_APP_PRIVATE_KEY,
+			baseUrl: getApiUrl(),
+		}),
 		baseUrl: getApiUrl(),
+	});
+}
+
+function createStorage(): GitHubStorage {
+	const branch = env.CMS_GITHUB_BRANCH;
+
+	return createGitHubStorage({
+		client: createClient(),
+		branch,
+		/** Otherwise deployments of different branches share their drafts and comments. */
+		branchPrefix: branch === "main" ? "cms/" : `cms-${branch}/`,
 	});
 }
 
@@ -40,13 +58,19 @@ export const cms = createSingleton("cms", () => {
 	/** The build reads the content that it was checked out with, so that it needs no token. */
 	const isFilesystem = isBuildPhase() || env.CMS_STORAGE === "filesystem";
 
+	const githubStorage = isFilesystem ? undefined : createStorage();
+
 	return createCms({
 		config,
 		baseUrl: publicEnv.NEXT_PUBLIC_APP_BASE_URL,
-		storage: isFilesystem
-			? /** Not traced, which would add the whole project to the standalone output. */
-				createFilesystemStorage({ root: /* turbopackIgnore: true */ process.cwd() })
-			: createGitHubStorage({ client: createClient() }),
+		storage:
+			githubStorage ??
+			/** Not traced, which would add the whole project to the standalone output. */
+			createFilesystemStorage({ root: /* turbopackIgnore: true */ process.cwd() }),
+		webhooks:
+			githubStorage != null
+				? { github: createGitHubWebhook({ storage: githubStorage, secret: env.CMS_GITHUB_WEBHOOK_SECRET }) }
+				: {},
 		auth() {
 			if (isFilesystem && process.env.NODE_ENV === "development") {
 				return {

@@ -30,35 +30,52 @@ The end-to-end tests edit a copy of the content in the standalone output, and si
 ## Deployment
 
 The build reads the content of the commit, and the container reads and commits it with the GitHub api. Publishing updates
-the pages right away. It is also a push to `main`, which runs the checks and deploys, so that the next version of the
+the pages right away. It is also a push to the branch, which runs the checks and deploys, so that the next version of the
 image contains the change. Uploads are commits too, but don't deploy, because of `[skip ci]` in their message: the cms
 serves them from the repository, and the next change deploys them.
 
-1. Set `CMS_GITHUB_REPOSITORY` in the `env` of each deployment in [`configs/deployments.ts`](../../configs/deployments.ts).
-2. Create an [OAuth app](https://github.com/settings/applications/new) for each deployment, with the callback url
-   `<base url>/api/cms/auth/callback`.
-3. Create a [fine-grained access token](https://github.com/settings/personal-access-tokens/new) for the repository, with
-   write access to its contents.
+The container accesses GitHub with a [GitHub App](https://docs.github.com/en/apps), which editors also sign in with. Create
+one for each deployment, because an app only has one webhook url:
+
+1. Set `CMS_GITHUB_REPOSITORY` in the `env` of each deployment in [`configs/deployments.ts`](../../configs/deployments.ts),
+   and `CMS_GITHUB_BRANCH` to the branch that it deploys, unless that is `main`, like `development`.
+2. [Create the app](https://github.com/organizations/acdh-oeaw/settings/apps/new) in the organization that owns the
+   repository, with:
+   - the callback url `<base url>/api/cms/auth/callback`
+   - the webhook url `<base url>/api/webhooks/github`, with a secret, like from `openssl rand -hex 32`
+   - the repository permission "Contents: Read and write", and the event "Push"
+3. In the settings of the app, generate a client secret and a private key, and install the app, only for the repository.
+   The installation id is the number at the end of the url of the installation.
 4. Set the variables and secrets for each environment:
 
    ```sh
+   gh variable set CMS_GITHUB_APP_ID --env production --body <app id>
+   gh variable set CMS_GITHUB_APP_INSTALLATION_ID --env production --body <installation id>
    gh variable set CMS_GITHUB_CLIENT_ID --env production --body <client id>
+   gh secret set CMS_GITHUB_APP_PRIVATE_KEY --env production < <private key>.pem
    gh secret set CMS_GITHUB_CLIENT_SECRET --env production
-   gh secret set CMS_GITHUB_TOKEN --env production
+   gh secret set CMS_GITHUB_WEBHOOK_SECRET --env production
    openssl rand -hex 32 | gh secret set CMS_SESSION_SECRET --env production
    ```
 
-5. Publishing commits to `main`, which the [ruleset for deployed branches](../deployment.md#set-up-a-new-app) only allows
-   through pull requests. Add the owner of the token to its bypass list.
+5. Publishing commits to the branch, which the [ruleset for deployed branches](../deployment.md#set-up-a-new-app) only
+   allows through pull requests. Add the app to its bypass list.
+
+The webhook updates the pages right away when content is pushed to the branch, like by merging a pull request, instead of
+with the next deployment.
 
 Collaborators of the repository with the role admin or maintain can publish. Those with the role write can only save
 drafts, request reviews, and comment.
 
-- Comments are stored on the branch `cms/comments`, with the name and email address of their authors. Everyone who can
-  read the repository can read them, also after they are deleted, because they remain in its history. Don't delete or
-  merge the branch, and exclude it from anything that cleans up old branches
-- All deployments edit the `main` branch. Changes published in the `development` deployment also reach production, with
-  its next deployment
+- Comments are stored on the branch `cms/comments`, or the one with the prefix of the deployment, with the name and email
+  address of their authors. Everyone who can read the repository can read them, also after they are deleted, because they
+  remain in its history. Don't delete or merge the branch, and exclude it from anything that cleans up old branches
+- Each deployment edits its own branch, and keeps drafts and comments on branches with a prefix of their own, like
+  `cms-development/`. Content that is published in the `development` deployment reaches production when `development` is
+  merged to `main`
+- [Previews](../deployment.md#previews-of-pull-requests) show the content of `main`, not of the pull request. Nobody can
+  sign in there, because their urls are not callback urls of an app. They need the variables and secrets too: create an
+  app for them without a webhook, with the permission "Contents: Read-only"
 - With `replicas`, only the instance that handles a change shows it right away, unless they share a
   [cache handler](https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheHandlers)
 - Uploaded files are stored in the repository too. For many or large files, store them in S3 instead, see
