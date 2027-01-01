@@ -119,6 +119,17 @@ test.describe("cms", () => {
 		await expect(getHeading(page, "Willkommen")).toBeVisible();
 	});
 
+	test("finds content in the language of the page", async ({ page }) => {
+		const main = page.getByRole("main");
+
+		await page.goto("/de/search?q=Meldung");
+		await main.getByRole("link", { name: "Willkommen" }).click();
+		await expect(page).toHaveURL(/\/de\/news\/welcome$/);
+
+		await page.goto("/en/search?q=Meldung");
+		await expect(main.getByText("No results", { exact: true })).toBeVisible();
+	});
+
 	test("shows images in the text, in the editor and on the page", async ({ page }, testInfo) => {
 		const title = `image-${testInfo.project.name}-${String(testInfo.retry)}`;
 

@@ -13,10 +13,10 @@ index 754dfcf..f5bf515 100644
  *.tsbuildinfo
  .stylelintcache
 diff --git a/AGENTS.md b/AGENTS.md
-index 3d9888f..eaf5e5e 100644
+index 3d9888f..ea25aef 100644
 --- a/AGENTS.md
 +++ b/AGENTS.md
-@@ -175,6 +175,17 @@ Return expected outcomes, which the caller decides how to handle, as a discrimin
+@@ -175,6 +175,18 @@ Return expected outcomes, which the caller decides how to handle, as a discrimin
  - Don't add a Result type library. Failures reach an error boundary or `createServerAction()`, which handle them generically, so only the outcomes that callers branch on belong in the return type
  - Don't catch a failure to return it as an outcome, unless callers handle it differently from other failures
  
@@ -28,6 +28,7 @@ index 3d9888f..eaf5e5e 100644
 +- Render rich text with `<RichText>` from `components/rich-text.tsx`, not with the one of the package, which throws for links to other content. Add a component for each custom block there
 +- An entry may not be translated to the locale of the page: call `notFound()` unless `isTranslated`, and pass its `locales` as `translations` to `createPageMetadata()`, and to `getAlternateLanguages()` in `app/sitemap.ts`
 +- Add a `not-found.tsx` next to the page of an entry, which says that the entry may not be translated, because the locale switcher also links to locales without a translation
++- When adding a collection with pages, add it to `loadSearchDocuments()` in `lib/cms/load-search-documents.ts`, and to `collection` in `services/search/collection.ts`, so that the search finds it
 +- When changing the fields of a collection, update its entries in `content/` in the same commit, and run `bun run content:check`: content that doesn't match fails the build
 +- Don't exclude pages from the `matcher` of `proxy.ts`, which ends previews for editors who lost access
 +
@@ -54,6 +55,63 @@ index 9a7a221..43591cc 100644
  				<Analytics />
  			</Providers>
  		</HtmlDocument>
+diff --git a/app/[locale]/search/page.tsx b/app/[locale]/search/page.tsx
+index 562ee87..cadebb3 100644
+--- a/app/[locale]/search/page.tsx
++++ b/app/[locale]/search/page.tsx
+@@ -1,6 +1,6 @@
+ import type { Metadata } from "next";
+ import { useLocale, useExtracted as useTranslations } from "next-intl";
+-import { getExtracted as getTranslations } from "next-intl/server";
++import { getLocale, getExtracted as getTranslations } from "next-intl/server";
+ import Form from "next/form";
+ import { Fragment, type ReactNode, Suspense } from "react";
+ 
+@@ -10,11 +10,11 @@ import { Link } from "#/components/link.tsx";
+ import { MainContent } from "#/components/main-content.tsx";
+ import { env } from "#/lib/env/server.ts";
+ import { createPageMetadata } from "#/lib/metadata/create-page-metadata.ts";
+-import { href } from "#/lib/navigation/href.ts";
++import { type Href, href } from "#/lib/navigation/href.ts";
+ import { getPathname } from "#/lib/navigation/navigation.ts";
+ import { encodeSearchParams, parseSearchParams } from "#/lib/navigation/search-params.ts";
+ import { getTypesenseSearchClient } from "#/lib/typesense/get-typesense-search-client.ts";
+-import { documentsCollection } from "#/services/search/collection.ts";
++import { documentsCollection, type SearchDocument } from "#/services/search/collection.ts";
+ import { searchDocuments } from "#/services/search/search-documents.ts";
+ 
+ interface SearchPageProps extends PageProps<"/[locale]/search"> {}
+@@ -64,6 +64,10 @@ function SearchForm(props: Readonly<SearchFormProps>): ReactNode {
+ 	);
+ }
+ 
++const documentHrefs = {
++	news: (id) => href({ pathname: "/news/[id]", params: { id } }),
++} satisfies Record<SearchDocument["collection"], (id: string) => Href>;
++
+ interface SearchResultsProps extends Pick<SearchPageProps, "searchParams"> {}
+ 
+ async function SearchResults(props: Readonly<SearchResultsProps>): Promise<ReactNode> {
+@@ -75,7 +79,7 @@ async function SearchResults(props: Readonly<SearchResultsProps>): Promise<React
+ 
+ 	const t = await getTranslations();
+ 	const result = await searchDocuments(
+-		{ query: q, page },
++		{ query: q, locale: await getLocale(), page },
+ 		{ collection: getTypesenseSearchClient().collection(documentsCollection, { name: env.TYPESENSE_COLLECTION }) },
+ 	);
+ 
+@@ -98,7 +102,9 @@ async function SearchResults(props: Readonly<SearchResultsProps>): Promise<React
+ 						{result.hits.map(({ document, highlights }) => (
+ 							<li key={document.id}>
+ 								<h2>
+-									<HighlightedText highlight={highlights.title} text={document.title} />
++									<Link href={documentHrefs[document.collection](document.entryId)}>
++										<HighlightedText highlight={highlights.title} text={document.title} />
++									</Link>
+ 								</h2>
+ 								<p>
+ 									<HighlightedText highlight={highlights.body} text={document.body} />
 diff --git a/app/sitemap.ts b/app/sitemap.ts
 index 9dcacf2..9b332d7 100644
 --- a/app/sitemap.ts
@@ -194,6 +252,33 @@ index bdc4bc5..d201334 100644
  
     ```sh
     gh variable set SERVICE_ID --body <redmine id>
+diff --git a/docs/features/search.md b/docs/features/search.md
+index ac5742c..c781e8f 100644
+--- a/docs/features/search.md
++++ b/docs/features/search.md
+@@ -2,9 +2,10 @@
+ 
+ [`app/[locale]/search/`](../../app/[locale]/search/) searches a [Typesense](https://typesense.org) collection through
+ `searchDocuments()` from [`services/search/`](../../services/search/), with the clients from
+-[`@acdh-oeaw/typesense-lib`](https://github.com/acdh-oeaw/typesense-lib). It is a skeleton to build on. In local
+-development, start Typesense with `docker compose`, see [Local services](../development.md#local-services), and index the sample
+-documents:
++[`@acdh-oeaw/typesense-lib`](https://github.com/acdh-oeaw/typesense-lib). It is a skeleton to build on. It
++searches the content of the [CMS](cms.md) in the language of the page, which
++[`lib/cms/load-search-documents.ts`](../../lib/cms/load-search-documents.ts) turns into documents. In local development,
++start Typesense with `docker compose`, see [Local services](../development.md#local-services), and index the content:
+ 
+ ```sh
+ bun run search:index
+@@ -37,7 +38,7 @@ contains the Next.js server. Until the collection exists, the page says that the
+ `createSearchDeleteCronJob()` deletes the collection and its alias, with
+ [`scripts/search-delete.ts`](../../scripts/search-delete.ts).
+ 
+-The end-to-end tests index their own documents into a separate alias, with the suffix `-e2e`, in
++The end-to-end tests index the content, and documents of their own, into a separate alias, with the suffix `-e2e`, in
+ [`e2e/search.setup.ts`](../../e2e/search.setup.ts), so start Typesense before `bun run test:e2e`.
+ 
+ Deployments use the Typesense server of ACDH, which apps share. The app never needs its admin key. Ask its administrators
 diff --git a/e2e/navigation.test.ts b/e2e/navigation.test.ts
 index e470efb..1f9c261 100644
 --- a/e2e/navigation.test.ts
@@ -244,6 +329,53 @@ index e470efb..1f9c261 100644
  				"Contact",
  				"Search",
  				"Imprint",
+diff --git a/e2e/search.setup.ts b/e2e/search.setup.ts
+index de1c053..a79304f 100644
+--- a/e2e/search.setup.ts
++++ b/e2e/search.setup.ts
+@@ -1,3 +1,4 @@
++import { createFilesystemStorage } from "@acdh-oeaw/cms/storage/filesystem";
+ import {
+ 	createTypesenseIndexClient,
+ 	indexDocuments,
+@@ -8,6 +9,7 @@ import { expect, test as setup } from "@playwright/test";
+ 
+ import { env } from "#/e2e/env.ts";
+ import { searchCollection, searchDocuments } from "#/e2e/search.ts";
++import { loadSearchDocuments } from "#/lib/cms/load-search-documents.ts";
+ import { documentsCollection } from "#/services/search/collection.ts";
+ 
+ function getIndexClient(): TypesenseIndexClient {
+@@ -28,6 +30,8 @@ setup.describe("search", () => {
+ 			})
+ 			.toBe(true);
+ 
+-		await indexDocuments(documentsCollection, searchDocuments, { client, name: searchCollection });
++		const content = await loadSearchDocuments(createFilesystemStorage({ root: process.cwd() }));
++
++		await indexDocuments(documentsCollection, [...searchDocuments, ...content], { client, name: searchCollection });
+ 	});
+ });
+diff --git a/e2e/search.ts b/e2e/search.ts
+index 2ad175a..8457127 100644
+--- a/e2e/search.ts
++++ b/e2e/search.ts
+@@ -7,10 +7,14 @@ export const searchCollection = `${env.TYPESENSE_COLLECTION}-e2e`;
+ /** More than fit on one page of results. */
+ export const bridgeCount = 25;
+ 
++const entry = { locale: "en-GB", collection: "news", entryId: "welcome" } as const;
++
++/** Independent of the content, which is indexed too. */
+ export const searchDocuments: Array<SearchDocument> = [
+-	{ id: "vienna", title: "Vienna", body: "The capital of Austria." },
++	{ ...entry, id: "vienna", title: "Vienna", body: "The capital of Austria." },
+ 	...Array.from({ length: bridgeCount }, (_, index) => {
+ 		return {
++			...entry,
+ 			id: `bridge-${String(index + 1)}`,
+ 			title: `Bridge ${String(index + 1)}`,
+ 			body: "A bridge over the Danube.",
 diff --git a/e2e/seo.test.ts b/e2e/seo.test.ts
 index 9d9086a..7ef8ae8 100644
 --- a/e2e/seo.test.ts
@@ -454,3 +586,141 @@ index 843aff0..07b31a5 100644
 +		"/((?!api/|media/|_next/|_vercel/|.*\\.(?:avif|css|csv|gif|ico|jpe?g|js|json|pdf|png|svg|txt|webmanifest|webp|woff2?|xml)$).*)",
  	],
  };
+diff --git a/scripts/search-index.ts b/scripts/search-index.ts
+index 83c4b95..0a8db1a 100644
+--- a/scripts/search-index.ts
++++ b/scripts/search-index.ts
+@@ -1,14 +1,10 @@
++import { createFilesystemStorage } from "@acdh-oeaw/cms/storage/filesystem";
+ import { createTypesenseIndexClient, indexDocuments } from "@acdh-oeaw/typesense-lib";
+ 
++import { loadSearchDocuments } from "#/lib/cms/load-search-documents.ts";
++import { createStorage } from "#/lib/cms/storage.ts";
+ import { createServerEnv } from "#/lib/env/parse.ts";
+-import { documentsCollection, type SearchDocument } from "#/services/search/collection.ts";
+-
+-/** Sample documents. Replace them with the app's data, like records from a database or a cms. */
+-const documents: Array<SearchDocument> = [
+-	{ id: "1", title: "Vienna", body: "The capital of Austria, on the Danube." },
+-	{ id: "2", title: "Graz", body: "The second largest city of Austria, in Styria." },
+-	{ id: "3", title: "Innsbruck", body: "A city in the Alps, the capital of Tyrol." },
+-];
++import { documentsCollection } from "#/services/search/collection.ts";
+ 
+ /** `lib/env/server.ts` imports `server-only`, which throws outside of Next.js. */
+ const env = createServerEnv();
+@@ -17,8 +13,14 @@ if (env.TYPESENSE_INDEX_API_KEY == null) {
+ 	throw new Error("Missing `TYPESENSE_INDEX_API_KEY`.");
+ }
+ 
++const documents = await loadSearchDocuments(
++	env.CMS_STORAGE === "filesystem" ? createFilesystemStorage({ root: process.cwd() }) : createStorage(env),
++);
++
+ await indexDocuments(documentsCollection, documents, {
+ 	name: env.TYPESENSE_COLLECTION,
++	/** Editors can delete all entries. */
++	allowEmpty: true,
+ 	client: createTypesenseIndexClient({ url: env.TYPESENSE_URL, apiKey: env.TYPESENSE_INDEX_API_KEY }),
+ });
+ 
+diff --git a/services/search/collection.ts b/services/search/collection.ts
+index d39ae49..0c6de70 100644
+--- a/services/search/collection.ts
++++ b/services/search/collection.ts
+@@ -1,15 +1,22 @@
+ import { defineCollection, type DocumentInputOf } from "@acdh-oeaw/typesense-lib";
+ import * as v from "valibot";
+ 
++import { locales } from "#/lib/i18n/locales.ts";
++
+ export const documentsCollection = defineCollection({
+ 	/** The app passes the name of its alias instead, which differs between environments. */
+ 	name: "documents",
+ 	documentSchema: v.object({
+ 		id: v.string(),
++		locale: v.picklist(locales),
++		/** The entry of the cms, which results link to. */
++		collection: v.picklist(["news"]),
++		entryId: v.string(),
+ 		title: v.string(),
+ 		body: v.string(),
+ 	}),
+ 	fields: {
++		locale: {},
+ 		title: {},
+ 		body: {},
+ 	},
+diff --git a/services/search/search-documents.test.ts b/services/search/search-documents.test.ts
+index 3a75be5..a2102fe 100644
+--- a/services/search/search-documents.test.ts
++++ b/services/search/search-documents.test.ts
+@@ -15,7 +15,14 @@ function createFakeCollection(
+ describe("searchDocuments", () => {
+ 	test("returns the hits of the page, and the number of pages", async () => {
+ 		const hit = {
+-			document: { id: "1", title: "Vienna", body: "A city." },
++			document: {
++				id: "1",
++				locale: "en-GB" as const,
++				collection: "news" as const,
++				entryId: "vienna",
++				title: "Vienna",
++				body: "A city.",
++			},
+ 			highlights: { title: [{ text: "Vienna", isMatch: true }] },
+ 			distances: {},
+ 			isCurated: false,
+@@ -24,7 +31,7 @@ describe("searchDocuments", () => {
+ 			Promise.resolve({ found: 41, outOf: 50, page: 2, perPage: 20, totalPages: 3, hits: [hit], facets: {} }),
+ 		);
+ 
+-		const result = await searchDocuments({ query: "vienna", page: 2 }, { collection });
++		const result = await searchDocuments({ query: "vienna", locale: "en-GB", page: 2 }, { collection });
+ 
+ 		expect(result).toStrictEqual({ status: "found", hits: [hit], total: 41, page: 2, pageCount: 3 });
+ 	});
+@@ -33,7 +40,7 @@ describe("searchDocuments", () => {
+ 		const error = new CollectionNotFoundError("test", { cause: null });
+ 		const collection = createFakeCollection(() => Promise.reject(error));
+ 
+-		const result = await searchDocuments({ query: "vienna", page: 1 }, { collection });
++		const result = await searchDocuments({ query: "vienna", locale: "en-GB", page: 1 }, { collection });
+ 
+ 		expect(result).toStrictEqual({ status: "not-indexed" });
+ 	});
+@@ -42,7 +49,7 @@ describe("searchDocuments", () => {
+ 		const error = new Error("Connection refused");
+ 		const collection = createFakeCollection(() => Promise.reject(error));
+ 
+-		const reason: unknown = await searchDocuments({ query: "vienna", page: 1 }, { collection }).catch(
++		const reason: unknown = await searchDocuments({ query: "vienna", locale: "en-GB", page: 1 }, { collection }).catch(
+ 			(error: unknown) => error,
+ 		);
+ 
+diff --git a/services/search/search-documents.ts b/services/search/search-documents.ts
+index 8a3bdd0..d5c39fd 100644
+--- a/services/search/search-documents.ts
++++ b/services/search/search-documents.ts
+@@ -1,11 +1,13 @@
+ import { CollectionNotFoundError, type CollectionSearch, type SearchHit } from "@acdh-oeaw/typesense-lib";
+ 
++import type { Locale } from "#/lib/i18n/locales.ts";
+ import type { documentsCollection } from "#/services/search/collection.ts";
+ 
+ const perPage = 20;
+ 
+ interface SearchDocumentsInput {
+ 	query: string;
++	locale: Locale;
+ 	/** Starts at 1. */
+ 	page: number;
+ }
+@@ -31,6 +33,7 @@ export async function searchDocuments(
+ 		const result = await collection.search({
+ 			q: input.query,
+ 			queryBy: ["title", "body"],
++			filterBy: (f) => f.eq("locale", input.locale),
+ 			highlightFields: ["title", "body"],
+ 			page: input.page,
+ 			perPage,
