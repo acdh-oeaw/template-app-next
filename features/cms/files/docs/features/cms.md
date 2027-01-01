@@ -9,6 +9,11 @@ Entries are translated to the locales of the app. An entry that is not translate
 locale switcher still links to it, so [`not-found.tsx`](../../app/[locale]/news/[id]/not-found.tsx) says that the entry
 may not be translated.
 
+The text of news items can contain images, as an example of a custom block: `figure` in `lib/cms/config.ts` defines its
+fields, [`components/rich-text.tsx`](../../components/rich-text.tsx) renders it, and
+[`lib/cms/figure-preview.tsx`](../../lib/cms/figure-preview.tsx) shows it in the editor. The form of a block can be
+replaced too, see `node_modules/@acdh-oeaw/cms/docs/admin-ui.md`.
+
 After changing the schema, check that the existing content still matches it:
 
 ```sh
@@ -26,7 +31,8 @@ The end-to-end tests edit a copy of the content in the standalone output, and si
 
 The build reads the content of the commit, and the container reads and commits it with the GitHub api. Publishing updates
 the pages right away. It is also a push to `main`, which runs the checks and deploys, so that the next version of the
-image contains the change.
+image contains the change. Uploads are commits too, but don't deploy, because of `[skip ci]` in their message: the cms
+serves them from the repository, and the next change deploys them.
 
 1. Set `CMS_GITHUB_REPOSITORY` in the `env` of each deployment in [`configs/deployments.ts`](../../configs/deployments.ts).
 2. Create an [OAuth app](https://github.com/settings/applications/new) for each deployment, with the callback url
