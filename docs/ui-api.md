@@ -35,7 +35,7 @@ parts exported.
 - Use the name of html where it has one: `disabled`, `required`, `readOnly`, `name`, `open`. This is already the rule for
   html attributes in [`AGENTS.md`](../AGENTS.md)
 - A callback that receives a value is `onValueChange`, `onOpenChange` or `onQueryChange`. `onChange` always is the event of
-  the DOM. Callbacks receive the value only, not details of the library, like the reason of a change
+  the DOM. A callback that runs in a transition is an action, see [Actions](#actions). Callbacks receive the value only, not details of the library, like the reason of a change
 - Prefix parts with their component, like `<DialogTitle>`, except those that several components share, like `<Label>`
 
 ### Props
@@ -49,7 +49,7 @@ parts exported.
 
 - `className` is a string, not a function of the state
 - States are Tailwind variants that `styles/index.css` defines, like `disabled:`, `invalid:`, `checked:`, `selected:` and
-  `highlighted:`. They match the attributes of the library, which the app does not use directly
+  `highlighted:`, `pending:`. They match the attributes of the library, which the app does not use directly
 - Components bring styles only for what the app cannot see or reach, like a focus indicator when the focused element is
   visually hidden, or the backdrop of a dialog
 
@@ -67,7 +67,84 @@ parts exported.
 
 - Write down what types cannot express in [`docs/ui.md`](ui.md), and test it end to end. The tests locate elements by role
   and name, so that they pass with each implementation
-- Our rule wins over the default of a library. When errors of a form show and clear is such a rule (#146)
+- React Aria is the reference for accessibility, because Adobe tests it with assistive technology. The tests of UI SDK
+  use a virtual screen reader. Other implementations follow the focus handling, roles and announcements of React Aria
+- Deviate from React Aria only for a documented reason, and check the result with a real screen reader. When errors of a
+  form clear would be the first deviation (#146, not merged): React Aria waits until the field loses focus, which shifts the layout
+  while a button is pressed. It is tested with NVDA, but not with VoiceOver
+
+### Actions
+
+React's convention for component libraries is that the app passes an async function, and the component runs it in a
+transition, shows the new value immediately, and shows that it is pending. See
+[exposing action props](https://react.dev/reference/react/useTransition#exposing-action-props-from-components).
+
+```tsx
+<Button action={archive} pendingLabel={t("Archiving")}>{t("Archive")}</Button>
+
+<RadioGroup changeAction={saveVisibility} value={visibility}>…</RadioGroup>
+```
+
+- `action` is the main action of a component, like of a button. Others have the suffix, like `changeAction`, which
+  receives the value
+- `onValueChange` stays for synchronous changes. When a component has both, it runs first, outside of the transition
+- The component calls `useTransition` and `useOptimistic`, and awaits the action. An app that needs something else uses
+  `onValueChange` with its own transition
+- We implement actions in `components/ui/`, on top of a controlled value and a change callback, which every library has.
+  React Aria [proposes the same props](https://github.com/adobe/react-spectrum/pull/9894), but has not released them
+- An expected error is state that the app shows next to the control. Any other error reaches the error boundary, like
+  everywhere else in the app
+- React does not guarantee the order of actions that overlap. Use `useActionState` where the order matters
+- Text fields have no `changeAction`. A transition
+  [cannot control a text input](https://react.dev/reference/react/useTransition#updating-an-input-in-a-transition-doesnt-work).
+  Use `useDeferredValue` for what depends on the text, like search results
+
+Add an action prop when a control needs one, not to all components in advance.
+
+### Pending
+
+- A pending button behaves like in React Aria: it stays focusable, ignores presses, and announces that it is pending and
+  when it is done
+- `pendingLabel` is required with `action`, because the app translates it
+- The indicator is in the accessibility tree immediately, and becomes visible after a short delay, with `opacity`, so that
+  fast actions don't flicker
+- A submit button reads the state of its form with `useFormStatus`, so that the app does not pass it on
+
+### Forms
+
+`<Form action>` with `useActionState` and `createServerAction()` already follows this model, so it stays the default.
+There are two limits, which a `submitAction` could remove:
+
+- **Reset.** React resets uncontrolled fields after each action, also when it returns an error, and has
+  [no option](https://github.com/facebook/react/issues/29034) to turn that off. Our forms restore the submitted values with
+  `defaultValue`
+- **Validation.** Only native validation runs before the action. Anything else needs a request
+
+The form libraries don't solve this with a feature of their own. In the guides we read, none of them starts a transition
+or uses `useOptimistic` itself. React Hook Form documents how the app does it:
+
+| Library                                                                           | With server actions                                                    | Reset after an action                                                     |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| [React Hook Form](https://react-hook-form.com/advanced-usage/server-actions)      | Validates in `onSubmit`, then calls the action in `startTransition`    | Does not happen, because the form has no `action`                         |
+| [Conform](https://conform.guide/integration/nextjs)                               | Passes the result of the action to `useForm`, works without JavaScript | Long-standing [problem](https://github.com/edmundhung/conform/issues/681) |
+| [TanStack Form](https://tanstack.com/form/latest/docs/framework/react/guides/ssr) | Merges the state that the action returns into the form                 | Not documented                                                            |
+| [Formisch](https://formisch.dev/react/guides/handle-submission.md)                | Not found in its guides, submits with `onSubmit`                       | Not documented                                                            |
+| React Aria                                                                        | `validationErrors`, as we use it. `submitAction` is proposed           | Keeps errors when React resets the form                                   |
+
+What works is the pattern of React Hook Form, which React also
+[documents](https://react.dev/reference/react-dom/components/form), and which needs no library: prevent the submission in
+`onSubmit`, and call the action in `startTransition`.
+
+**Proposal:** keep `action`. When a form needs control over reset or validation, like one that saves drafts, add
+`submitAction` to our `<Form>` with this pattern:
+
+- It receives `FormData` after native validation, like `action`, so that it accepts the same function from
+  `useActionState`, and `createServerAction()` does not change
+- It does not reset the form. The app does that, when the action succeeded
+- It returns errors as state. React Aria proposes to throw them, which does not work with server actions, because their
+  messages are removed in production
+- The form then needs JavaScript, while `action` also works before hydration. This is why it is not the default
+- `useFormStatus` also covers a transition from `onSubmit`, so the submit button does not change
 
 ## What changes in existing components
 
@@ -112,16 +189,15 @@ Behavior to decide, because the defaults differ:
 ### Combobox
 
 ```tsx
-<Combobox name="place" onQueryChange={setQuery} onValueChange={setPlace} status={status} value={place}>
+<Combobox name="place" onQueryChange={setQuery} onValueChange={setPlace} value={place}>
 	<Label>{t("Place")}</Label>
 	<ComboboxInput />
 	<ComboboxTrigger label={t("Show places")} />
 	<ComboboxContent>
-		{places.map((place) => (
-			<ComboboxOption key={place.id} value={place.id}>
-				{place.name}
-			</ComboboxOption>
-		))}
+		<Suspense fallback={<ComboboxLoading>{t("Loading places")}</ComboboxLoading>}>
+			{/* Reads the places with `use()`, and renders a `<ComboboxOption>` for each. */}
+			<PlaceOptions query={deferredQuery} />
+		</Suspense>
 		<ComboboxEmpty>{t("No places found.")}</ComboboxEmpty>
 	</ComboboxContent>
 </Combobox>
@@ -132,7 +208,9 @@ This is where the libraries differ most:
 - **Filtering.** React Aria compares text in the locale that the app sets, UI SDK in the language of the browser. Results
   from a server must not be filtered again. Proposal: options are filtered in the locale of the page, unless
   `filter="none"`
-- **Loading.** UI SDK has a `status`, which it announces. React Aria has none, so its implementation has to add it
+- **Loading.** The options suspend, so there is no `status` prop. The fallback only shows the first time. While someone
+  types, `deferredQuery` from `useDeferredValue` keeps the previous options. Whether options can suspend inside the list
+  of each library is not verified: React Aria plans a `LoadingBoundary` for it, and UI SDK has a `status` instead
 - **Empty lists.** React Aria closes an empty list unless told otherwise, and renders its empty state with a function.
   Proposal: the list stays open and shows `<ComboboxEmpty>`
 - **Announcements.** Both announce the number of results. See below
@@ -154,10 +232,16 @@ layer and its behavior tests, but don't rename props, and accept that the interf
    English, unless the app passes a function. Either `<UiProvider>` takes the messages, which React Aria ignores, or the
    implementation for UI SDK contains translations. The first keeps all translations in `messages/`
 3. Is `<Link>` part of the layer? UI SDK has no link, and its implementation is a native one
+4. Do we need `submitAction`? Decide with the first form that should not reset, or that validates more than html can
+5. Can a control, like a radio group, change again while its `changeAction` is pending? React's examples allow it, and
+   [Astryx](https://github.com/meta/astryx) blocks it for switches and checkboxes
 
 ## Next steps
 
 1. Agree on the rules, and move them to `docs/ui.md` and `AGENTS.md`
 2. Rename the props, define the variants, and add `<UiProvider>`, one pull request each, then rebase the prototype
-3. Implement the dialog with both libraries, with tests for its behavior
-4. Implement the combobox with both libraries, and revise the rules with what it shows
+3. Add a `<Button>` that shows when its form is pending, and use it in the contact form, which gives no feedback now.
+   With React Aria, pressing Enter in a field can submit a form again while its button is pending, until
+   [this fix](https://github.com/adobe/react-spectrum/pull/11172) is released
+4. Implement the dialog with both libraries, with tests for its behavior
+5. Implement the combobox with both libraries, and revise the rules with what it shows
