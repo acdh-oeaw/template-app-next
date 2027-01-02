@@ -133,7 +133,7 @@ Throw errors for failures. Only server actions return them, as state, and servic
 - Only catch errors you handle, and rethrow the rest. Handle an expected error where it has a meaning for the user, like an `HttpError` with status 404 for a missing record, which becomes `notFound()`. Let everything else reach the error boundary, or fail the build
 - Don't wrap bugs, like an invalid url, in an error class: they throw as they are
 - Server actions return expected failures, like invalid form data, as serializable state for `useActionState`, because Next.js hides the message of a thrown error in production. `createServerAction()` does this, see below
-- Make http requests with `request()` from `lib/request/request.ts`, not with `fetch`. It throws a subclass of `RequestError` from `lib/request/errors.ts`, like `HttpError` or `TimeoutError`, and handles timeouts, retries and unread response bodies
+- Make http requests with `request()` from `@acdh-oeaw/lib`, not with `fetch`. It throws a subclass of `RequestError`, like `HttpError` or `TimeoutError`, and handles timeouts, retries and unread response bodies
 - `request()` always passes a `signal` to `fetch`, which opts out of the memoization of identical `GET` requests during a render. Wrap a request that several components make in a function with `"use cache"`, or with React's `cache()` for data that must not be cached across requests. `cache()` from outside is not shared with `"use cache"` functions
 - Send credentials in headers, like `Authorization`, never in search params, which end up in logs and error messages. If an api only accepts them as search params, redact them where that api is called
 
@@ -161,7 +161,7 @@ Create server actions with `createServerAction()` from `lib/server-actions/creat
 
 ## Services
 
-Put business logic in framework-agnostic modules in `services/<feature>/`, like `services/contact/`. Pages and server actions are thin adapters: they read the request, check authorization, validate and translate, call a service, and map its result to the framework, like `notFound()`, `redirect()` or an `ActionError`. `lib/` holds infrastructure, like `request()` or `Mailer`, and framework helpers.
+Put business logic in framework-agnostic modules in `services/<feature>/`, like `services/contact/`. Pages and server actions are thin adapters: they read the request, check authorization, validate and translate, call a service, and map its result to the framework, like `notFound()`, `redirect()` or an `ActionError`. `lib/` holds infrastructure, like `logger` or `Mailer`, and framework helpers.
 
 - `bun lint` forbids imports of Next.js, React, next-intl, `server-only`, `app/`, `components/`, `lib/env/` and `lib/server-actions/` in `services/`. Pass configuration and clients, like `env` values or a `Mailer`, as a dependencies parameter, so that tests pass fakes instead of mocking modules
 - Services return no user-facing messages, because translating needs the locale. Return data, and translate in the adapter

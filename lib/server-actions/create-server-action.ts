@@ -1,12 +1,12 @@
 import "server-only";
 
+import { isServiceUnavailableError } from "@acdh-oeaw/lib";
 import { getExtracted, getLocale } from "next-intl/server";
 import { unstable_rethrow as rethrow } from "next/navigation";
 import * as v from "valibot";
 
 import type { Locale } from "#/lib/i18n/locales.ts";
 import { logger } from "#/lib/logging/logger.ts";
-import { isServiceUnavailableError } from "#/lib/request/errors.ts";
 import { ActionError } from "#/lib/server-actions/action-error.ts";
 import type { ActionState, ActionStateError, FieldErrors, FormValues } from "#/lib/server-actions/action-state.ts";
 import { getFormDataValues, getFormValues } from "#/lib/server-actions/form-data.ts";
