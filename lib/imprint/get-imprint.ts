@@ -1,10 +1,10 @@
 import "server-only";
 
+import { request } from "@acdh-oeaw/lib";
 import { cacheLife } from "next/cache";
 
 import { env } from "#/lib/env/server.ts";
 import { getLanguage, type Locale } from "#/lib/i18n/locales.ts";
-import { request } from "#/lib/request/request.ts";
 
 /** @see {@link https://github.com/acdh-oeaw/imprint-service} */
 export async function getImprint(locale: Locale): Promise<string> {

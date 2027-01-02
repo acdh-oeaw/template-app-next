@@ -13,7 +13,7 @@ bun run search:index
 [`services/search/collection.ts`](../../services/search/collection.ts) defines the collection, with a valibot schema of its
 documents and the fields to index. The readme of the package, in `node_modules/@acdh-oeaw/typesense-lib/readme.md`,
 describes how to define collections, and search with filters, facets, groups and highlights. It also covers errors, like
-those of a failed search, which are not the ones in [`lib/request/errors.ts`](../../lib/request/errors.ts).
+those of a failed search, which are not the ones of `request()` from `@acdh-oeaw/lib`.
 
 The app searches on the server, so that pages render with their results, and the search key stays secret.
 [`<HighlightedText>`](../../app/[locale]/search/highlighted-text.tsx) renders highlights with `<mark>`, without the html of

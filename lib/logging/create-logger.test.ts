@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
+import { HttpError } from "@acdh-oeaw/lib";
+
 import { createLogger, type Logger } from "#/lib/logging/create-logger.ts";
-import { HttpError } from "#/lib/request/errors.ts";
 
 /** Returns the record that the callback logs. */
 function capture(callback: (logger: Logger) => void): unknown {

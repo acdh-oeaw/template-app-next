@@ -1,5 +1,6 @@
 "use server";
 
+import { TimeoutError } from "@acdh-oeaw/lib";
 import { cookies } from "next/headers";
 import * as v from "valibot";
 
@@ -7,7 +8,6 @@ import { assertE2eFixture } from "#/lib/e2e/fixtures.ts";
 import { href } from "#/lib/navigation/href.ts";
 import { redirect } from "#/lib/navigation/navigation.ts";
 import { createRateLimiter } from "#/lib/rate-limit/rate-limiter.ts";
-import { TimeoutError } from "#/lib/request/errors.ts";
 import { ActionError } from "#/lib/server-actions/action-error.ts";
 import { createServerAction } from "#/lib/server-actions/create-server-action.ts";
 import { rateLimit } from "#/lib/server-actions/rate-limit.ts";
