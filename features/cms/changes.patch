@@ -13,10 +13,10 @@ index 754dfcf..f5bf515 100644
  *.tsbuildinfo
  .stylelintcache
 diff --git a/AGENTS.md b/AGENTS.md
-index 3d9888f..ea25aef 100644
+index 3d9888f..6f897b0 100644
 --- a/AGENTS.md
 +++ b/AGENTS.md
-@@ -175,6 +175,18 @@ Return expected outcomes, which the caller decides how to handle, as a discrimin
+@@ -175,6 +175,19 @@ Return expected outcomes, which the caller decides how to handle, as a discrimin
  - Don't add a Result type library. Failures reach an error boundary or `createServerAction()`, which handle them generically, so only the outcomes that callers branch on belong in the return type
  - Don't catch a failure to return it as an outcome, unless callers handle it differently from other failures
  
@@ -24,13 +24,14 @@ index 3d9888f..ea25aef 100644
 +
 +Editors change the content in `content/` at `/admin`, with `@acdh-oeaw/cms`. Before changing a collection, or code that reads content, read `node_modules/@acdh-oeaw/cms/agents.md`, which matches the installed version. The setup is in `lib/cms/`, see `docs/features/cms.md`.
 +
-+- Read content with `getContent({ locale })`, in a function with `"use cache"` and `cacheLife("max")`: publishing invalidates it. Don't add `generateStaticParams` for pages of entries, see [Pages](#pages)
++- Read content with `getContent({ locale })`, not in a function with `"use cache"`, which fails in previews: what it reads is cached already, and publishing invalidates it. Don't add `generateStaticParams` for pages of entries, see [Pages](#pages)
 +- Render rich text with `<RichText>` from `components/rich-text.tsx`, not with the one of the package, which throws for links to other content. Add a component for each custom block there
 +- An entry may not be translated to the locale of the page: call `notFound()` unless `isTranslated`, and pass its `locales` as `translations` to `createPageMetadata()`, and to `getAlternateLanguages()` in `app/sitemap.ts`
 +- Add a `not-found.tsx` next to the page of an entry, which says that the entry may not be translated, because the locale switcher also links to locales without a translation
 +- When adding a collection with pages, add it to `loadSearchDocuments()` in `lib/cms/load-search-documents.ts`, and to `collection` in `services/search/collection.ts`, so that the search finds it
 +- When changing the fields of a collection, update its entries in `content/` in the same commit, and run `bun run content:check`: content that doesn't match fails the build
-+- Don't exclude pages from the `matcher` of `proxy.ts`, which ends previews for editors who lost access
++- Don't exclude pages from the `matcher` of `proxy.ts`, which starts previews, and ends them for editors who lost access
++- `cms.drafts.list()` and `cms.createPreviewReader()` don't check the session, unlike `getContent()`: check it with `getSession(cms)` first
 +
  ## Typesense
  
@@ -113,12 +114,11 @@ index 562ee87..cadebb3 100644
  								<p>
  									<HighlightedText highlight={highlights.body} text={document.body} />
 diff --git a/app/sitemap.ts b/app/sitemap.ts
-index 9dcacf2..9b332d7 100644
+index 9dcacf2..f3c7b2b 100644
 --- a/app/sitemap.ts
 +++ b/app/sitemap.ts
-@@ -1,20 +1,42 @@
+@@ -1,20 +1,37 @@
  import type { MetadataRoute } from "next";
-+import { cacheLife } from "next/cache";
  
 +import { getContent } from "#/lib/cms/content.ts";
  import { env } from "#/lib/env/public.ts";
@@ -141,10 +141,6 @@ index 9dcacf2..9b332d7 100644
 +});
 +
 +async function getNewsPages(): Promise<Array<Page>> {
-+	"use cache";
-+
-+	cacheLife("max");
-+
 +	const content = await getContent({ locale: defaultLocale });
 +	const news = await content.list("news", { includeUntranslated: true });
 +

@@ -37,7 +37,7 @@ export const config = defineConfig({
 			sort: { field: "date", direction: "desc" },
 			contentField: "sections",
 			fields: {
-				date: fields.date({ label: "Date" }),
+				date: fields.date({ label: "Date", defaultValue: "today" }),
 				image: optional(fields.image({ label: "Image" })),
 				sections: fields.blocks({
 					label: "Sections",

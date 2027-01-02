@@ -9,7 +9,6 @@ interface RichTextProps {
 	value: RichTextDocument;
 }
 
-/** Only in components with `"use cache"`, like everything that reads content. */
 export async function RichText(props: Readonly<RichTextProps>): Promise<ReactNode> {
 	const { value } = props;
 

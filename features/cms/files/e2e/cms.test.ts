@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
 import { expect, type Page, test } from "@playwright/test";
 
 import { editor } from "#/e2e/github.ts";
@@ -59,6 +62,14 @@ async function getFeedItems(page: Page, pathname: string): Promise<Array<{ title
 		},
 		await response.text(),
 	);
+}
+
+/** Each upload needs different bytes, because the cms offers to use a file that it has already instead. */
+async function createImage(name: string): Promise<{ name: string; mimeType: string; buffer: Buffer }> {
+	const image = await readFile(join(import.meta.dirname, "../app/apple-icon.png"));
+
+	/** Decoders ignore data after the end of the image. */
+	return { name: `${name}.png`, mimeType: "image/png", buffer: Buffer.concat([image, Buffer.from(name)]) };
 }
 
 function getHeading(page: Page, name: string) {
@@ -130,6 +141,10 @@ test.describe("cms", () => {
 
 		await page.goto(`/en/news/${title}?preview`);
 		await expect(getHeading(page, title)).toBeVisible();
+
+		/** Text with links reads other content, which fails in previews when it is in a cached component. */
+		await page.goto("/en/news/editing-content");
+		await expect(page.getByRole("main").getByRole("link", { name: "Welcome" })).toBeVisible();
 
 		await page.getByRole("complementary", { name: "Preview" }).getByRole("link", { name: "Exit preview" }).click();
 		await expect(page).toHaveURL(/\/en$/);
@@ -208,7 +223,7 @@ test.describe("cms", () => {
 
 		const chooser = page.waitForEvent("filechooser");
 		await page.getByRole("dialog").getByRole("button", { name: "Choose a file" }).click();
-		await (await chooser).setFiles("app/apple-icon.png");
+		await (await chooser).setFiles(await createImage(title));
 
 		const content = sections.getByRole("textbox", { name: "Content" });
 		/** Without an alternative text, images are decorative. The preview replaces the form when it is closed. */
@@ -221,14 +236,14 @@ test.describe("cms", () => {
 		await expect(page.getByRole("figure").getByRole("presentation")).toBeVisible();
 	});
 
-	test("resizes uploaded images", async ({ page }) => {
+	test("resizes uploaded images", async ({ page }, testInfo) => {
 		await signIn(page);
 		await page.goto("/admin/media");
 
 		const thumbnail = page.waitForResponse((response) => new URL(response.url()).pathname.startsWith("/media/"));
 		const chooser = page.waitForEvent("filechooser");
 		await page.getByRole("button", { name: "Choose files" }).click();
-		await (await chooser).setFiles("app/apple-icon.png");
+		await (await chooser).setFiles(await createImage(`upload-${testInfo.project.name}-${String(testInfo.retry)}`));
 
 		const response = await thumbnail;
 		expect(response.status()).toBe(200);
