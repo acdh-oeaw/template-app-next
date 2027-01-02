@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { getFormatter, getLocale } from "next-intl/server";
-import { cacheLife } from "next/cache";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
@@ -17,10 +16,6 @@ interface NewsItemPageProps extends PageProps<"/[locale]/news/[id]"> {}
 export const instant = false;
 
 export async function generateMetadata(props: Readonly<NewsItemPageProps>): Promise<Metadata> {
-	"use cache";
-
-	cacheLife("max");
-
 	const { id } = await props.params;
 
 	const locale = await getLocale();
@@ -50,10 +45,6 @@ interface NewsItemProps {
 }
 
 async function NewsItem(props: Readonly<NewsItemProps>): Promise<ReactNode> {
-	"use cache";
-
-	cacheLife("max");
-
 	const { id } = props;
 
 	const format = await getFormatter();

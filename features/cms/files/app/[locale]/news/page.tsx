@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { getFormatter, getLocale, getExtracted as getTranslations } from "next-intl/server";
-import { cacheLife } from "next/cache";
 import type { ReactNode } from "react";
 
 import { Link } from "#/components/link.tsx";
@@ -36,10 +35,6 @@ export default async function NewsPage(_props: Readonly<NewsPageProps>): Promise
 }
 
 async function NewsList(): Promise<ReactNode> {
-	"use cache";
-
-	cacheLife("max");
-
 	const t = await getTranslations();
 	const format = await getFormatter();
 	const content = await getContent({ locale: await getLocale() });

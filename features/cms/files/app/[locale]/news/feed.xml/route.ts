@@ -1,7 +1,6 @@
 import { extractText } from "@acdh-oeaw/cms/search";
 import { hasLocale } from "next-intl";
 import { getExtracted as getTranslations } from "next-intl/server";
-import { cacheLife } from "next/cache";
 
 import { config } from "#/lib/cms/config.ts";
 import { getContent } from "#/lib/cms/content.ts";
@@ -31,10 +30,6 @@ function getUrl(pathname: string): string {
 }
 
 async function createNewsFeed(locale: Locale): Promise<string> {
-	"use cache";
-
-	cacheLife("max");
-
 	const t = await getTranslations({ locale });
 	const meta = await getSiteMetadata(locale);
 	const content = await getContent({ locale });
